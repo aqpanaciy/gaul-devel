@@ -69,7 +69,15 @@ GAULFUNC void ga_bit_encode_gray_int( gaulbyte *bstr, int n, int length, int val
 GAULFUNC unsigned int ga_bit_decode_gray_uint( gaulbyte *bstr, int n, int length );
 GAULFUNC void ga_bit_encode_gray_uint( gaulbyte *bstr, int n, int length, unsigned int value );
 
-/* Real conversion. */
+/* Real conversion. Each field occupies 2..64 bits including a sign bit.
+ * Supply mantissa + exponent writable/readable bits starting at n >= 0.
+ * For frexp(value, &power), abs(power) must fit exponent-1 magnitude bits.
+ * The mantissa rounds down in steps of 2^(power+1-mantissa), limited to
+ * the largest representable magnitude. Zero is encoded as all zero bits.
+ * On error set errno: EINVAL for invalid fields, EDOM for nonfinite input,
+ * ERANGE for an exponent that does not fit. Failed encodes leave bits
+ * unchanged. Invalid decode arguments return zero. Decoding an overflowing
+ * magnitude saturates at signed DBL_MAX and sets ERANGE. */
 GAULFUNC double ga_bit_decode_binary_real( gaulbyte *bstr, int n, int mantissa, int exponent );
 GAULFUNC void ga_bit_encode_binary_real( gaulbyte *bstr, int n, int mantissa, int exponent, double value );
 GAULFUNC double ga_bit_decode_gray_real( gaulbyte *bstr, int n, int mantissa, int exponent );

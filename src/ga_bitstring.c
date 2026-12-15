@@ -39,6 +39,10 @@
  **********************************************************************/
 
 #include "gaul/ga_bitstring.h"
+#include <errno.h>
+#include <float.h>
+#include <limits.h>
+#include <stdint.h>
 
 /**********************************************************************
   ga_bit_new()
@@ -305,10 +309,10 @@ GAULFUNC void ga_bit_encode_binary_uint( gaulbyte *bstr, int n, int length, unsi
 
 GAULFUNC int ga_bit_decode_binary_int( gaulbyte *bstr, int n, int length )
   {
-  if ( ga_bit_get( bstr, n ) )
-    return - (int) ga_bit_decode_binary_uint( bstr, n+1, length-1 );
-  else
-    return (int) ga_bit_decode_binary_uint( bstr, n+1, length-1 );
+  unsigned int magnitude = ga_bit_decode_binary_uint(bstr, n+1, length-1);
+  if (!ga_bit_get(bstr, n)) return (int)magnitude;
+  if (magnitude == 0U - (unsigned int)INT_MIN) return INT_MIN;
+  return -(int)magnitude;
   }
 
 
@@ -326,14 +330,14 @@ GAULFUNC void ga_bit_encode_binary_int( gaulbyte *bstr, int n, int length, int v
   if ( value < 0 )
     {
     ga_bit_set( bstr, n );
-    value = -value;
     }
   else
     {
     ga_bit_clear( bstr, n );
     }
 
-  ga_bit_encode_binary_uint( bstr, n+1, length-1, (unsigned int) value );
+  ga_bit_encode_binary_uint(bstr, n+1, length-1,
+                            value < 0 ? 0U - (unsigned int)value : (unsigned int)value);
 
   return;
   }
@@ -525,94 +529,137 @@ GAULFUNC void ga_bit_encode_gray_int( gaulbyte *bstr, int n, int length, int val
   }
 
 
-/**********************************************************************
-  ga_bit_decode_binary_real()
-  synopsis:	Convert a binary-encoded bitstring at a given offset
-		into a real. 
-  parameters:
-  return:
-  last updated: 08 Jan 2003
- **********************************************************************/
-
-GAULFUNC double ga_bit_decode_binary_real( gaulbyte *bstr, int n, int mantissa, int exponent )
+/* Real fields use sign and magnitude, most significant bit first.
+ * Gray conversion is applied independently to each entire signed field.
+ * The public integer routines have only unsigned int bits of precision. */
+static void write_field(gaulbyte *bits, int offset, int width, uint64_t raw, boolean gray)
   {
-  double	value;
-  int		int_mantissa, int_exponent;
-
-  int_mantissa = ga_bit_decode_binary_int( bstr, n, mantissa );
-  int_exponent = ga_bit_decode_binary_int( bstr, n+mantissa, exponent );
-
-  value = ((double)int_mantissa) / ((double)(1<<(mantissa-1)))
-          * pow( 2.0, (double) int_exponent );
-
-  return value;        
+  int i;
+  if (gray) raw ^= raw >> 1;
+  for (i=width-1; i>=0; --i)
+    {
+    if (raw & 1) ga_bit_set(bits, offset+i);
+    else ga_bit_clear(bits, offset+i);
+    raw >>= 1;
+    }
   }
 
-
-/**********************************************************************
-  ga_bit_encode_binary_real()
-  synopsis:	Convert a real into a binary-encoded bitstring at a
-                given offset. 
-  parameters:
-  return:
-  last updated: 08 Jan 2003
- **********************************************************************/
-
-GAULFUNC void ga_bit_encode_binary_real( gaulbyte *bstr, int n, int mantissa, int exponent, double value )
+static uint64_t read_field(gaulbyte *bits, int offset, int width, boolean gray)
   {
-  int int_mantissa, int_exponent;
-
-  int_mantissa = (int) floor(frexp( value, &int_exponent ) * (double)(1<<(mantissa-1)));
-  ga_bit_encode_binary_int( bstr, n, mantissa, int_mantissa );
-  ga_bit_encode_binary_int( bstr, n+mantissa, exponent, int_exponent );
-
-  return;
+  int i;
+  unsigned int bit = 0;
+  uint64_t raw = 0;
+  for (i=0; i<width; ++i)
+    {
+    unsigned int next = ga_bit_get(bits, offset+i);
+    bit = gray ? bit ^ next : next;
+    raw = (raw << 1) | bit;
+    }
+  return raw;
   }
 
-
-/**********************************************************************
-  ga_bit_decode_gray_real()
-  synopsis:	Convert a Gray-encoded bitstring at a given offset
-		into a real. 
-  parameters:
-  return:
-  last updated: 25 Jul 2003
- **********************************************************************/
-
-GAULFUNC double ga_bit_decode_gray_real( gaulbyte *bstr, int n, int mantissa, int exponent )
+static boolean valid_real_fields(const gaulbyte *bits, int n, int m, int e)
   {
-  double	value;
-  int		int_mantissa, int_exponent;
-
-  int_mantissa = ga_bit_decode_gray_int( bstr, n, mantissa );
-  int_exponent = ga_bit_decode_gray_int( bstr, n+mantissa, exponent );
-
-  value = pow( 2.0, (double) int_exponent ) *
-          ((double)int_mantissa) / ((double)(1<<(mantissa-1)));
-
-  return value;        
+  if (!bits || n < 0 || m < 2 || m > 64 || e < 2 || e > 64 ||
+      n > INT_MAX - m - e)
+    {
+    errno = EINVAL;
+    return FALSE;
+    }
+  return TRUE;
   }
 
-
-/**********************************************************************
-  ga_bit_encode_gray_real()
-  synopsis:	Convert a real into a Gray-encoded bitstring at a
-                given offset. 
-  parameters:
-  return:
-  last updated: 25 Jul 2003
- **********************************************************************/
-
-GAULFUNC void ga_bit_encode_gray_real( gaulbyte *bstr, int n, int mantissa, int exponent, double value )
+static void encode_real(gaulbyte *bits, int n, int m, int e, double value, boolean gray)
   {
-  int int_mantissa, int_exponent;
+  int power;
+  double fraction;
+  uint64_t mant, exp, msign, esign;
 
-  int_mantissa = (int) floor(frexp( value, &int_exponent ) * (double)(1<<(mantissa-1)));
+  if (!valid_real_fields(bits, n, m, e)) return;
+  if (!isfinite(value))
+    {
+    errno = EDOM;
+    return;
+    }
 
-  ga_bit_encode_gray_int( bstr, n, mantissa, int_mantissa );
-  ga_bit_encode_gray_int( bstr, n+mantissa, exponent, int_exponent );
+  msign = UINT64_C(1) << (m-1);
+  esign = UINT64_C(1) << (e-1);
+  fraction = frexp(value, &power);
+  exp = (uint64_t)abs(power);
+  if (exp >= esign)
+    {
+    errno = ERANGE;
+    return;
+    }
 
-  return;
+  /* Preserve floor rounding. For a negative fraction just above -1,
+   * rounding can reach -1, outside the sign-magnitude field. Use the
+   * nearest representable magnitude instead of wrapping to zero. */
+  mant = (uint64_t)fabs(floor(ldexp(fraction, m-1)));
+  if (mant >= msign) mant = msign - 1;
+  if (fraction < 0) mant |= msign;
+  if (power < 0) exp |= esign;
+  write_field(bits, n, m, mant, gray);
+  write_field(bits, n+m, e, exp, gray);
+  }
+
+static double decode_real(gaulbyte *bits, int n, int m, int e, boolean gray)
+  {
+  uint64_t mant, exp, msign, esign, power;
+  double fraction;
+
+  if (!valid_real_fields(bits, n, m, e)) return 0.0;
+  msign = UINT64_C(1) << (m-1);
+  esign = UINT64_C(1) << (e-1);
+  mant = read_field(bits, n, m, gray);
+  exp = read_field(bits, n+m, e, gray);
+  power = exp & (esign-1);
+  fraction = ldexp((double)(mant & (msign-1)), 1-m);
+  if (mant & msign) fraction = -fraction;
+  if (fraction == 0.0) return fraction;
+
+  /* Mutated bitstrings can encode powers far outside the range of int.
+   * Check before narrowing, accounting for unnormalised fractions. */
+  if (exp & esign)
+    {
+    if (power > DBL_MANT_DIG - DBL_MIN_EXP + 1)
+      {
+      errno = ERANGE;
+      return copysign(0.0, fraction);
+      }
+    return ldexp(fraction, -(int)power);
+    }
+  if (power >= DBL_MAX_EXP)
+    {
+    int adjustment;
+    frexp(fraction, &adjustment);
+    if (power > (uint64_t)(DBL_MAX_EXP - adjustment))
+      {
+      errno = ERANGE;
+      return copysign(DBL_MAX, fraction);
+      }
+    }
+  return ldexp(fraction, (int)power);
+  }
+
+GAULFUNC double ga_bit_decode_binary_real(gaulbyte *bstr, int n, int mantissa, int exponent)
+  {
+  return decode_real(bstr, n, mantissa, exponent, FALSE);
+  }
+
+GAULFUNC void ga_bit_encode_binary_real(gaulbyte *bstr, int n, int mantissa, int exponent, double value)
+  {
+  encode_real(bstr, n, mantissa, exponent, value, FALSE);
+  }
+
+GAULFUNC double ga_bit_decode_gray_real(gaulbyte *bstr, int n, int mantissa, int exponent)
+  {
+  return decode_real(bstr, n, mantissa, exponent, TRUE);
+  }
+
+GAULFUNC void ga_bit_encode_gray_real(gaulbyte *bstr, int n, int mantissa, int exponent, double value)
+  {
+  encode_real(bstr, n, mantissa, exponent, value, TRUE);
   }
 
 
@@ -655,7 +702,7 @@ GAULFUNC boolean ga_bit_test( void )
     origval = -0.3+0.16*i;
     ga_bit_encode_binary_real( bstr, 0, 64, 64, origval );
     newval = ga_bit_decode_binary_real( bstr, 0, 64, 64 );
-    passed = origval > newval-TINY && origval < newval+TINY;
+    passed = origval == newval;  /* 63 magnitude bits cover binary64 exactly. */
     if (!passed) success = FALSE;
     printf("Orig val = %f new val = %f %s\n",
            origval, newval,
@@ -682,7 +729,7 @@ GAULFUNC boolean ga_bit_test( void )
     origval = -0.3+0.16*i;
     ga_bit_encode_gray_real( bstr, 0, 64, 64, origval );
     newval = ga_bit_decode_gray_real( bstr, 0, 64, 64 );
-    passed = origval > newval-TINY && origval < newval+TINY;
+    passed = origval == newval;  /* 63 magnitude bits cover binary64 exactly. */
     if (!passed) success = FALSE;
     printf("Orig val = %f new val = %f %s\n",
            origval, newval,

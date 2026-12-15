@@ -34,8 +34,8 @@ Debug uses /MDd /Od for tests, Release uses /MD /O2.
   and test_utils match tests/testout in both configurations.
 * test_prng uses random_init (seed 1). Both builds reported 26 failed
   chi-square trials out of 200. The historical limit is 30.
-* test_bitstrings matches in Debug. Release produces 10 NaNs in Gray real
-  conversions. The original executable returned success despite these errors.
+* test_bitstrings originally matched in Debug. Release produced 10 NaNs in
+  Gray real conversions and returned success despite those errors.
 * test_io (seed 42) runs twice in the same fresh directory:
       test_io -n 2 -o pop1.dat
       test_io -n 1 -i pop1.dat -o pop2.dat
@@ -72,3 +72,34 @@ Future format proposal (not implemented): give populations and entities
 new version tags, fixed-width little-endian lengths, explicit scalar and
 codec identifiers, stable callback names and a payload checksum. Keep
 004/001 import separate and require an explicit conversion destination.
+
+Real-valued bitstrings
+----------------------
+test_bitstrings first checks edge cases silently, then emits the original
+40 reference lines. Binary and Gray encodings both use two sign-magnitude
+fields, most significant bit first. Gray conversion starts again at the
+exponent. For example, with four bits per field, -0.375 is 1110 1001 in
+binary and 1001 1101 in Gray code.
+
+Each width includes its sign and ranges from 2 to 64. Given x = f * 2^p
+from frexp, the exponent field needs enough magnitude bits for abs(p).
+For binary64, 12 exponent bits and 54 mantissa bits suffice for exact
+round trips of all finite values (both signed zeros encode as zero).
+For narrower mantissas, the absolute error is less than one step,
+2^(p + 1 - mantissa). Negative fractions rounding to -1 use the largest
+available magnitude. The caller must provide space for both fields.
+Clear errno before calling to distinguish invalid input from a valid zero.
+See src/gaul/ga_bitstring.h for error handling.
+
+On Linux, after configuring and building the src and util static libraries,
+run the focused undefined-behaviour checks from the repository root.
+Compile ga_bitstring.c directly so its operations are instrumented.
+
+    for cc in gcc clang; do
+      "$cc" -O2 -g -fsanitize=undefined,float-cast-overflow \
+        -fno-sanitize-recover=all -Iutil -Isrc -Iutil/gaul \
+        tests/test_bitstrings.c src/ga_bitstring.c src/.libs/libgaul.a \
+        util/.libs/libgaul_util.a -lm -pthread -o "tests/$cc-ubsan" || exit 1
+      "tests/$cc-ubsan" > "tests/$cc.out" || exit 1
+      diff -u tests/testout/test_bitstrings.out "tests/$cc.out" || exit 1
+    done
