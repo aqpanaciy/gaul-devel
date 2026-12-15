@@ -1,8 +1,47 @@
-GAUL Test and Benchmark Code
-============================
+GAUL regression tests
+=====================
 
-This directory will eventually contain a set of test programs and a benchmark
-suite.  As you can see, these things do not exist yet.
+Run these commands from the repository root in an x86 Native Tools Command
+Prompt for VS 2026. Python 3.9+ is required, with no external packages.
+The build script rebuilds the Win32 solution and compiles the test programs
+against its DLL. Run each suite only if its build succeeded.
 
-Stewart Adcock, 04 June 2002
+    tests\build_win32.cmd Release
+    python tests\run_tests.py --bin-dir windows\Release --reports tests\reports\Release
+    tests\build_win32.cmd Debug
+    python tests\run_tests.py --bin-dir windows\Debug --reports tests\reports\Debug
 
+For an existing build with test executables in tests/, use
+sh tests/run_tests.sh (defaults to python3, override with PYTHON).
+It forwards all options. Use --timeout SECONDS for the per-process limit
+(default 60) and --references DIR to compare against another reference set.
+Run python tests/test_runner.py to check the harness without compiling GAUL.
+
+Each run has a new working directory under tests/reports by default.
+Keep results.json, stdout, stderr, any .diff files and generated data together.
+Build logs are in windows/<configuration>/build.log. A completed suite exits
+1 if any test fails and 0 otherwise. SKIP is reported separately for disabled
+S-Lang and the absent test_simplex2.c. Missing required programs fail.
+Compare golden output byte for byte after CRLF to LF conversion only.
+Do not regenerate golden files to hide failures.
+
+Win32 baseline, commit 011c24f
+------------------------------
+MSBuild 18.13.1, v145 MSVC 14.52.37025, SDK 10.0.26100.0.
+Debug uses /MDd /Od for tests, Release uses /MD /O2.
+
+* test_ga, test_moga, test_de, test_sd, test_sd2, test_simplex (seed 23091975)
+  and test_utils match tests/testout in both configurations.
+* test_prng uses random_init (seed 1). Both builds reported 26 failed
+  chi-square trials out of 200. The historical limit is 30.
+* test_bitstrings matches in Debug. Release produces 10 NaNs in Gray real
+  conversions. The original executable returned success despite these errors.
+* test_io (seed 42) runs twice in the same fresh directory:
+      test_io -n 2 -o pop1.dat
+      test_io -n 1 -i pop1.dat -o pop2.dat
+  Saving succeeds. Loading reports "Corrupt population file?" in both builds.
+  The original Debug process timed out after printing the error.
+  This smoke test checks process status, score output and nonempty files.
+  It does not establish that all population fields survive serialization.
+
+These regressions intentionally fail the suite until fixed.

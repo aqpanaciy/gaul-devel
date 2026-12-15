@@ -65,7 +65,7 @@ int main(int argc, char **argv)
     printf("Routines produce sufficiently random numbers.\n");
     }
 
-  exit(EXIT_SUCCESS);
+  return success ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
 

@@ -913,6 +913,7 @@ GAULFUNC boolean random_test(void)
   double	sum=0,sumsq=0;		/* Stats. */
   int		numtrue=0, numfalse=0;	/* Count booleans. */
   unsigned int	rchi=100;		/* Number of bins in chisq test. */
+  unsigned int failures=0;
   unsigned int	nchi=1000;		/* Number of samples in chisq test. */
   double	chisq;			/* Chisq error. */
   double	elimit = 2*sqrt((double)rchi);	/* Chisq error limit. */
@@ -1063,6 +1064,7 @@ GAULFUNC boolean random_test(void)
 
       chisq /= nchi_rchi;
 
+      if (fabs(chisq - rchi)>elimit) failures++;
       printf("chisq = %f - %s\n", chisq, fabs(chisq - rchi)>elimit?"FAILED":"PASSED");
       }
     }
@@ -1070,6 +1072,7 @@ GAULFUNC boolean random_test(void)
   printf("Creating file (\"randtest.dat\") of 5000 random integer numbers for external analysis.\n");
 
   rfile = fopen("randtest.dat", "w");
+  if (!rfile) return FALSE;
 
   for (i=0; i<5000; i++)
     {
@@ -1079,9 +1082,10 @@ GAULFUNC boolean random_test(void)
             (double)i/(double)5000, r/(double)RANDOM_RAND_MAX);
     }
 
-  fclose(rfile);
+  if (fclose(rfile)) return FALSE;
 
-  return TRUE;
+  /* Historical run_tests.sh threshold for 200 chi-square trials. */
+  return failures <= 30;
   }
 
 

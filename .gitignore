@@ -2,3 +2,6 @@
 
 **/Debug/**
 **/Release/**
+
+/tests/reports/
+/tests/__pycache__/

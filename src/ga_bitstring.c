@@ -620,7 +620,7 @@ GAULFUNC void ga_bit_encode_gray_real( gaulbyte *bstr, int n, int mantissa, int 
   ga_bit_test()
   synopsis:	Test bitstring conversion routines.
   parameters:	none
-  return:	Always TRUE, currently.
+  return:	TRUE if all conversions passed.
   last updated: 06 Oct 2004
  **********************************************************************/
 
@@ -630,6 +630,7 @@ GAULFUNC boolean ga_bit_test( void )
   double	origval, newval;	/* Value before and after encoding+decoding. */
   int		origint, newint;	/* Value before and after encoding+decoding. */
   gaulbyte		*bstr;
+  boolean passed, success = TRUE;
 
   if ( !(bstr = (gaulbyte *) s_malloc( ga_bit_sizeof( 128 ) )) )
     die("Unable to allocate bitstring.");
@@ -641,8 +642,10 @@ GAULFUNC boolean ga_bit_test( void )
     origint = 23*i-30;
     ga_bit_encode_binary_int( bstr, 0, 64, origint );
     newint = ga_bit_decode_binary_int( bstr, 0, 64 );
+    passed = origint == newint;
+    if (!passed) success = FALSE;
     printf("Orig val = %d new val = %d %s\n",
-           origint, newint, origint==newint?"PASSED":"FAILED");
+           origint, newint, passed?"PASSED":"FAILED");
     }
 
   printf("Binary encoding of reals:\n");
@@ -652,9 +655,11 @@ GAULFUNC boolean ga_bit_test( void )
     origval = -0.3+0.16*i;
     ga_bit_encode_binary_real( bstr, 0, 64, 64, origval );
     newval = ga_bit_decode_binary_real( bstr, 0, 64, 64 );
+    passed = origval > newval-TINY && origval < newval+TINY;
+    if (!passed) success = FALSE;
     printf("Orig val = %f new val = %f %s\n",
            origval, newval,
-           (origval>newval-TINY&&origval<newval+TINY)?"PASSED":"FAILED");
+           passed?"PASSED":"FAILED");
     }
 
   printf("Gray encoding of integers:\n");
@@ -664,8 +669,10 @@ GAULFUNC boolean ga_bit_test( void )
     origint = 23*i-30;
     ga_bit_encode_gray_int( bstr, 0, 64, origint );
     newint = ga_bit_decode_gray_int( bstr, 0, 64 );
+    passed = origint == newint;
+    if (!passed) success = FALSE;
     printf("Orig val = %d new val = %d %s\n",
-           origint, newint, origint==newint?"PASSED":"FAILED");
+           origint, newint, passed?"PASSED":"FAILED");
     }
 
   printf("Gray encoding of reals:\n");
@@ -675,13 +682,15 @@ GAULFUNC boolean ga_bit_test( void )
     origval = -0.3+0.16*i;
     ga_bit_encode_gray_real( bstr, 0, 64, 64, origval );
     newval = ga_bit_decode_gray_real( bstr, 0, 64, 64 );
+    passed = origval > newval-TINY && origval < newval+TINY;
+    if (!passed) success = FALSE;
     printf("Orig val = %f new val = %f %s\n",
            origval, newval,
-           (origval>newval-TINY&&origval<newval+TINY)?"PASSED":"FAILED");
+           passed?"PASSED":"FAILED");
     }
 
   s_free(bstr);
 
-  return TRUE;
+  return success;
   }
 

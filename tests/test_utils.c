@@ -48,11 +48,12 @@ int main(int argc, char **argv)
 /*
  * Run utility test functions.
  */
-  avltree_test();
-  table_test();
-  linkedlist_test();
+  /* avltree_test returns TRUE on failure. */
+  boolean failed = avltree_test();
+  if (!table_test()) failed = TRUE;
+  if (!linkedlist_test()) failed = TRUE;
 
-  exit(EXIT_SUCCESS);
+  return failed ? EXIT_FAILURE : EXIT_SUCCESS;
   }
 
 

@@ -113,11 +113,16 @@ int main(int argc, char **argv)
   char		*filename_in=NULL;	/* Input filename. */
   char		*filename_out=NULL;	/* Output filename. */
   int		i;			/* Loop variable over command-line arguments. */
+  const unsigned int seed = 42;
   int		generations=10;		/* Number of generations to perform. */
   char		*beststring=NULL;	/* Human readable form of best solution. */
   size_t	beststrlen=0;		/* Length of beststring. */
 
-  random_seed(42);
+#ifdef _MSC_VER
+  /* Keep abort() from opening an interactive CRT dialog in Debug builds. */
+  _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
+  random_seed(seed);
 
 /*
  * Parse command-line.  Expect '-i FILENAME' for a population to read,
@@ -128,7 +133,7 @@ int main(int argc, char **argv)
   if (argc<2)
     {
     write_usage();
-    exit(0);
+    return EXIT_FAILURE;
     }
   for (i=1; i<argc; i++)
     {
@@ -139,7 +144,7 @@ int main(int argc, char **argv)
         {
         printf("Input filename not specified.\n");
         write_usage();
-        exit(0);
+        return EXIT_FAILURE;
         }
       filename_in = argv[i];
       printf("Input filename set to \"%s\"\n", filename_in);
@@ -151,7 +156,7 @@ int main(int argc, char **argv)
         {
         printf("Output filename not specified.\n");
         write_usage();
-        exit(0);
+        return EXIT_FAILURE;
         }
       filename_out = argv[i];
       printf("Output filename set to \"%s\"\n", filename_out);
@@ -163,7 +168,7 @@ int main(int argc, char **argv)
         {
         printf("Number of generations not specified.\n");
         write_usage();
-        exit(0);
+        return EXIT_FAILURE;
         }
       generations = atoi(argv[i]);
       printf("Number of generations set to %d.\n", generations);
@@ -172,7 +177,7 @@ int main(int argc, char **argv)
       {	/* Error parsing args. */
       printf("Unable to parse command-line argument \"%s\"\n", argv[i]);
       write_usage();
-      exit(0);
+      return EXIT_FAILURE;
       }
     }
 
@@ -183,7 +188,7 @@ int main(int argc, char **argv)
     {
     printf("No output filename was specified.\n");
     write_usage();
-    exit(0);
+    return EXIT_FAILURE;
     }
 
 /*
@@ -236,12 +241,12 @@ int main(int argc, char **argv)
        generations			/* const int               max_generations */
               );
 
-  printf("The final solution with seed = %d was:\n", i);
+  printf("The final solution with seed = %u was:\n", seed);
   beststring = ga_chromosome_char_to_string(pop, ga_get_entity_from_rank(pop,0), beststring, &beststrlen);
   printf("%s\n", beststring);
   printf("With score = %f\n", ga_entity_get_fitness(ga_get_entity_from_rank(pop,0)) );
 
-  ga_population_write(pop, filename_out);
+  if (!ga_population_write(pop, filename_out)) return EXIT_FAILURE;
 
   printf("Population has been saved as \"%s\"\n", filename_out);
 

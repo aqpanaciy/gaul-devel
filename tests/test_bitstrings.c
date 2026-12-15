@@ -44,14 +44,5 @@
 
 int main(int argc, char **argv)
   {
-/*  boolean	success;*/
-
-/*
- * Run GAUL test functions.
- */
-  ga_bit_test();
-
-  exit(EXIT_SUCCESS);
+  return ga_bit_test() ? EXIT_SUCCESS : EXIT_FAILURE;
   }
-
-
