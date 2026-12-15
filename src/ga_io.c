@@ -27,152 +27,121 @@
 
   Synopsis:     Routines for reading/writing GA data from/onto disk.
 
-  To do:	Fix the really inefficient entity format (i.e. remove len).
-		Remove excessive use of malloc()/free() in posix versions.
-		Support for longer chromosomes in win32 versions.
-		It is fair to say that the file formats are embarrasingly poor.
-		Alternative optimisation function parameters not saved.
-
+  Both Windows and POSIX use the same binary stream format. The order and
+  native widths of fields below are part of POPULATION 004 / ENTITY 001.
+  Application-defined callbacks and user data must be restored by the caller.
  **********************************************************************/
 
 #include "gaul/ga_core.h"
+#include <limits.h>
 
-#define BUFFER_SIZE	1024
+#define POPULATION_TAG "FORMAT: GAUL POPULATION 004"
+#define ENTITY_TAG     "FORMAT: GAUL ENTITY 001"
 
-/**********************************************************************
-  gaul_write_entity_posix()
-  synopsis:	Writes an entity to a filepointer using a binary format.
-		Note: Currently does not (and probably can not) store
-		any of the userdata.
-  parameters:
-  return:
-  last updated: 29 May 2002
- **********************************************************************/
-
-#ifndef USE_WINDOWS_H
-static void gaul_write_entity_posix(FILE *fp, population *pop, entity *this_entity)
+static boolean write_header(FILE *fp, const char *tag)
   {
-  gaulbyte		*buffer=NULL;		/* Buffer for genetic data. */
-  unsigned int	len, max_len=0;		/* Length of buffer. */
-
-  fwrite(&(this_entity->fitness), sizeof(double), 1, fp);
-  len = (int) pop->chromosome_to_bytes(pop, this_entity, &buffer, &max_len);
-  fwrite(&len, sizeof(unsigned int), 1, fp);
-  fwrite(buffer, sizeof(gaulbyte), len, fp);
-
-  if (max_len!=0)
-    s_free(buffer);
-
-  return;
+  char info[64] = {0};
+  snprintf(info, sizeof(info), "%s %s", GA_VERSION_STRING, GA_BUILD_DATE_STRING);
+  return fwrite(tag, 1, strlen(tag), fp) == strlen(tag) &&
+         fwrite(info, 1, sizeof(info), fp) == sizeof(info);
   }
-#endif
 
-
-/**********************************************************************
-  gaul_write_entity_win32()
-  synopsis:	Writes an entity to a filepointer using a binary format.
-		Note: Currently does not (and probably can not) store
-		any of the userdata.
-  parameters:
-  return:
-  last updated: 29 May 2002
- **********************************************************************/
-
-#ifdef USE_WINDOWS_H
-static void gaul_write_entity_win32(HANDLE file,
-                                 population *pop, entity *this_entity)
+static boolean read_header(FILE *fp, const char *tag)
   {
-  gaulbyte		buffer[BUFFER_SIZE];	/* Buffer for genetic data. */
-  unsigned int	len, max_len=0;		/* Length of buffer. */
-  gaulbyte		*bufptr;		/* Pointer into buffer. */
-  DWORD		nwrote;			/* Number of bytes written. */
-
-  memcpy(buffer, &(this_entity->fitness), sizeof(double));
-  bufptr = buffer+sizeof(double)+sizeof(int);
-  len = (int) pop->chromosome_to_bytes(pop, this_entity, &bufptr, &max_len);
-  memcpy(buffer+sizeof(double), &len, sizeof(int));
-
-  if ( WriteFile(file, buffer, len+sizeof(double)+sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-  return;
+  char buffer[64];
+  return fread(buffer, 1, strlen(tag), fp) == strlen(tag) &&
+         memcmp(buffer, tag, strlen(tag)) == 0 &&
+         fread(buffer, 1, sizeof(buffer), fp) == sizeof(buffer);
   }
-#endif
 
-
-/**********************************************************************
-  gaul_read_entity_posix()
-  synopsis:	Reads an entity from a filepointer using a binary
-		format.
-  parameters:	FILE *fp	File handle from which to read entity.
-		population *pop	Population to add new entity to.
-  return:	entity*	An entity as read from disk.
-  last updated: 30 May 2002
- **********************************************************************/
-
-#ifndef USE_WINDOWS_H
-static entity *gaul_read_entity_posix(FILE *fp, population *pop)
+static boolean read_footer(FILE *fp)
   {
-  gaulbyte		*buffer=NULL;	/* Buffer for genetic data. */
-  unsigned int	len;		/* Length of buffer. */
-  entity	*this_entity;	/* New entity read from disk. */
+  char footer[4];
+  return fread(footer, 1, sizeof(footer), fp) == sizeof(footer) &&
+         memcmp(footer, "END", sizeof(footer)) == 0 &&
+         fgetc(fp) == EOF && !ferror(fp);
+  }
 
-  this_entity = ga_get_free_entity(pop);
+static boolean finish_write(FILE *fp, boolean ok)
+  {
+  if (ok) ok = fwrite("END", 1, 4, fp) == 4;
+  return fclose(fp) == 0 && ok;
+  }
 
-  fread(&(this_entity->fitness), sizeof(double), 1, fp);
-  fread(&len, sizeof(unsigned int), 1, fp);
+static boolean write_entity(FILE *fp, population *pop, entity *joe)
+  {
+  gaulbyte *buffer = NULL;
+  unsigned int len, capacity = 0;
+  boolean ok;
 
-  if ( !(buffer = s_malloc(sizeof(gaulbyte)*len)) )
-    die("Unable to allocate memory");
+  len = pop->chromosome_to_bytes(pop, joe, &buffer, &capacity);
+  ok = buffer && len && (!capacity || len <= capacity) &&
+       fwrite(&joe->fitness, sizeof(double), 1, fp) == 1 &&
+       fwrite(&len, sizeof(len), 1, fp) == 1 &&
+       fwrite(buffer, 1, len, fp) == len;
+  if (capacity && buffer) s_free(buffer);
+  return ok;
+  }
 
-  fread(buffer, sizeof(gaulbyte), len, fp);
-  pop->chromosome_from_bytes(pop, this_entity, buffer);
+/* Check the available bytes before allocating space for a record. */
+static long remaining_bytes(FILE *fp)
+  {
+  long start = ftell(fp), end;
+  if (start < 0 || fseek(fp, 0, SEEK_END)) return -1;
+  end = ftell(fp);
+  if (end < start || fseek(fp, start, SEEK_SET)) return -1;
+  return end - start;
+  }
 
+/* Built-in decoders copy a fixed number of bytes without a length argument.
+ * Only accept a matching constructor, destructor and codec from a file. */
+static unsigned int record_size(const population *pop, boolean from_file)
+  {
+  int n = pop->num_chromosomes, len = pop->len_chromosomes;
+  size_t width;
+
+  if (n <= 0 || len <= 0 || len > INT_MAX / n || n > INT_MAX / sizeof(void *))
+    return 0;
+
+#define MATCH_CODEC(kind) \
+  (pop->chromosome_constructor == ga_chromosome_##kind##_allocate && \
+   pop->chromosome_destructor == ga_chromosome_##kind##_deallocate && \
+   (!from_file || !pop->chromosome_replicate || pop->chromosome_replicate == ga_chromosome_##kind##_replicate) && \
+   (!from_file || !pop->chromosome_to_string || pop->chromosome_to_string == ga_chromosome_##kind##_to_string) && \
+   pop->chromosome_to_bytes == ga_chromosome_##kind##_to_bytes && \
+   pop->chromosome_from_bytes == ga_chromosome_##kind##_from_bytes)
+  if (MATCH_CODEC(char)) width = len;
+  else if (MATCH_CODEC(integer) && len <= INT_MAX / sizeof(int)) width = len * sizeof(int);
+  else if (MATCH_CODEC(boolean) && len <= INT_MAX / sizeof(boolean)) width = len * sizeof(boolean);
+  else if (MATCH_CODEC(double) && len <= INT_MAX / sizeof(double)) width = len * sizeof(double);
+  else if (MATCH_CODEC(bitstring) && len <= INT_MAX - CHAR_BIT) width = ga_bit_sizeof(len);
+  else return 0;
+#undef MATCH_CODEC
+
+  return width <= (size_t)INT_MAX / n ? (unsigned int)(width * n) : 0;
+  }
+
+static entity *read_entity(FILE *fp, population *pop, unsigned int expected)
+  {
+  unsigned int len;
+  double fitness;
+  gaulbyte *buffer;
+  entity *joe = NULL;
+
+  if (fread(&fitness, sizeof(fitness), 1, fp) != 1 ||
+      fread(&len, sizeof(len), 1, fp) != 1 || !len || len != expected)
+    return NULL;
+
+  if (!(buffer = s_malloc(len))) return NULL;
+  if (fread(buffer, 1, len, fp) == len)
+    {
+    joe = ga_get_free_entity(pop);
+    joe->fitness = fitness;
+    pop->chromosome_from_bytes(pop, joe, buffer);
+    }
   s_free(buffer);
-
-  return this_entity;
+  return joe;
   }
-#endif
-
-
-/**********************************************************************
-  gaul_read_entity_win32()
-  synopsis:	Reads an entity from a filepointer using a binary
-		format.
-  parameters:	FILE *fp	File handle from which to read entity.
-		population *pop	Population to add new entity to.
-  return:	entity*	An entity as read from disk.
-  last updated: 16 Aug 2003
- **********************************************************************/
-
-#ifdef USE_WINDOWS_H
-static entity *gaul_read_entity_win32(HANDLE file, population *pop)
-  {
-  gaulbyte		buffer[BUFFER_SIZE];	/* Buffer for genetic data. */
-  unsigned int	len;		/* Length of buffer. */
-  entity	*this_entity;	/* New entity read from disk. */
-  DWORD		nread;		/* Number of bytes read. */
-
-  this_entity = ga_get_free_entity(pop);
-
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-
-  memcpy(&(this_entity->fitness), buffer, sizeof(double));
-
-  if (!ReadFile(file, buffer, sizeof(unsigned int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-
-  memcpy(&len, buffer, sizeof(unsigned int));
-
-  if (!ReadFile(file, buffer, len*sizeof(gaulbyte), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-
-  pop->chromosome_from_bytes(pop, this_entity, buffer);
-
-  return this_entity;
-  }
-#endif
 
 
 enum GA_POPULATION_HOOK_OFFSET
@@ -202,76 +171,31 @@ enum GA_POPULATION_HOOK_OFFSET
     GA_POPULATION_HOOK_COUNT
   };
 
-/**********************************************************************
-  ga_population_write()
-  synopsis:	Writes entire population and it's genetic data to disk,
-		using a binary format.
-		Note: Currently does not (and probably can not) store
-		any of the userdata.
-  parameters:
-  return:
-  last updated: 29 Jan 2006
- **********************************************************************/
-
-#ifndef USE_WINDOWS_H
-GAULFUNC boolean ga_population_write(population *pop, char *fname)
+static boolean write_population(FILE *fp, population *pop)
   {
-  FILE          *fp;				/* File handle. */
-  int		i;				/* Loop variables. */
-  char		buffer[BUFFER_SIZE];		/* String buffer. */
-  int		id[GA_POPULATION_HOOK_COUNT];	/* Array of hook indices. */
-  int		count=0;			/* Number of unrecognised hook functions. */
-  char		*format_str="FORMAT: GAUL POPULATION 004";	/* Format tag. */
+  int i, count = 0;
+  int id[GA_POPULATION_HOOK_COUNT];
+  int scheme = pop->scheme, elitism = pop->elitism;
 
-/* Checks. */
-  if ( !pop ) die("Null pointer to population structure passed.");
-  if ( !fname ) die("Null pointer to filename passed.");
+  if (!write_header(fp, POPULATION_TAG) ||
+      fwrite(&pop->size, sizeof(pop->size), 1, fp) != 1 ||
+      fwrite(&pop->stable_size, sizeof(pop->stable_size), 1, fp) != 1 ||
+      fwrite(&pop->num_chromosomes, sizeof(pop->num_chromosomes), 1, fp) != 1 ||
+      fwrite(&pop->len_chromosomes, sizeof(pop->len_chromosomes), 1, fp) != 1 ||
+      fwrite(&pop->crossover_ratio, sizeof(pop->crossover_ratio), 1, fp) != 1 ||
+      fwrite(&pop->mutation_ratio, sizeof(pop->mutation_ratio), 1, fp) != 1 ||
+      fwrite(&pop->migration_ratio, sizeof(pop->migration_ratio), 1, fp) != 1 ||
+      fwrite(&pop->allele_mutation_prob, sizeof(pop->allele_mutation_prob), 1, fp) != 1 ||
+      fwrite(&pop->allele_min_integer, sizeof(pop->allele_min_integer), 1, fp) != 1 ||
+      fwrite(&pop->allele_max_integer, sizeof(pop->allele_max_integer), 1, fp) != 1 ||
+      fwrite(&pop->allele_min_double, sizeof(pop->allele_min_double), 1, fp) != 1 ||
+      fwrite(&pop->allele_max_double, sizeof(pop->allele_max_double), 1, fp) != 1 ||
+      fwrite(&scheme, sizeof(scheme), 1, fp) != 1 ||
+      fwrite(&elitism, sizeof(elitism), 1, fp) != 1 ||
+      fwrite(&pop->island, sizeof(pop->island), 1, fp) != 1)
+    return FALSE;
 
-/*
- * Open output file.
- */
-  if( !(fp=fopen(fname,"w")) )
-    dief("Unable to open population file \"%s\" for output.", fname);
-
-/*
- * Program info.
- */
-  fwrite(format_str, sizeof(char), strlen(format_str), fp);
-  for (i=0; i<64; i++) buffer[i]='\0';
-  snprintf(buffer, 64, "%s %s", GA_VERSION_STRING, GA_BUILD_DATE_STRING);
-  fwrite(buffer, sizeof(char), 64, fp);
-
-/*
- * Population info.
- */
-  fwrite(&(pop->size), sizeof(int), 1, fp);
-  fwrite(&(pop->stable_size), sizeof(int), 1, fp);
-  fwrite(&(pop->num_chromosomes), sizeof(int), 1, fp);
-  fwrite(&(pop->len_chromosomes), sizeof(int), 1, fp);
-
-/*
- * GA parameters.
- */
-  fwrite(&(pop->crossover_ratio), sizeof(double), 1, fp);
-  fwrite(&(pop->mutation_ratio), sizeof(double), 1, fp);
-  fwrite(&(pop->migration_ratio), sizeof(double), 1, fp);
-  fwrite(&(pop->allele_mutation_prob), sizeof(double), 1, fp);
-  fwrite(&(pop->allele_min_integer), sizeof(int), 1, fp);
-  fwrite(&(pop->allele_max_integer), sizeof(int), 1, fp);
-  fwrite(&(pop->allele_min_double), sizeof(double), 1, fp);
-  fwrite(&(pop->allele_max_double), sizeof(double), 1, fp);
-  fwrite(&(pop->scheme), sizeof(int), 1, fp);
-  fwrite(&(pop->elitism), sizeof(int), 1, fp);
-
-  fwrite(&(pop->island), sizeof(int), 1, fp);
-
-/*
- * Callback handling.  Note that user-implemented functions currently
- * can't be handled in these files.
- * id = -1 - Unknown, external function.
- * id = 0  - NULL function.
- * id > 0  - GAUL defined function.
- */
+  /* -1 denotes an application callback, 0 denotes NULL. */
   id[GA_POPULATION_HOOK_OFFSET_GENERATION_HOOK] = ga_funclookup_ptr_to_id((void *)pop->generation_hook);
   id[GA_POPULATION_HOOK_OFFSET_ITERATION_HOOK]  = ga_funclookup_ptr_to_id((void *)pop->iteration_hook);
 
@@ -298,8 +222,6 @@ GAULFUNC boolean ga_population_write(population *pop, char *fname)
   id[GA_POPULATION_HOOK_OFFSET_REPLACE]     = ga_funclookup_ptr_to_id((void *)pop->replace);
   id[GA_POPULATION_HOOK_OFFSET_RANK]        = ga_funclookup_ptr_to_id((void *)pop->rank);
 
-  fwrite(id, sizeof(int), GA_POPULATION_HOOK_COUNT, fp);
-
 /*
  * Warn user of any unhandled data.
  */
@@ -307,258 +229,69 @@ GAULFUNC boolean ga_population_write(population *pop, char *fname)
     if (id[i] == -1) count++;
 
   if (count>0)
-    plog(LOG_NORMAL, "Unable to handle %d hook function%sspecified in population structure.", count, count==1?" ":"s ");
+    plog(LOG_NORMAL, "%d application hooks must be restored on load.", count);
 
-/*
- * Entity info.
- */
+  if (fwrite(id, sizeof(int), GA_POPULATION_HOOK_COUNT, fp) != GA_POPULATION_HOOK_COUNT)
+    return FALSE;
+
   for (i=0; i<pop->size; i++)
-    {
-    gaul_write_entity_posix(fp, pop, pop->entity_iarray[i]);
-    }
-
-/*
- * Footer info.
- */
-  fwrite("END", sizeof(char), 4, fp); 
-
-/*
- * Close file.
- */
-  fclose(fp);
-
-  return TRUE;
-}
-#else
-
-GAULFUNC boolean ga_population_write(population *pop, char *fname)
-  {
-  HANDLE        file;			/* File handle. */
-  int		i;			/* Loop variables. */
-  char		buffer[BUFFER_SIZE];	/* String buffer. */
-  int		id[GA_POPULATION_HOOK_COUNT];   /* Array of hook indices. */
-  int		count=0;		/* Number of unrecognised hook functions. */
-  char		*format_str="FORMAT: GAUL POPULATION 004";	/* Format tag. */
-  DWORD		nwrote;			/* Number of bytes written. */
-
-/* Checks. */
-  if ( !pop ) die("Null pointer to population structure passed.");
-  if ( !fname ) die("Null pointer to filename passed.");
-
-/*
- * Open output file.
- */
-  if ((file = CreateFile(fname, GENERIC_WRITE,
-        0, 0, CREATE_NEW, 0, 0)) == INVALID_HANDLE_VALUE)
-    dief("Unable to open entity file \"%s\" for output due to error %d.",
-         fname, GetLastError());
-
-/*
- * Program info.
- */
-  if ( WriteFile(file, format_str, strlen(format_str)*sizeof(char), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-  for (i=0; i<64; i++) buffer[i]='\0';
-  snprintf(buffer, 64, "%s %s", GA_VERSION_STRING, GA_BUILD_DATE_STRING);
-  if ( WriteFile(file, format_str, 64*sizeof(char), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-/*
- * Population info.
- */
-  if ( WriteFile(file, &(pop->size), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->stable_size), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->num_chromosomes), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->len_chromosomes), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-/*
- * GA parameters.
- */
-  if ( WriteFile(file, &(pop->crossover_ratio), sizeof(double), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->mutation_ratio), sizeof(double), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->migration_ratio), sizeof(double), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->allele_mutation_prob), sizeof(double), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->allele_min_integer), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->allele_max_integer), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->allele_min_double), sizeof(double), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->allele_max_double), sizeof(double), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->scheme), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->elitism), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-  if ( WriteFile(file, &(pop->island), sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-/*
- * Callback handling.  Note that user-implemented functions currently
- * can't be handled in these files.
- * id = -1 - Unknown, external function.
- * id = 0  - NULL function.
- * id > 0  - GAUL defined function.
- */
-  id[GA_POPULATION_HOOK_OFFSET_GENERATION_HOOK] = ga_funclookup_ptr_to_id((void *)pop->generation_hook);
-  id[GA_POPULATION_HOOK_OFFSET_ITERATION_HOOK]  = ga_funclookup_ptr_to_id((void *)pop->iteration_hook);
-
-  /* GAUL doesn't define any functions for any of these four callbacks: */
-  id[GA_POPULATION_HOOK_OFFSET_DATA_DESTRUCTOR]             = pop->data_destructor ? -1 : 0;
-  id[GA_POPULATION_HOOK_OFFSET_DATA_REF_INCREMENTOR]        = pop->data_ref_incrementor ? -1 : 0;
-  id[GA_POPULATION_HOOK_OFFSET_POPULATION_DATA_DESTRUCTOR]  = pop->population_data_destructor ? -1 : 0;
-  id[GA_POPULATION_HOOK_OFFSET_POPULATION_DATA_COPY]        = pop->population_data_copy ? -1 : 0;
-
-  id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_CONSTRUCTOR]  = ga_funclookup_ptr_to_id((void *)pop->chromosome_constructor);
-  id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_DESTRUCTOR]   = ga_funclookup_ptr_to_id((void *)pop->chromosome_destructor);
-  id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_REPLICATE]    = ga_funclookup_ptr_to_id((void *)pop->chromosome_replicate);
-  id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_TO_BYTES]     = ga_funclookup_ptr_to_id((void *)pop->chromosome_to_bytes);
-  id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_FROM_BYTES]   = ga_funclookup_ptr_to_id((void *)pop->chromosome_from_bytes);
-  id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_TO_STRING]    = ga_funclookup_ptr_to_id((void *)pop->chromosome_to_string);
-
-  id[GA_POPULATION_HOOK_OFFSET_EVALUATE]    = ga_funclookup_ptr_to_id((void *)pop->evaluate);
-  id[GA_POPULATION_HOOK_OFFSET_SEED]        = ga_funclookup_ptr_to_id((void *)pop->seed);
-  id[GA_POPULATION_HOOK_OFFSET_ADAPT]       = ga_funclookup_ptr_to_id((void *)pop->adapt);
-  id[GA_POPULATION_HOOK_OFFSET_SELECT_ONE]  = ga_funclookup_ptr_to_id((void *)pop->select_one);
-  id[GA_POPULATION_HOOK_OFFSET_SELECT_TWO]  = ga_funclookup_ptr_to_id((void *)pop->select_two);
-  id[GA_POPULATION_HOOK_OFFSET_MUTATE]      = ga_funclookup_ptr_to_id((void *)pop->mutate);
-  id[GA_POPULATION_HOOK_OFFSET_CROSSOVER]   = ga_funclookup_ptr_to_id((void *)pop->crossover);
-  id[GA_POPULATION_HOOK_OFFSET_REPLACE]     = ga_funclookup_ptr_to_id((void *)pop->replace);
-  id[GA_POPULATION_HOOK_OFFSET_RANK]        = ga_funclookup_ptr_to_id((void *)pop->rank);
-
-  if ( WriteFile(file, id, GA_POPULATION_HOOK_COUNT * sizeof(int), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-/*
- * Warn user of any unhandled data.
- */
-  for (i=0; i < GA_POPULATION_HOOK_COUNT; i++)
-    if (id[i] == -1) count++;
-
-  if (count>0)
-    plog(LOG_NORMAL, "Unable to handle %d hook function%sspecified in population structure.", count, count==1?" ":"s ");
-
-/*
- * Entity info.
- */
-  for (i=0; i<pop->size; i++)
-    {
-    gaul_write_entity_win32(file, pop, pop->entity_iarray[i]);
-    }
-
-/*
- * Footer info.
- */
-  strncpy(buffer, "END\0", 4); 
-  if ( WriteFile(file, format_str, 4*sizeof(char), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-/*
- * Close file.
- */
-  CloseHandle(file);
-
+    if (!write_entity(fp, pop, pop->entity_iarray[i])) return FALSE;
   return TRUE;
   }
-#endif
 
-
-/**********************************************************************
-  ga_population_read()
-  synopsis:	Reads entire population and it's genetic data back
-		from disk.   Some things can't be restored.  See
-		ga_population_write() for details.
-  parameters:	char *fname		Filename to read from.
-  return:	population *pop		New population structure.
-  last updated: 24 Feb 2005
- **********************************************************************/
-
-#ifndef USE_WINDOWS_H
-
-GAULFUNC population *ga_population_read(char *fname)
+GAULFUNC boolean ga_population_write(population *pop, char *fname)
   {
-  population	*pop=NULL;			/* New population structure. */
-  FILE          *fp;				/* File handle. */
-  int		i;				/* Loop variables. */
-  char		buffer[BUFFER_SIZE];		/* String buffer. */
-  int		id[GA_POPULATION_HOOK_COUNT];			/* Array of hook indices. */
-  int		count=0;			/* Number of unrecognised hook functions. */
-  char		*format_str="FORMAT: GAUL POPULATION 004";	/* Format tag. */
-  char		format_str_in[32]="";		/* Input format tag. (Empty initialiser to avoid valgrind warning...) */
-  int		size, stable_size, num_chromosomes, len_chromosomes;	/* Input data. */
+  FILE *fp;
+  if (!pop || !fname || !record_size(pop, FALSE)) return FALSE;
+  fp = fopen(fname, "wb");
+  if (!fp) return FALSE;
+  return finish_write(fp, write_population(fp, pop));
+  }
 
-/* Checks. */
-  if ( !fname ) die("Null pointer to filename passed.");
-
-/*
- * Open output file.
- */
-  if( !(fp=fopen(fname,"r")) )
-    dief("Unable to open population file \"%s\" for input.", fname);
-
-/*
- * Program info.
- */
-  fread(format_str_in, sizeof(char), strlen(format_str), fp);
-  if (strcmp(format_str, format_str_in)!=0)
+/* Unknown application hooks (-1) and null hooks (0) both load as NULL.
+ * Reject invalid indices and built-ins in slots of the wrong signature. */
+static boolean valid_hooks(const int *id)
+  {
+  static const char *prefix[GA_POPULATION_HOOK_COUNT] = {
+    NULL, NULL, NULL, NULL, NULL, NULL,
+    "ga_chromosome_", "ga_chromosome_", "ga_chromosome_",
+    "ga_chromosome_", "ga_chromosome_", "ga_chromosome_",
+    NULL, "ga_seed_", NULL, "ga_select_one_", "ga_select_two_",
+    "ga_mutate_", "ga_crossover_", "ga_replace_", "ga_rank_"
+    };
+  int i;
+  for (i=0; i<GA_POPULATION_HOOK_COUNT; i++)
     {
-    fclose(fp);
-    die("Invalid file format");
+    const char *label;
+    if (id[i] < -1) return FALSE;
+    if (id[i] <= 0) continue;
+    label = ga_funclookup_id_to_label(id[i]);
+    if (!label || !prefix[i] || strncmp(label, prefix[i], strlen(prefix[i])))
+      return FALSE;
     }
+  return TRUE;
+  }
 
-  fread(buffer, sizeof(char), 64, fp);	/* Presently ignored. */
-
-/*
- * Population info.
- */
-  fread(&size, sizeof(int), 1, fp);
-  fread(&stable_size, sizeof(int), 1, fp);
-  fread(&num_chromosomes, sizeof(int), 1, fp);
-  fread(&len_chromosomes, sizeof(int), 1, fp);
-
-/*
- * Allocate a new population structure.
- */
-  pop = ga_population_new(stable_size, num_chromosomes, len_chromosomes);
-
-/*
- * Got a population structure?
- */
-  if ( !pop ) die("Unable to allocate population structure.");
-
-/*
- * GA parameters.
- */
-  fread(&(pop->crossover_ratio), sizeof(double), 1, fp);
-  fread(&(pop->mutation_ratio), sizeof(double), 1, fp);
-  fread(&(pop->migration_ratio), sizeof(double), 1, fp);
-  fread(&(pop->allele_mutation_prob), sizeof(double), 1, fp);
-  fread(&(pop->allele_min_integer), sizeof(int), 1, fp);
-  fread(&(pop->allele_max_integer), sizeof(int), 1, fp);
-  fread(&(pop->allele_min_double), sizeof(double), 1, fp);
-  fread(&(pop->allele_max_double), sizeof(double), 1, fp);
-  fread(&(pop->scheme), sizeof(int), 1, fp);
-  fread(&(pop->elitism), sizeof(int), 1, fp);
-  fread(&(pop->island), sizeof(int), 1, fp);
-
-/*
- * Callback handling.  Note that user-implemented functions currently
- * can't be handled in these files.
- * id = -1 - Unknown, external function.
- * id = 0  - NULL function.
- * id > 0  - GAUL defined function.
- */
-  fread(id, sizeof(int), GA_POPULATION_HOOK_COUNT, fp);
-
+static boolean read_parameters(FILE *fp, population *pop)
+  {
+  int i, count = 0, scheme, elitism;
+  int id[GA_POPULATION_HOOK_COUNT];
+  if (fread(&pop->crossover_ratio, sizeof(pop->crossover_ratio), 1, fp) != 1 ||
+      fread(&pop->mutation_ratio, sizeof(pop->mutation_ratio), 1, fp) != 1 ||
+      fread(&pop->migration_ratio, sizeof(pop->migration_ratio), 1, fp) != 1 ||
+      fread(&pop->allele_mutation_prob, sizeof(pop->allele_mutation_prob), 1, fp) != 1 ||
+      fread(&pop->allele_min_integer, sizeof(pop->allele_min_integer), 1, fp) != 1 ||
+      fread(&pop->allele_max_integer, sizeof(pop->allele_max_integer), 1, fp) != 1 ||
+      fread(&pop->allele_min_double, sizeof(pop->allele_min_double), 1, fp) != 1 ||
+      fread(&pop->allele_max_double, sizeof(pop->allele_max_double), 1, fp) != 1 ||
+      fread(&scheme, sizeof(scheme), 1, fp) != 1 ||
+      fread(&elitism, sizeof(elitism), 1, fp) != 1 ||
+      fread(&pop->island, sizeof(pop->island), 1, fp) != 1 ||
+      fread(id, sizeof(int), GA_POPULATION_HOOK_COUNT, fp) != GA_POPULATION_HOOK_COUNT ||
+      !valid_hooks(id))
+    return FALSE;
+  pop->scheme = scheme;
+  pop->elitism = elitism;
   pop->generation_hook        = (GAgeneration_hook)  ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_GENERATION_HOOK]);
   pop->iteration_hook         = (GAiteration_hook)   ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_ITERATION_HOOK]);
 
@@ -590,407 +323,88 @@ GAULFUNC population *ga_population_read(char *fname)
  */
   for (i=0; i < GA_POPULATION_HOOK_COUNT; i++)
     if (id[i] == -1) count++;
-
-  if (count>0)
-    plog(LOG_NORMAL, "Unable to handle %d hook function%sspecified in population structure.", count, count==1?" ":"s ");
-
-/*
- * Entity info.
- */
-  for (i=0; i<size; i++)
-    {
-    gaul_read_entity_posix(fp, pop);
-    }
-
-/*
- * Footer info.
- */
-  fread(buffer, sizeof(char), 4, fp); 
-  if (strcmp("END", buffer)!=0)
-    die("Corrupt population file?");
-
-/*
- * Close file.
- */
-  fclose(fp);
-
-  plog(LOG_DEBUG, "Have read %d entities into population.", pop->size);
-
-  return pop;
-}
-
-#else
+  if (count) plog(LOG_NORMAL, "%d application hooks must be restored.", count);
+  return TRUE;
+  }
 
 GAULFUNC population *ga_population_read(char *fname)
   {
-  population	*pop=NULL;		/* New population structure. */
-  HANDLE        file;			/* File handle. */
-  int		i;			/* Loop variables. */
-  char		buffer[BUFFER_SIZE];	/* String buffer. */
-  int		id[GA_POPULATION_HOOK_COUNT];   /* Array of hook indices. */
-  int		count=0;		/* Number of unrecognised hook functions. */
-  char		*format_str="FORMAT: GAUL POPULATION 004";	/* Format tag. */
-  int		size, stable_size, num_chromosomes, len_chromosomes;	/* Input data. */
-  DWORD		nread;			/* Number of bytes read. */
+  FILE *fp;
+  population *pop = NULL;
+  int size, stable, n, len, i;
+  unsigned int bytes;
+  size_t record;
+  long remaining;
+  boolean ok = FALSE;
 
-/* Checks. */
-  if ( !fname ) die("Null pointer to filename passed.");
+  if (!fname || !(fp = fopen(fname, "rb"))) return NULL;
+  if (!read_header(fp, POPULATION_TAG) ||
+      fread(&size, sizeof(int), 1, fp) != 1 ||
+      fread(&stable, sizeof(int), 1, fp) != 1 ||
+      fread(&n, sizeof(int), 1, fp) != 1 ||
+      fread(&len, sizeof(int), 1, fp) != 1 ||
+      size < 0 || stable < 0 || stable >= INT_MAX / 4 ||
+      n <= 0 || len <= 0 || len > INT_MAX / n)
+    goto done;
 
-/*
- * Open output file.
- */
-  if ( (file = CreateFile(fname, GENERIC_READ,
-        0, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE )
-    dief("Unable to open entity file \"%s\" for input due to error %d.",
-         fname, GetLastError());
-
-/*
- * Program info.
- */
-  if (!ReadFile(file, buffer, strlen(format_str), &nread, NULL) || nread != strlen(format_str))
-    dief("Unable to read data.  Error %d\n", GetLastError());
-
-  if (strncmp(format_str, buffer, strlen(format_str))!=0)
-    {
-    CloseHandle(file);
-    die("Invalid file format");
-    }
-
-  /* Presently ignored. */
-  if (!ReadFile(file, buffer, 64*sizeof(char), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-
-/*
- * Population info.
- */
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&size, buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&stable_size, buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&num_chromosomes, buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&len_chromosomes, buffer, sizeof(int));
-
-/*
- * Allocate a new population structure.
- */
-  pop = ga_population_new(stable_size, num_chromosomes, len_chromosomes);
-
-/*
- * Got a population structure?
- */
-  if ( !pop ) die("Unable to allocate population structure.");
-
-/*
- * GA parameters.
- */
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->crossover_ratio), buffer, sizeof(double));
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->mutation_ratio), buffer, sizeof(double));
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->migration_ratio), buffer, sizeof(double));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->allele_mutation_prob), buffer, sizeof(double));
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->allele_min_integer), buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->allele_max_integer), buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->allele_min_double), buffer, sizeof(double));
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->allele_max_double), buffer, sizeof(double));
-  if (!ReadFile(file, buffer, sizeof(double), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->scheme), buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->elitism), buffer, sizeof(int));
-  if (!ReadFile(file, buffer, sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&(pop->island), buffer, sizeof(int));
-
-/*
- * Callback handling.  Note that user-implemented functions currently
- * can't be handled in these files.
- * id = -1 - Unknown, external function.
- * id = 0  - NULL function.
- * id > 0  - GAUL defined function.
- */
-  if (!ReadFile(file, buffer, GA_POPULATION_HOOK_COUNT * sizeof(int), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  memcpy(&id, buffer, GA_POPULATION_HOOK_COUNT * sizeof(int));
-
-  pop->generation_hook        = (GAgeneration_hook)  ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_GENERATION_HOOK]);
-  pop->iteration_hook         = (GAiteration_hook)   ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_ITERATION_HOOK]);
-
-  pop->data_destructor        = (GAdata_destructor)      ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_DATA_DESTRUCTOR]);
-  pop->data_ref_incrementor   = (GAdata_ref_incrementor) ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_DATA_REF_INCREMENTOR]);
-
-  pop->population_data_destructor = (GAdata_destructor) ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_POPULATION_DATA_DESTRUCTOR]);
-  pop->population_data_copy   = (GAdata_copy)           ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_POPULATION_DATA_COPY]);
-
-  pop->chromosome_constructor = (GAchromosome_constructor) ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_CONSTRUCTOR]);
-  pop->chromosome_destructor  = (GAchromosome_destructor)  ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_DESTRUCTOR]);
-  pop->chromosome_replicate   = (GAchromosome_replicate)   ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_REPLICATE]);
-  pop->chromosome_to_bytes    = (GAchromosome_to_bytes)    ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_TO_BYTES]);
-  pop->chromosome_from_bytes  = (GAchromosome_from_bytes)  ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_FROM_BYTES]);
-  pop->chromosome_to_string   = (GAchromosome_to_string)   ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CHROMOSOME_TO_STRING]);
-
-  pop->evaluate               = (GAevaluate)       ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_EVALUATE]);
-  pop->seed                   = (GAseed)           ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_SEED]);
-  pop->adapt                  = (GAadapt)          ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_ADAPT]);
-  pop->select_one             = (GAselect_one)     ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_SELECT_ONE]);
-  pop->select_two             = (GAselect_two)     ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_SELECT_TWO]);
-  pop->mutate                 = (GAmutate)         ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_MUTATE]);
-  pop->crossover              = (GAcrossover)      ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_CROSSOVER]);
-  pop->replace                = (GAreplace)        ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_REPLACE]);
-  pop->rank                   = (GArank)           ga_funclookup_id_to_ptr(id[GA_POPULATION_HOOK_OFFSET_RANK]);
-
-/*
- * Warn user of any unhandled data.
- */
-  for (i=0; i < GA_POPULATION_HOOK_COUNT; i++)
-    if (id[i] == -1) count++;
-
-  if (count>0)
-    plog(LOG_NORMAL, "Unable to handle %d hook function%sspecified in population structure.", count, count==1?" ":"s ");
-
-/*
- * Entity info.
- */
+  /* Do not reserve memory based on unverified file counts. The entity
+   * arrays grow on demand, independently of the target population size. */
+  pop = ga_population_new(0, n, len);
+  if (!pop) goto done;
+  pop->stable_size = stable;
+  if (!read_parameters(fp, pop)) goto done;
+  bytes = record_size(pop, TRUE);
+  remaining = remaining_bytes(fp);
+  record = sizeof(double) + sizeof(unsigned int) + bytes;
+  if (!bytes || remaining < 4 || (remaining - 4) / record != (size_t)size ||
+      (remaining - 4) % record != 0)
+    goto done;
   for (i=0; i<size; i++)
+    if (!read_entity(fp, pop, bytes)) goto done;
+  ok = read_footer(fp);
+
+done:
+  if (fclose(fp) != 0) ok = FALSE;
+  if (!ok && pop) ga_extinction(pop);
+  return ok ? pop : NULL;
+  }
+
+GAULFUNC boolean ga_entity_write(population *pop, entity *joe, char *fname)
+  {
+  FILE *fp;
+  if (!pop || !joe || !fname || !pop->chromosome_to_bytes ||
+      pop->chromosome_to_bytes == ga_chromosome_list_to_bytes) return FALSE;
+  fp = fopen(fname, "wb");
+  if (!fp) return FALSE;
+  return finish_write(fp, write_header(fp, ENTITY_TAG) && write_entity(fp, pop, joe));
+  }
+
+GAULFUNC entity *ga_entity_read(population *pop, char *fname)
+  {
+  FILE *fp;
+  entity *joe = NULL;
+  unsigned int bytes;
+  long remaining;
+  boolean ok = FALSE;
+
+  if (!pop || !fname || !pop->chromosome_constructor ||
+      !pop->chromosome_destructor || !pop->chromosome_from_bytes ||
+      pop->chromosome_from_bytes == ga_chromosome_list_from_bytes ||
+      !(fp = fopen(fname, "rb"))) return NULL;
+  if (read_header(fp, ENTITY_TAG))
     {
-    gaul_read_entity_win32(file, pop);
+    remaining = remaining_bytes(fp);
+    bytes = record_size(pop, FALSE);
+    /* Standalone entities may use an application-supplied decoder. */
+    if (!bytes && ga_funclookup_ptr_to_id((void *)pop->chromosome_from_bytes) == -1 &&
+        remaining > (long)(sizeof(double) + sizeof(unsigned int) + 4) &&
+        remaining - sizeof(double) - sizeof(unsigned int) - 4 <= UINT_MAX)
+      bytes = (unsigned int)(remaining - sizeof(double) - sizeof(unsigned int) - 4);
+    if (bytes && remaining >= 0 && remaining == sizeof(double) + sizeof(unsigned int) + bytes + 4)
+      joe = read_entity(fp, pop, bytes);
+    ok = joe && read_footer(fp);
     }
-
-/*
- * Footer info.
- */
-  if (!ReadFile(file, buffer, 4*sizeof(char), &nread, NULL) || nread < 1)
-    dief("Unable to read data.  Error %d\n", GetLastError());
-  if (strcmp("END", buffer)!=0) die("Corrupt population file?");
-
-/*
- * Close file.
- */
-  CloseHandle(file);
-
-  plog(LOG_DEBUG, "Have read %d entities into population.", pop->size);
-
-  return pop;
+  if (fclose(fp) != 0) ok = FALSE;
+  if (!ok && joe) ga_entity_dereference(pop, joe);
+  return ok ? joe : NULL;
   }
-#endif
-
-
-/**********************************************************************
-  ga_entity_write()
-  synopsis:	Write an entity to disk.
-		Note: Currently does not (and probably can not) store
-		any of the userdata.
-  parameters:	population *pop
-		entity *this_entity
-		char *fname
-  return:	TRUE
-  last updated: 07 Nov 2002
- **********************************************************************/
-
-#ifndef USE_WINDOWS_H
-GAULFUNC boolean ga_entity_write(population *pop, entity *this_entity, char *fname)
-  {
-  int		i;			/* Loop variable. */
-  char		buffer[BUFFER_SIZE];	/* String buffer. */
-  char		*format_str="FORMAT: GAUL ENTITY 001";	/* Format tag. */
-  FILE		*fp;			/* Filehandle. */
-
-/* Checks. */
-  if ( !pop ) die("Null pointer to population structure passed.");
-  if ( !this_entity ) die("Null pointer to entity structure passed.");
-  if ( !fname ) die("Null pointer to filename passed.");
-
-/*
- * Open output file.
- */
-  if( !(fp=fopen(fname,"w")) )
-    dief("Unable to open entity file \"%s\" for output.", fname);
-
-/*
- * Write stuff.
- */
-  fwrite(format_str, sizeof(char), strlen(format_str), fp);
-  for (i=0; i<64; i++) buffer[i]='\0';
-  snprintf(buffer, 64, "%s %s", GA_VERSION_STRING, GA_BUILD_DATE_STRING);
-  fwrite(buffer, sizeof(char), 64, fp);
-
-  gaul_write_entity_posix(fp, pop, this_entity);
-
-  fwrite("END", sizeof(char), 4, fp); 
-
-  fclose(fp);
-
-  return TRUE;
-  }
-#else
-
-GAULFUNC boolean ga_entity_write(population *pop, entity *this_entity, char *fname)
-  {
-  int		i;			/* Loop variable. */
-  char		buffer[BUFFER_SIZE];	/* String buffer. */
-  char		*format_str="FORMAT: GAUL ENTITY 001";	/* Format tag. */
-  HANDLE	file;			/* Filehandle. */
-  DWORD		nwrote;			/* Number of bytes written. */
-
-/* Checks. */
-  if ( !pop ) die("Null pointer to population structure passed.");
-  if ( !this_entity ) die("Null pointer to entity structure passed.");
-  if ( !fname ) die("Null pointer to filename passed.");
-
-/*
- * Open output file.
- */
-  if ((file = CreateFile(fname, GENERIC_WRITE,
-        0, 0, CREATE_NEW, 0, 0)) == INVALID_HANDLE_VALUE)
-    dief("Unable to open entity file \"%s\" for output due to error %d.",
-         fname, GetLastError());
-
-/*
- * Write stuff.
- */
-  if ( WriteFile(file, format_str, strlen(format_str)*sizeof(char), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-  for (i=0; i<64; i++) buffer[i]='\0';
-  snprintf(buffer, 64, "%s %s", GA_VERSION_STRING, GA_BUILD_DATE_STRING);
-  if ( WriteFile(file, format_str, 64*sizeof(char), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-  gaul_write_entity_win32(file, pop, this_entity);
-
-  strncpy(buffer, "END\0", 4); 
-  if ( WriteFile(file, format_str, 4*sizeof(char), &nwrote, NULL)==0 )
-    dief("Error writing %d\n", GetLastError());
-
-  CloseHandle(file);
-
-  return TRUE;
-  }
-#endif
-
-
-/**********************************************************************
-  ga_entity_read()
-  synopsis:	Read an entity from disk.
-		Note: Currently does not (and probably can not) store
-		any of the userdata.
-  parameters:	population *pop
-		entity *this_entity
-		char *fname
-  return:	TRUE
-  last updated: 30 May 2002
- **********************************************************************/
-
-#ifndef USE_WINDOWS_H
-/*
- * UNIX/POSIX version:
- */
-
-GAULFUNC entity *ga_entity_read(population *pop, char *fname)
-  {
-  char		buffer[BUFFER_SIZE];	/* String buffer. */
-  char		*format_str="FORMAT: GAUL ENTITY 001";	/* Format tag. */
-  char		format_str_in[32];	/* Input format tag. */
-  FILE		*fp;			/* Filehandle. */
-  entity	*this_entity;		/* Input entity. */
-
-/* Checks. */
-  if ( !pop ) die("Null pointer to population structure passed.");
-  if ( !fname ) die("Null pointer to filename passed.");
-
-/*
- * Open input file.
- */
-  if( !(fp=fopen(fname,"r")) )
-    dief("Unable to open entity file \"%s\" for input.", fname);
-
-/*
- * Read stuff.
- */
-  fread(format_str_in, sizeof(char), strlen(format_str), fp);
-  if (strcmp(format_str, format_str_in)!=0) die("Incorrect format for entity file.");
-  fread(buffer, sizeof(char), 64, fp);	/* Ignored. */
-
-  this_entity = gaul_read_entity_posix(fp, pop);
-
-  fread(buffer, sizeof(char), 4, fp); 
-  if (strcmp("END", buffer)!=0) die("Corrupt population file?");
-
-  fclose(fp);
-
-  return this_entity;
-  }
-
-#else
-/*
- * MS Windows version:
- */
-
-GAULFUNC entity *ga_entity_read(population *pop, char *fname)
-  {
-  char		buffer[BUFFER_SIZE];	/* String buffer. */
-  char		*format_str="FORMAT: GAUL ENTITY 001";	/* Format tag. */
-  char		format_str_in[32];	/* Input format tag. */
-  HANDLE	file;			/* Filehandle. */
-  entity	*this_entity;		/* Input entity. */
-  DWORD		nread;			/* Number of bytes read. */
-
-/* Checks. */
-  if ( !pop ) die("Null pointer to population structure passed.");
-  if ( !fname ) die("Null pointer to filename passed.");
-
-/*
- * Open input file.
- */
-  if ( (file = CreateFile(fname, GENERIC_READ,
-        0, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE )
-    dief("Unable to open entity file \"%s\" for input due to error %d.",
-         fname, GetLastError());
-
-/*
- * Read stuff.
- */
-  if (!ReadFile(file, format_str_in, strlen(format_str)*sizeof(char), &nread, NULL) && nread < 1)
-    dief("Unable to open entity file \"%s\" for input due to error %d.",
-         fname, GetLastError());
-
-  if (strncmp(format_str, format_str_in, strlen(format_str))!=0)
-    die("Incorrect format for entity file.");
-
-  ReadFile(file, buffer, 64*sizeof(char), &nread, NULL);	/* Ignored. */
-
-  this_entity = gaul_read_entity_win32(file, pop);
-
-  if (!ReadFile(file, buffer, 4, &nread, NULL) && nread < 1)
-    dief("Unable to open entity file \"%s\" for input due to error %d.",
-         fname, GetLastError());
-
-  if (strcmp("END", buffer)!=0) die("Corrupt population file?");
-
-  CloseHandle(file);
-
-  return this_entity;
-  }
-#endif
-

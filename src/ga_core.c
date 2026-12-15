@@ -999,7 +999,7 @@ GAULFUNC void *ga_funclookup_id_to_ptr(int id)
   printf("Looking for function with id %d\n", id);
 #endif
 
-  return (id<0)?NULL:lookup[id].func_ptr;
+  return (id < 0 || (size_t)id >= sizeof(lookup)/sizeof(lookup[0])) ? NULL : lookup[id].func_ptr;
   }
 
 
@@ -1018,7 +1018,7 @@ GAULFUNC char *ga_funclookup_id_to_label(int id)
   printf("Looking for function with id %d\n", id);
 #endif
 
-  return (id<0)?NULL:lookup[id].funcname;
+  return (id < 0 || (size_t)id >= sizeof(lookup)/sizeof(lookup[0])) ? NULL : lookup[id].funcname;
   }
 
 

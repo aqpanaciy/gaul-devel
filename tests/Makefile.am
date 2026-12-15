@@ -36,7 +36,7 @@ AM_CPPFLAGS = \
 bin_PROGRAMS = gaul_diagnostics
 
 noinst_PROGRAMS = test_prng test_utils test_bitstrings test_slang \
-		test_io \
+		test_io test_serialization \
 		test_ga test_moga \
 		test_de test_sd test_sd2 \
 		test_simplex test_simplex2
@@ -48,6 +48,7 @@ test_prng_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@
 test_utils_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@
 test_bitstrings_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@
 test_slang_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@
+test_serialization_LDADD = $(test_io_LDADD)
 test_io_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@
 test_ga_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@
 test_moga_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@

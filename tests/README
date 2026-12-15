@@ -39,9 +39,36 @@ Debug uses /MDd /Od for tests, Release uses /MD /O2.
 * test_io (seed 42) runs twice in the same fresh directory:
       test_io -n 2 -o pop1.dat
       test_io -n 1 -i pop1.dat -o pop2.dat
-  Saving succeeds. Loading reports "Corrupt population file?" in both builds.
-  The original Debug process timed out after printing the error.
-  This smoke test checks process status, score output and nonempty files.
-  It does not establish that all population fields survive serialization.
+  Originally the load reported "Corrupt population file?" in both builds.
 
-These regressions intentionally fail the suite until fixed.
+Serialization checks and compatibility
+--------------------------------------
+test_io now reopens both snapshots before returning and compares population
+size, target size, chromosome dimensions, ranked chromosome bytes and fitness.
+test_serialization also covers separate entity files, two chromosomes with
+00/0A/0D/1A bytes, integer, boolean, double and bitstring populations, bad
+headers, truncation, invalid hook IDs and lengths, and the full END marker.
+A failed entity read must leave the population size unchanged. Reads return
+NULL on failure. Writes return FALSE on open, write or close errors. Writes
+are not atomic. Use a new destination when an older snapshot must be kept.
+
+Verified on Win32 MSVC v145, GAUL 0.1850-0, Release and Debug, including
+binary POPULATION 004 snapshots produced before this change. ENTITY 001
+requires a population with the original codec and chromosome dimensions.
+Both formats are native. Files must be seekable and fit in a signed long
+file offset. Integer widths, doubles, byte order, boolean representation
+and callback IDs must agree. No x64 or cross-platform guarantee. Only the
+built-in char, integer, boolean, double and bitstring population codecs are
+supported. Restore application callbacks after loading. The format does not
+store arbitrary user data, PRNG state or multiobjective fitness vectors.
+Use trusted snapshots. Structural checks cannot detect all data corruption.
+
+Old Windows text-mode writers inserted CR before LF even in binary fields.
+The reader rejects malformed records. For known text-mode output only,
+reverse CRLF expansion once on a separate copy and compare with a known
+binary fixture before use. Never apply this to arbitrary binary data.
+
+Future format proposal (not implemented): give populations and entities
+new version tags, fixed-width little-endian lengths, explicit scalar and
+codec identifiers, stable callback names and a payload checksum. Keep
+004/001 import separate and require an explicit conversion destination.

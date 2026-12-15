@@ -154,7 +154,8 @@ static int ga_population_write_slang(int *pop_id, char *fname)
 
 static int ga_population_read_slang(char *fname)
   {
-  return ga_get_population_id(ga_population_read(fname));
+  population *pop = ga_population_read(fname);
+  return pop ? ga_get_population_id(pop) : -1;
   }
 
 
@@ -188,9 +189,10 @@ static int ga_entity_read_slang(int *pop_id, char *fname)
   {
   population	*pop;
 
+  entity *joe;
   pop = ga_get_population_from_id(*pop_id);
-
-  return ga_get_entity_id(pop, ga_entity_read(pop, fname));
+  joe = ga_entity_read(pop, fname);
+  return joe ? ga_get_entity_id(pop, joe) : -1;
   }
 
 

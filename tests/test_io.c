@@ -227,6 +227,11 @@ int main(int argc, char **argv)
   else
     {
     pop = ga_population_read(filename_in);
+    if (!pop)
+      {
+      fprintf(stderr, "Cannot read population from %s.\n", filename_in);
+      return EXIT_FAILURE;
+      }
     pop->evaluate = struggle_score;	/* Custom functions can't be saved and
                                          * therefore "pop->evaluate" must be
 					 * defined manually.  Likewise, if a
@@ -247,6 +252,24 @@ int main(int argc, char **argv)
   printf("With score = %f\n", ga_entity_get_fitness(ga_get_entity_from_rank(pop,0)) );
 
   if (!ga_population_write(pop, filename_out)) return EXIT_FAILURE;
+
+  /* Read both the initial snapshot and the evolved one before any further
+   * evolution. Rank, fitness and the exact chromosome bytes must survive. */
+  {
+  population *saved = ga_population_read(filename_out);
+  if (!saved || pop->size != saved->size || pop->stable_size != saved->stable_size ||
+      pop->num_chromosomes != saved->num_chromosomes ||
+      pop->len_chromosomes != saved->len_chromosomes)
+    return EXIT_FAILURE;
+  for (i=0; i<pop->size; i++)
+    {
+    entity *a = pop->entity_iarray[i], *b = saved->entity_iarray[i];
+    if (a->fitness != b->fitness ||
+        memcmp(a->chromosome[0], b->chromosome[0], pop->len_chromosomes))
+      return EXIT_FAILURE;
+    }
+  ga_extinction(saved);
+  }
 
   printf("Population has been saved as \"%s\"\n", filename_out);
 

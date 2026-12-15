@@ -327,7 +327,8 @@ GAULFUNC void	ga_init_openmp( void );
 
 /*
  * Functions located in ga_io.c:
- * (Disk I/O)
+ * Native binary disk I/O. Reads return NULL on failure, writes return FALSE.
+ * Restore application callbacks after loading a population.
  */
 GAULFUNC boolean ga_population_write(population *pop, char *fname);
 GAULFUNC population *ga_population_read(char *fname);

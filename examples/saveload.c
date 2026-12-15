@@ -224,6 +224,11 @@ int main(int argc, char **argv)
   else
     {
     pop = ga_population_read(filename_in);
+    if (!pop)
+      {
+      fprintf(stderr, "Cannot read population from %s.\n", filename_in);
+      return EXIT_FAILURE;
+      }
     pop->evaluate = struggle_score;	/* Custom functions can't be saved and
                                          * therefore "pop->evaluate" must be
 					 * defined manually.  Likewise, if a
@@ -243,7 +248,7 @@ int main(int argc, char **argv)
   printf("%s\n", beststring);
   printf("With score = %f\n", ga_entity_get_fitness(ga_get_entity_from_rank(pop,0)) );
 
-  ga_population_write(pop, filename_out);
+  if (!ga_population_write(pop, filename_out)) return EXIT_FAILURE;
 
   printf("Population has been saved as \"%s\"\n", filename_out);
 

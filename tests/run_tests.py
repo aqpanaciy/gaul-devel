@@ -100,6 +100,7 @@ def main():
         ctypes.windll.kernel32.SetErrorMode(3)  # No critical-error or crash dialogs.
     results = [run(args, work, name, reference=name + ".out") for name in GOLDEN]
     results.append(run(args, work, "test_prng"))
+    results.append(run(args, work, "test_serialization"))
     saved = run(args, work, "test_io", "-n", "2", "-o", "pop1.dat",
                 label="test_io_save", population="pop1.dat")
     results.append(saved)
