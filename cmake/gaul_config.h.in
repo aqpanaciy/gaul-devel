@@ -1,0 +1,66 @@
+#ifndef GAUL_CONFIG_H_INCLUDED
+#define GAUL_CONFIG_H_INCLUDED
+#define GA_MAJOR_VERSION @GA_MAJOR_VERSION@
+#define GA_MINOR_VERSION @GA_MINOR_VERSION@
+#define GA_LT_MINOR_VERSION @GA_LT_MINOR_VERSION@
+#define GA_PATCH_VERSION @GA_PATCH_VERSION@
+#define GA_VERSION_STRING "@GA_VERSION_STRING@"
+#define GA_UNAME_STRING "@CMAKE_SYSTEM_NAME@ (@CMAKE_SIZEOF_VOID_P@-byte pointers)"
+#define GA_BUILD_DATE_STRING "@GA_BUILD_DATE@"
+
+#ifdef _WIN32
+#include <gaul/gaul_config_win.h>
+#else
+/* Linux with POSIX threads, GNU extensions enabled by gaul_util.h. */
+#include <errno.h>
+#include <limits.h>
+#include <pwd.h>
+#include <string.h>
+#include <sys/select.h>
+#include <sys/signal.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#define GAULFUNC
+#define HAVE_STDBOOL_H 1
+#define HAVE__BOOL 1
+#define HAVE_STDINT_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRINGS_H 1
+#define HAVE_STRING_H 1
+#define HAVE_MEMCPY 1
+#define HAVE_SINCOS 1
+#define HAVE_STRDUP 1
+#define HAVE_STRNDUP 1
+#define HAVE_STRCPY 1
+#define HAVE_STRNCPY 1
+#define HAVE_STRCMP 1
+#define HAVE_STRNCMP 1
+#define HAVE_STRLEN 1
+#define HAVE_STRPBRK 1
+#define HAVE_STRSEP 1
+#define HAVE_STRCASECMP 1
+#define HAVE_STRNCASECMP 1
+#define HAVE_USLEEP 1
+#define HAVE_INDEX 1
+#define HAVE_WAITPID 1
+#define HAVE_GETHOSTNAME 1
+#define HAVE_BCMP 1
+#define HAVE_BCOPY 1
+#define HAVE_LIMITS_H 1
+#define HAVE_PTHREADS 1
+#define MEMORY_ALLOC_SAFE 1
+#define HAVE_MEMCMP 1
+#define HAVE_STRCHR 1
+#define HAVE_MEMSET 1
+#define HAVE_IPOW 0
+#define HAVE_DPOW 0
+#define V3_QUICK
+#define GAUL_DETERMINISTIC_OPENMP 1
+#define AVLTREE_KEY_TYPE unsigned long
+#define GA_NUM_PROCESSES_ENVVAR_STRING "GA_NUM_PROCESSES"
+#define GA_NUM_THREADS_ENVVAR_STRING "GA_NUM_THREADS"
+#define USE_OPTIMISED_MEMSET 1
+#endif
+#endif

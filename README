@@ -6,6 +6,13 @@ All rights reserved.
 This is the "gaul-devel" package, which currently provides the
 developmental version of GAUL.
 
+Building GAUL
+-------------
+
+Use the out-of-source CMake build described in INSTALL for Windows
+(Win32 or x64) and Linux x86_64. The installed package exports GAUL::gaul.
+See tests/README for regression tests and the snapshot format.
+
 Further Information
 -------------------
 

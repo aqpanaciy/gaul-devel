@@ -45,13 +45,13 @@
 /*
  * Include the platform specific configuration file:
  */
-#ifdef WIN32
+#if defined(WIN32) && !defined(GAUL_CMAKE_CONFIG)
 # include "gaul/gaul_config_win.h"
 #else
 # ifdef __WATCOMC__
 #  include "gaul/gaul_config_watcom.h"
 # else
-#  include "gaul/gaul_config.h"
+#  include <gaul/gaul_config.h>
 # endif
 #endif
 

@@ -66,6 +66,7 @@
  **********************************************************************/
 
 #include "gaul/avltree.h"
+#include <inttypes.h>
 
 /*
  * Private node data structure.
@@ -949,7 +950,7 @@ static AVLKey test_avltree_generate(constvpointer data)
  * Simple casting from char to AVLKey... should work ;)
  * (It works when AVLKey is the default unsigned long...)
  */
-  return (AVLKey) *((char *)data);
+  return (AVLKey)(uintptr_t)*(const unsigned char *)data;
 /*
   return (AVLKey) (data);
 */
@@ -960,7 +961,8 @@ static boolean test_avltree_traverse(AVLKey key, vpointer data, vpointer userdat
 /* check. */
   if (key != test_avltree_generate(data))
     {
-    printf("failure (%ld %ld) ", key, test_avltree_generate(data));
+    printf("failure (%" PRIuPTR " %" PRIuPTR ") ", (uintptr_t)key,
+           (uintptr_t)test_avltree_generate(data));
     failed=TRUE;
     }
 

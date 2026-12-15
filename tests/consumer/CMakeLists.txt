@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.20)
+project(GAULConsumer LANGUAGES C)
+find_package(GAUL CONFIG REQUIRED)
+add_executable(consumer main.c)
+target_link_libraries(consumer PRIVATE GAUL::gaul)
+if(WIN32)
+  add_custom_command(TARGET consumer POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<TARGET_FILE:GAUL::gaul>" "$<TARGET_FILE_DIR:consumer>" VERBATIM)
+endif()
+enable_testing()
+add_test(NAME consumer COMMAND consumer)

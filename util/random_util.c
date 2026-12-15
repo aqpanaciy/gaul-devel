@@ -502,7 +502,7 @@ GAULFUNC float random_float_range(const float min, const float max)
 
 GAULFUNC float random_float_1(void)
   {
-  return 2.0f*((float)random_rand()/RANDOM_RAND_MAX) - 1.0f;
+  return 2.0f*((float)random_rand()/(float)RANDOM_RAND_MAX) - 1.0f;
   }
 
 
@@ -559,7 +559,7 @@ GAULFUNC float random_float_gaussian(const float mean, const float stddev)
 
 /* Evaluate the quadratic form. */
     x = u - 0.449871f;
-    y = 0.386595f + fabs(v);
+    y = 0.386595f + fabsf(v);
     q = x * x + y * (0.19600f * y - 0.25472f * x);
 
 /*
@@ -635,7 +635,7 @@ float random_float_unit_gaussian(void)
 
 GAULFUNC float random_float_cauchy(void)
   {
-  return (float) tan(random_float_range(-PI_OVER_TWO,PI_OVER_TWO));
+  return (float) tan(random_float_range(-(float)PI_OVER_TWO, (float)PI_OVER_TWO));
   }
 
 

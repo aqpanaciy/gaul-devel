@@ -96,12 +96,14 @@ extern int errno;
 /*
  * These need to be modified for each release:
  */
+#ifndef GA_VERSION_STRING
 #define GA_MAJOR_VERSION 0
-#define GA_MINOR_VERSION 1850
+#define GA_MINOR_VERSION 1851
 #define GA_PATCH_VERSION 0
-#define GA_VERSION_STRING "0.1850-0"
+#define GA_VERSION_STRING "0.1851-0"
 #define GA_UNAME_STRING "<Unknown windows machine>"
-#define GA_BUILD_DATE_STRING "29/06/06"
+#define GA_BUILD_DATE_STRING __DATE__
+#endif
 
 /*
  * Functions available on this platform:

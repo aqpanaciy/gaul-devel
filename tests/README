@@ -1,7 +1,8 @@
 GAUL regression tests
 =====================
 
-Run these commands from the repository root in an x86 Native Tools Command
+For CMake and CTest see INSTALL. To test the legacy solution, run
+these commands from the repository root in an x86 Native Tools Command
 Prompt for VS 2026. Python 3.9+ is required, with no external packages.
 The build script rebuilds the Win32 solution and compiles the test programs
 against its DLL. Run each suite only if its build succeeded.
@@ -57,7 +58,9 @@ binary POPULATION 004 snapshots produced before this change. ENTITY 001
 requires a population with the original codec and chromosome dimensions.
 Both formats are native. Files must be seekable and fit in a signed long
 file offset. Integer widths, doubles, byte order, boolean representation
-and callback IDs must agree. No x64 or cross-platform guarantee. Only the
+and callback IDs must agree. The test_io character population produced by
+0.1851-0 was exchanged between Win32 and Windows x64 in both directions.
+This does not guarantee portability of other snapshots. Only the
 built-in char, integer, boolean, double and bitstring population codecs are
 supported. Restore application callbacks after loading. The format does not
 store arbitrary user data, PRNG state or multiobjective fitness vectors.
@@ -103,3 +106,28 @@ Compile ga_bitstring.c directly so its operations are instrumented.
       "tests/$cc-ubsan" > "tests/$cc.out" || exit 1
       diff -u tests/testout/test_bitstrings.out "tests/$cc.out" || exit 1
     done
+
+Build verification for 0.1851-0
+--------------------------------
+* Windows MSVC 19.52 (v145), SDK 10.0.26100.0, CMake 4.4.4,
+  Ninja 1.13.2, Python 3.14.10. Win32 and x64 passed in Debug and
+  Release. The original Visual Studio solution remains Win32 only.
+* Ubuntu 26.04.1 x86_64 under WSL2, CMake 4.2.3, Ninja 1.13.2,
+  Python 3.14.4. GCC 15.2 and Clang 21.1.8 passed in Release. GCC
+  Debug with AddressSanitizer and UBSan passed after fixing a leaked
+  gradient buffer in ga_steepestascent_double.
+* Each Release package passed the external consumer test in its own
+  prefix. Pointer/long/size_t widths were 4/4/4 (Win32), 8/4/8
+  (Windows x64) and 8/8/8 (Linux). int and double were 4 and 8 bytes.
+  The native file format still uses ftell with signed long offsets.
+* Remaining warnings in the legacy MSVC Release project are C4996
+  (CRT calls such as fopen, strncpy, strtok and ctime) and LNK4075
+  (linker optimizations disable incremental linking). GCC Release
+  reports unchecked IO results in forked evaluation in ga_optim.c
+  and neural network file loading in nn_util.c. These paths need
+  separate error-handling tests before enabling them more broadly.
+* Autoconf 2.72, Automake 1.18.1 and Libtool 2.5.4 regenerate the
+  Makefiles after adding AC_PROG_CXX and the watcom output. The old
+  make target still refers to test_simplex2.c. The legacy distribution
+  lists also reference missing gaul-windows.sln, gaul-windows.vcproj
+  and gaul-devel-noslang.spec. CMake does not depend on these files.

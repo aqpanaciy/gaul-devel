@@ -84,6 +84,7 @@ AM_INIT_AUTOMAKE($PACKAGE, $GA_VERSION, gaul@linux-domain.com)
 
 # Checks for programs.
 AC_PROG_CC
+AC_PROG_CXX
 AC_PROG_INSTALL
 
 # Initialize libtool.
@@ -1187,7 +1188,7 @@ MEMORY_ALLOC_DEBUG=$MEMORY_ALLOC_DEBUG
 MEMORY_CHUNKS_MIMIC=$MEMORY_CHUNKS_MIMIC
 ])
 
-AC_OUTPUT([Makefile util/Makefile src/Makefile tests/Makefile debian/Makefile windows/Makefile examples/Makefile],
+AC_OUTPUT([Makefile util/Makefile src/Makefile tests/Makefile debian/Makefile windows/Makefile watcom/Makefile examples/Makefile],
 	[test -z "$CONFIG_HEADERS" || echo timestamp > stamp-h.in]
 	)
 

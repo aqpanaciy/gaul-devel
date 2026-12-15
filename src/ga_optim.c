@@ -537,14 +537,18 @@ static void gaul_crossover(population *pop)
   pop->select_state = 0;
 
   /* Select pairs of entities to mate via crossover. */
+#ifdef __INTEL_COMPILER
 #pragma intel omp parallel taskq
+#endif
   while ( !(pop->select_two(pop, &mother, &father)) )
     {
 
     if (mother && father)
       {
+#ifdef __INTEL_COMPILER
 #pragma intel omp task \
   private(son,daughter) captureprivate(mother,father)
+#endif
         {
         plog(LOG_VERBOSE, "Crossover between %d (rank %d fitness %f) and %d (rank %d fitness %f)",
              ga_get_entity_id(pop, mother),
@@ -590,14 +594,18 @@ static void gaul_mutation(population *pop)
    * Select entities to undergo asexual reproduction, in each case the child will
    * have a genetic mutation of some type.
    */
+#ifdef __INTEL_COMPILER
 #pragma intel omp parallel taskq
+#endif
   while ( !(pop->select_one(pop, &mother)) )
     {
 
     if (mother)
       {
+#ifdef __INTEL_COMPILER
 #pragma intel omp task \
   private(daughter) captureprivate(mother)
+#endif
         {
         plog(LOG_VERBOSE, "Mutation of %d (rank %d fitness %f)",
              ga_get_entity_id(pop, mother),

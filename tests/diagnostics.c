@@ -227,7 +227,7 @@ int main(int argc, char **argv)
  */
   printf("Execution machine characteristics:\n");
 #ifndef W32_CRIPPLED
-  system("uname -a");
+  if (system("uname -a") != 0) fprintf(stderr, "uname unavailable\n");
 #else
   printf("Native MS Windows support.\n");
 #endif
@@ -245,6 +245,12 @@ int main(int argc, char **argv)
   printf("This program was compiled with the GAUL %d.%d-%d headers.\n",
          GA_MAJOR_VERSION, GA_MINOR_VERSION, GA_PATCH_VERSION);
 
+  if (ga_get_major_version() != GA_MAJOR_VERSION ||
+      ga_get_minor_version() != GA_MINOR_VERSION ||
+      ga_get_patch_version() != GA_PATCH_VERSION)
+    return EXIT_FAILURE;
+  printf("ABI sizes: pointer=%zu long=%zu size_t=%zu int=%zu double=%zu\n",
+         sizeof(void *), sizeof(long), sizeof(size_t), sizeof(int), sizeof(double));
   ga_diagnostics();
 
   printf("Configuration details:\n");

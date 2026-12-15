@@ -88,7 +88,7 @@ static void write_usage(void)
   {
   
   printf("\n"
-         "saveload ©2002-2004, \"Stewart Adcock\" <stewart@linux-domain.com>\n"
+         "saveload (c)2002-2004, \"Stewart Adcock\" <stewart@linux-domain.com>\n"
          "\n");
 
   printf("Usage: saveload [-n INTEGER] [-i FILENAME] -o FILENAME\n"

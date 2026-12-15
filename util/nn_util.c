@@ -913,7 +913,7 @@ void NN_propagate(network_t *network)
         {
         sum += network->layer[l+1].weight[i][j] * network->layer[l].output[j];
         }
-      network->layer[l+1].output[i] = 1.0f / (1.0f + exp(-network->gain * sum));
+      network->layer[l+1].output[i] = (float)(1.0 / (1.0 + exp(-network->gain * sum)));
       }
     }
 

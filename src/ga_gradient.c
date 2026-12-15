@@ -413,6 +413,7 @@ GAULFUNC int ga_steepestascent_double(	population	*pop,
  * Cleanup.
  */
   ga_entity_dereference(pop, putative);
+  s_free(current_g);
 
   return iteration;
   }

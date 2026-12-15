@@ -1,3 +1,83 @@
+Building GAUL 0.1851-0 with CMake
+==================================
+
+Run from the repository root. Use CMake 3.20 or newer with a generator
+that supports your compiler. Tests use Python 3.9+ without third-party
+packages. The build directory contains the generated gaul/gaul_config.h,
+all binaries and the test reports. Use a separate directory per platform.
+
+Windows (PowerShell, Visual Studio 2026 with C++ build tools and Windows SDK)
+-----------------------------------------------------------------------------
+
+    cmake -S . -B build/x64 -G "Visual Studio 18 2026" -A x64
+    cmake --build build/x64 --config Release --parallel
+    ctest --test-dir build/x64 -C Release --output-on-failure
+    cmake --install build/x64 --config Release --prefix "$PWD/build/install-x64"
+
+For 32-bit builds substitute Win32 for x64 throughout. For Debug use
+--config Debug and -C Debug. Keep separate installation prefixes for
+different architectures and configurations. If Python discovery picks
+a Windows Store alias, pass -DPython3_EXECUTABLE=C:/path/to/python.exe.
+Alternatively, use Ninja from the appropriate x86 or x64 Visual Studio
+developer prompt and select -DCMAKE_BUILD_TYPE=Debug or Release.
+
+Linux x86_64 (GCC or Clang, GNU libc, pthreads and Ninja)
+----------------------------------------------------------
+
+    cmake -S . -B build/gcc -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/gcc --parallel
+    ctest --test-dir build/gcc --output-on-failure
+    cmake --install build/gcc --prefix "$PWD/build/install-gcc"
+
+Substitute clang for gcc throughout for a separate Clang build.
+For a sanitizer build use a new directory, Debug and the additional option
+-DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer".
+
+Scope and use from a separate CMake project
+------------------------------------------
+
+The shared library contains the core, utilities and neural network routines.
+The diagnostic program checks the version of the linked library against its
+headers. CMake reads the release numbers from configure.in (commit 8026a63).
+The CMake package version 0.1851.0 corresponds to GAUL string 0.1851-0.
+Windows DLL export definitions are private to the library target.
+
+    find_package(GAUL CONFIG REQUIRED)
+    target_link_libraries(myapp PRIVATE GAUL::gaul)
+
+To check the installation with a standalone C client, copy tests/consumer
+outside the checkout. Use the same generator, compiler and architecture
+as the package, and pass the absolute installation prefix. For example:
+
+    cmake -S tests/consumer -B build/client -DCMAKE_PREFIX_PATH="$PWD/build/install-gcc"
+    cmake --build build/client --config Release
+    ctest --test-dir build/client -C Release --output-on-failure
+
+On Windows add -G "Visual Studio 18 2026" -A x64 (or Win32) and substitute
+the matching install prefix. The sample copies the installed DLL next to
+its executable. Use the imported target for headers and link settings.
+
+Default builds include nine examples (both all5s programs, saveload and
+six polynomial examples). Disable them with -DGAUL_BUILD_EXAMPLES=OFF.
+Use -DBUILD_TESTING=OFF for a build without Python or the regression suite.
+CTest runs diagnostics, the regression suite, its runner self-tests and
+the two all5s examples. See reports/<config>/run-*/results.json in the
+build directory for individual regression results and skip reasons.
+S-Lang, MPI and OpenMP are not enabled in these builds.
+
+Legacy build notes
+------------------
+
+The existing Win32 solution windows/gaul-windows.slnx remains available.
+Regenerate Autotools only in a disposable copy using autoreconf -fiv and
+./configure. This overwrites tracked historical build files. The generated
+Makefiles now include examples and watcom. The original top-level Makefile
+omits both. A full legacy make still requires tests/test_simplex2.c, absent
+from this distribution. Use CMake for the supported targets.
+
+Historical installation instructions follow
+--------------------------------------------
+
 Brief GAUL Installation Instructions
 ====================================
 
