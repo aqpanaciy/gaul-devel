@@ -28,7 +28,7 @@ def check_tests():
     skipped = {case.get("name") for case in cases if case.find("skipped") is not None}
     expected = {"struggle_mp", "struggle_mpi", "struggle5_mp", "struggle5_mpi",
                 "struggle5_forked"}
-    if args.backend == "mpi":
+    if args.backend in mpi_backends:
         expected.remove("struggle_mpi")
     parallel = set()
     if os.name == "nt" or args.backend == "off":
@@ -43,7 +43,8 @@ def check_tests():
             parallel.update({"pthreads_1", "pthreads_2"})
     print(len(cases), "checks, skipped:", sorted(skipped), flush=True)
     names = {case.get("name") for case in cases}
-    if len(names) != 51 + len(parallel) or not parallel <= names or skipped != expected:
+    if (len(names) != 51 + len(parallel) or not parallel <= names or skipped != expected
+            or "struggle_mpi" not in names):
         raise SystemExit("Unexpected CTest coverage or skips")
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
@@ -99,11 +100,28 @@ def consumer(prefix):
     run(exe, "-n", "1", "-i", resumed, "-o", reports / "verified.dat", cwd=reports)
 
 
+def mpi_tools(backend, prefix):
+    if prefix:
+        names = [str(prefix.resolve() / "bin" / tool) for tool in ("mpicc", "mpiexec")]
+    else:
+        # Preserve the MPICH preference of the original --backend mpi.
+        suffix = "mpich" if backend == "mpi" else backend
+        names = [f"mpicc.{suffix}", f"mpiexec.{suffix}"]
+        if backend == "mpi" and not all(map(shutil.which, names)):
+            names = ["mpicc", "mpiexec"]
+    for name in names:
+        path = shutil.which(name)
+        if not path:
+            parser.error(f"--backend {backend} requires {name}")
+        yield path
+
+
+mpi_backends = ("mpi", "mpich", "openmpi")
 backends = {
     "default": [],
     "off": ["-DGAUL_PTHREADS=OFF", "-DGAUL_FORK=OFF"],
     "openmp": ["-DGAUL_PTHREADS=OFF", "-DGAUL_OPENMP=ON"],
-    "mpi": ["-DGAUL_MPI=ON"],
+    **{name: ["-DGAUL_MPI=ON"] for name in mpi_backends},
     "slang": ["-DGAUL_SLANG=ON"],
 }
 parser = argparse.ArgumentParser(description=__doc__)
@@ -113,7 +131,10 @@ parser.add_argument("--out", type=Path, default=Path("build/ci"))
 parser.add_argument("--package", choices=["win32", "win64", "linux-x86_64"])
 parser.add_argument("--sanitize", action="store_true")
 parser.add_argument("--backend", choices=backends, default="default")
+parser.add_argument("--mpi-prefix", type=Path, help="use mpicc and mpiexec from PREFIX/bin with --backend mpi")
 args = parser.parse_args()
+if args.mpi_prefix and args.backend != "mpi":
+    parser.error("--mpi-prefix requires --backend mpi")
 if args.backend == "openmp":
     # Only parallel_check uses a thread-safe, deterministic scoring callback.
     os.environ["OMP_NUM_THREADS"] = "1"
@@ -122,10 +143,11 @@ build, reports = out / "build", out / "reports"
 out.mkdir(parents=True, exist_ok=False)
 reports.mkdir()
 options = ["-G", "Ninja", f"-DCMAKE_BUILD_TYPE={args.config}"]
-if args.backend == "mpi" and shutil.which("mpicc.mpich") and shutil.which("mpiexec.mpich"):
-    # Use the same MPI implementation for the installed clients and library.
-    options += [f"-DMPI_C_COMPILER={shutil.which('mpicc.mpich')}",
-                f"-DMPIEXEC_EXECUTABLE={shutil.which('mpiexec.mpich')}"]
+if args.backend in mpi_backends:
+    # Pin the same compiler and launcher for GAUL and its installed clients.
+    compiler, launcher = mpi_tools(args.backend, args.mpi_prefix)
+    options += [f"-DMPI_C_COMPILER={compiler}", f"-DMPIEXEC_EXECUTABLE={launcher}"]
+    run(launcher, "--version")
 if args.sanitize:
     flags = "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
     options += [f"-DCMAKE_{lang}_FLAGS={flags}" for lang in ("C", "CXX")]

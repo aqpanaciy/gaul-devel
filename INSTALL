@@ -77,7 +77,8 @@ combination or for every legacy MPI example.
     python3 ci/verify.py Release --backend off --out build/serial
     python3 ci/verify.py Release --backend default --out build/posix
     python3 ci/verify.py Release --backend openmp --out build/omp
-    python3 ci/verify.py Release --backend mpi --out build/mpi
+    python3 ci/verify.py Release --backend mpich --out build/mpich
+    python3 ci/verify.py Release --backend openmpi --out build/openmpi
     python3 ci/verify.py Release --backend slang --out build/slang
 
 CMake switches and requirements
@@ -88,10 +89,13 @@ CMake switches and requirements
   Set OMP_NUM_THREADS=1 for callbacks that mutate shared state, including
   the historical examples. Use ga_init_openmp() before other calls in
   custom programs and use independent scoring data for each individual.
-* MPI uses -DGAUL_MPI=ON. Install mpich and libmpich-dev on Ubuntu.
-  On systems with multiple implementations the verification script
-  prefers MPICH. With plain CMake, select a matching compiler and launcher
-  for both GAUL and installed consumers when necessary.
+* MPI uses -DGAUL_MPI=ON. On Ubuntu install mpich and libmpich-dev for
+  --backend mpich or openmpi-bin and libopenmpi-dev for --backend openmpi.
+  Each selects the matching mpicc and mpiexec wrappers by suffix.
+  CI uses Ubuntu 26.04 for MPICH because Ubuntu 24.04's MPICH
+  4.2.0-5build3 can launch two independent single-rank processes.
+  The Open MPI job runs on Ubuntu 24.04. With plain CMake, select the
+  same compiler wrapper and launcher for GAUL and installed consumers.
 
     cmake -S . -B build/mpich -G Ninja -DGAUL_MPI=ON \
       -DMPI_C_COMPILER=/usr/bin/mpicc.mpich -DMPIEXEC_EXECUTABLE=/usr/bin/mpiexec.mpich
@@ -100,7 +104,11 @@ CMake switches and requirements
 
   On the tested WSL host without AVX, Ubuntu 26.04 Open MPI 5.0.10 loads
   libpsm2 before main and raises SIGILL. Excluding the PSM2 provider at
-  runtime does not prevent this load. Use MPICH on that host.
+  runtime does not prevent this load. Use MPICH or a local Open MPI
+  build without PSM2 and OFI. The generic --backend mpi prefers packaged
+  MPICH unless you specify a prefix containing bin/mpicc and bin/mpiexec.
+
+    python3 ci/verify.py Release --backend mpi --mpi-prefix "$MPI_HOME" --out build/local-mpi
 * S-Lang requires pkg-config, slang.h and libslang >= 2.3.3 (Ubuntu
   packages pkg-config and libslang2-dev). They must also be available
   when consuming an installed S-Lang-enabled package. To run just the

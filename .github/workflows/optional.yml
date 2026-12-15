@@ -12,12 +12,13 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    # Noble's MPICH 4.2.0-5build3 can start two singleton communicators.
+    runs-on: ${{ matrix.backend == 'mpich' && 'ubuntu-26.04' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        backend: ['off', default, openmp, mpi, slang]
+        backend: ['off', default, openmp, mpich, openmpi, slang]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,12 +29,16 @@ jobs:
       - name: Install dependencies for this configuration
         if: matrix.backend != 'off' && matrix.backend != 'openmp'
         run: |
-          sudo apt-get update
+          # Only Ubuntu packages are needed. Ignore unrelated runner repositories.
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update
           case "${{ matrix.backend }}" in
-            default) sudo apt-get install -y valgrind ;;
-            mpi) sudo apt-get install -y mpich libmpich-dev ;;
-            slang) sudo apt-get install -y pkg-config libslang2-dev ;;
+            default) packages=(valgrind) ;;
+            mpich) packages=(mpich libmpich-dev) ;;
+            openmpi) packages=(openmpi-bin libopenmpi-dev) ;;
+            slang) packages=(pkg-config libslang2-dev) ;;
           esac
+          sudo apt-get "${apt_sources[@]}" install -y "${packages[@]}"
       - name: Build, test and verify installed clients
         env:
           CC: gcc

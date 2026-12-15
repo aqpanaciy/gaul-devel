@@ -51,8 +51,9 @@ exactly after line-ending normalization.
 ### Optional Linux backends
 
 [Optional backend checks](https://github.com/aqpanaciy/gaul-devel/actions/workflows/optional.yml)
-cover a serial build, pthreads, POSIX fork, OpenMP, two MPI ranks and
-S-Lang 2.3.3. See [INSTALL](INSTALL) for dependencies and limitations.
+cover a serial build, pthreads, POSIX fork, OpenMP and S-Lang 2.3.3.
+Separate MPICH and Open MPI jobs run `struggle_mpi` with two ranks.
+See [INSTALL](INSTALL) for dependencies and limitations.
 Choose one configuration per build directory. For example, with
 `pkg-config` and `libslang2-dev` installed, run
 
