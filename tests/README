@@ -186,10 +186,35 @@ struggle_forked, wildfire_forked          POSIX fork, final score or map score
 struggle5_forked                          Requires fork and island evolution.
                                           The library implementation is disabled
                                           in ga_optim.c. Skip until implemented.
-struggle_mp, struggle_mpi,                Require MPI and multiple processes.
-struggle5_mp, struggle5_mpi                Skipped in the current CMake build.
+struggle_mpi                              GAUL_MPI=ON, two ranks, positive worker
+                                          evaluations, final score, both finalize.
+struggle_mp, struggle5_mp, struggle5_mpi  Other MPI variants remain unverified
+                                          and are explicitly skipped.
 
 Exit 77 indicates an explicit capability skip. No help text is a pass.
 chromostubs_check separately round-trips two three-integer chromosomes
 and checks text conversion. The installed-package tests in tests/consumer
 build C and C++ clients independently of the GAUL build tree.
+
+Optional configurations
+-----------------------
+parallel_check uses 16 known genomes and checks the rank and squared score
+of each after initial evaluation. The pthread and OpenMP runs also count
+one callback per genome. A barrier requires concurrent pthread workers.
+The fork callback rejects evaluation in the parent. Run the tests again
+with ctest --test-dir BUILD -L parallel --repeat until-fail:5 -V.
+Each invocation runs three populations with a 20 second CTest timeout.
+The MPI test requires both ranks to report completion after MPI_Finalize
+and a positive number of evaluations on rank 1.
+
+For a race check with pthreads, run GA_NUM_THREADS=2 valgrind
+--tool=helgrind --error-exitcode=89 BUILD/parallel_check pthreads 2.
+Use Clang ThreadSanitizer with LLVM Archer for OpenMP to account for
+runtime synchronization. The historical examples and reference tests
+use one OpenMP thread. The dedicated tests request one or two workers.
+
+test_slang.sl prints fitness with two decimal places. The scoring
+function uses increments of 1/50, and S-Lang 2.3.3 otherwise exposes
+floating-point rounding in string conversion. The original log remains
+unchanged. Pass --require-slang to run_tests.py to reject a disabled
+interpreter. CMake does this automatically when GAUL_SLANG is enabled.

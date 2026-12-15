@@ -63,7 +63,62 @@ CTest runs diagnostics, regressions, runner tests, the chromosome template
 check and individual example checks. See tests/README for example inputs,
 limits and skip reasons. Regression reports are written under
 reports/<config>/run-*/results.json in the build directory.
-S-Lang, MPI and OpenMP are not enabled in these builds.
+S-Lang, MPI and OpenMP are disabled by default.
+
+Optional Linux backends
+-----------------------
+
+The default Linux build enables GAUL_PTHREADS and GAUL_FORK. Windows
+uses the serial implementation. The other options below default to OFF.
+Use a fresh directory for each configuration. The optional workflow
+tests these configurations separately. Do not infer support for every
+combination or for every legacy MPI example.
+
+    python3 ci/verify.py Release --backend off --out build/serial
+    python3 ci/verify.py Release --backend default --out build/posix
+    python3 ci/verify.py Release --backend openmp --out build/omp
+    python3 ci/verify.py Release --backend mpi --out build/mpi
+    python3 ci/verify.py Release --backend slang --out build/slang
+
+CMake switches and requirements
+
+* Serial Linux uses -DGAUL_PTHREADS=OFF -DGAUL_FORK=OFF.
+* OpenMP requires -DGAUL_PTHREADS=OFF -DGAUL_OPENMP=ON and a compiler
+  with an OpenMP runtime. Adaptation updates population ranks serially.
+  Set OMP_NUM_THREADS=1 for callbacks that mutate shared state, including
+  the historical examples. Use ga_init_openmp() before other calls in
+  custom programs and use independent scoring data for each individual.
+* MPI uses -DGAUL_MPI=ON. Install mpich and libmpich-dev on Ubuntu.
+  On systems with multiple implementations the verification script
+  prefers MPICH. With plain CMake, select a matching compiler and launcher
+  for both GAUL and installed consumers when necessary.
+
+    cmake -S . -B build/mpich -G Ninja -DGAUL_MPI=ON \
+      -DMPI_C_COMPILER=/usr/bin/mpicc.mpich -DMPIEXEC_EXECUTABLE=/usr/bin/mpiexec.mpich
+    cmake --build build/mpich --parallel
+    ctest --test-dir build/mpich -R "^struggle_mpi$" -V
+
+  On the tested WSL host without AVX, Ubuntu 26.04 Open MPI 5.0.10 loads
+  libpsm2 before main and raises SIGILL. Excluding the PSM2 provider at
+  runtime does not prevent this load. Use MPICH on that host.
+* S-Lang requires pkg-config, slang.h and libslang >= 2.3.3 (Ubuntu
+  packages pkg-config and libslang2-dev). They must also be available
+  when consuming an installed S-Lang-enabled package. To run just the
+  interpreter regression from a clean checkout, use
+
+    cmake -S . -B build/sl -G Ninja -DGAUL_SLANG=ON
+    cmake --build build/sl --target test_slang
+    (cd tests && ../build/sl/test_slang --script test_slang.sl > ../build/sl/result.log)
+    diff -u tests/testout/test_slang.log build/sl/result.log
+
+  The direct invocation writes test.pop in tests. Use a disposable copy
+  if that file already exists. The regular regression runner isolates
+  its files, requires the interpreter when enabled and checks all 14
+  results. The legacy configure option is --enable-slang=yes.
+
+Run gaul_diagnostics to inspect the actual feature flags. Missing
+explicit dependencies must fail configuration. The optional workflow
+is a prerequisite for the release workflow.
 
 Reproduce the GitHub Actions checks
 -----------------------------------
@@ -110,9 +165,10 @@ Reading failures
    ctest --test-dir build/win64/build -R "^nnevolve$" -V
    or run the entire regression suite with -R "^regressions$".
    Check gaul_diagnostics for feature flags and version mismatches.
-4. There must be 51 CTest entries, with 9 explicit skips on Windows or 5 on
-   Linux. See tests/README for the list. Regressions allow only disabled
-   S-Lang to skip. An unexpected skip, timeout or crash blocks packaging.
+4. The default Windows build has 51 CTest entries and 9 explicit skips.
+   Default Linux adds four parallel checks for 55 entries with 5 skips.
+   See tests/README for the list. Regressions allow only disabled S-Lang
+   to skip. An unexpected skip, timeout or crash blocks packaging.
 
 Release candidates and rollback
 -------------------------------

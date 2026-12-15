@@ -888,7 +888,7 @@ static void gaul_ensure_evaluations_mpi( population *pop, int *eid,
   last updated:	30 Jun 2002
  **********************************************************************/
 
-#ifndef W32_CRIPPLED
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
 static void gaul_ensure_evaluations_forked(population *pop, const int num_processes,
 			int *eid, pid_t *pid, const int *evalpipe)
   {
@@ -1032,101 +1032,42 @@ static void *_evaluation_thread( void *data )
 printf("DEBUG: Thread %d has evaluated entity %d\n", ((threaddata_t *)data)->thread_num, eval_num);
 #endif
 
-  ((threaddata_t *)data)->thread_num = -1;	/* Signal that this thread is finished. */
-
-  pthread_exit(NULL);
-
-  return NULL;	/* Keep Compaq's C/C++ compiler happy. */
+  return NULL;
   }
 
-static void gaul_ensure_evaluations_threaded( population *pop, const int max_threads, threaddata_t *threaddata )
+/* Only the parent owns slot metadata. Join before reusing a slot so that
+ * fitness writes are visible without polling a shared completion flag. */
+static void gaul_evaluate_range(population *pop, int count, boolean force,
+                                int max_threads, threaddata_t *slots)
   {
-  int		thread_num;		/* Index of current thread. */
-  int		num_threads;		/* Number of threads currently in use. */
-  int		eval_num;		/* Index of current entity. */
-
-/*
- * A thread is created for each fitness evaluation upto
- * a maximum of max_threads at which point we wait for
- * results before continuing.
- *
- * Skip evaluations for entities that have been previously evaluated.
- */
-  thread_num = 0;
-  eval_num = 0;
-
-  /* Skip to the next entity which needs evaluating. */
-  while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-
-  while (thread_num < max_threads && eval_num < pop->size)
+  int next = 0, active = 0, i, rc;
+  for (i=0; i<count; i++)
     {
-    threaddata[thread_num].thread_num = thread_num;
-    threaddata[thread_num].eval_num = eval_num;
-
-    if (pthread_create(&(threaddata[thread_num].pid), NULL, _evaluation_thread, (void *)&(threaddata[thread_num])) < 0)
-      {       /* Error in thread creation. */
-      dief("Error %d in pthread_create. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-      }
-
-    thread_num++;
-    eval_num++;
-
-    /* Skip to the next entity which needs evaluating. */
-    while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS)
-      eval_num++;
-    }
-
-  num_threads = thread_num;
-
-  /* Wait for a thread to finish and, if needed, create another. */
-  /* Also, find which entity this thread was evaluating. */
-  thread_num=0;
-  while (num_threads > 0)
-    {
-    while (threaddata[thread_num].thread_num >= 0)
+    if (!force && pop->entity_iarray[i]->fitness != GA_MIN_FITNESS) continue;
+    if (active == max_threads)
       {
-      thread_num++;
-      if (thread_num==max_threads)
-        {
-        thread_num=0;
-/* FIXME: Insert short sleep here? */
-        }
-      }
-
-#if GA_DEBUG>2
-printf("DEBUG: Thread %d finished.  num_threads=%d eval_num=%d/%d\n", thread_num, num_threads, eval_num, pop->size);
-#endif
-
-    if ( pthread_join(threaddata[thread_num].pid, NULL) < 0 )
-      {
-      dief("Error %d in pthread_join. (%s)", errno, errno==ESRCH?"ESRCH":errno==EINVAL?"EINVAL":errno==EDEADLK?"EDEADLK":"unknown");
-      }
-
-    if (eval_num < pop->size)
-      {       /* New thread. */
-      threaddata[thread_num].thread_num = thread_num;
-      threaddata[thread_num].eval_num = eval_num;
-
-      if (pthread_create(&(threaddata[thread_num].pid), NULL, _evaluation_thread, (void *)&(threaddata[thread_num])) < 0)
-        {       /* Error in thread creation. */
-        dief("Error %d in pthread_create. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-        }
-
-      eval_num++;
-
-      /* Skip to the next entity which needs evaluating. */
-      while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS)
-        eval_num++;
+      rc = pthread_join(slots[next].pid, NULL);
+      if (rc) dief("pthread_join failed: %s", strerror(rc));
       }
     else
-      {
-      threaddata[thread_num].thread_num = 0;
-      threaddata[thread_num].eval_num = -1;
-      num_threads--;
-      }
+      active++;
+    slots[next].thread_num = next;
+    slots[next].eval_num = i;
+    slots[next].pop = pop;
+    rc = pthread_create(&slots[next].pid, NULL, _evaluation_thread, &slots[next]);
+    if (rc) dief("pthread_create failed: %s", strerror(rc));
+    next = (next+1) % max_threads;
     }
+  for (i=0; i<active; i++)
+    {
+    rc = pthread_join(slots[i].pid, NULL);
+    if (rc) dief("pthread_join failed: %s", strerror(rc));
+    }
+  }
 
-  return;
+static void gaul_ensure_evaluations_threaded(population *pop, const int max_threads, threaddata_t *threaddata)
+  {
+  gaul_evaluate_range(pop, pop->size, FALSE, max_threads, threaddata);
   }
 #endif /* HAVE_PTHREADS */
 
@@ -1170,58 +1111,43 @@ static void gaul_adapt_and_evaluate(population *pop)
 
     plog(LOG_VERBOSE, "*** Adaptation and Fitness Evaluations ***");
 
+    /* Adaptation mutates the shared population and must stay serial. */
     if ( (pop->scheme & GA_SCHEME_BALDWIN_PARENTS)!=0 )
       {
-#pragma omp parallel for \
-   shared(pop) private(i,adult) \
-   schedule(static)
       for (i=0; i<pop->orig_size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
         pop->entity_iarray[i]->fitness=adult->fitness;
-#pragma omp master
         ga_entity_dereference(pop, adult);
         }
       }
     else if ( (pop->scheme & GA_SCHEME_LAMARCK_PARENTS)!=0 )
       {
-#pragma omp parallel for \
-   shared(pop) private(i,adult,adultrank) \
-   schedule(static)
       for (i=0; i<pop->orig_size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
         adultrank = ga_get_entity_rank(pop, adult);
         gaul_entity_swap_rank(pop, i, adultrank);
-#pragma omp master
         ga_entity_dereference_by_rank(pop, adultrank);
         }
       }
 
     if ( (pop->scheme & GA_SCHEME_BALDWIN_CHILDREN)!=0 )
       { 
-#pragma omp parallel for \
-   shared(pop) private(i,adult) \
-   schedule(static)
       for (i=pop->orig_size; i<pop->size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
         pop->entity_iarray[i]->fitness=adult->fitness;
-#pragma omp master
         ga_entity_dereference(pop, adult);
         }
       }
     else if ( (pop->scheme & GA_SCHEME_LAMARCK_CHILDREN)!=0 )
       {
-#pragma omp parallel for \
-   shared(pop) private(i,adult,adultrank) \
-   schedule(static)
       for (i=pop->orig_size; i<pop->size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
         adultrank = ga_get_entity_rank(pop, adult);
         gaul_entity_swap_rank(pop, i, adultrank);
-#pragma omp master
         ga_entity_dereference_by_rank(pop, adultrank);
         }
       }
@@ -1515,7 +1441,7 @@ static void gaul_adapt_and_evaluate_mpi( population *pop, int *eid,
   last updated:	11 Jun 2002
  **********************************************************************/
 
-#ifndef W32_CRIPPLED
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
 static void gaul_adapt_and_evaluate_forked(population *pop,
 	       		const int num_processes,
 			int *eid, pid_t *pid, const int *evalpipe)
@@ -1689,99 +1615,13 @@ static void gaul_adapt_and_evaluate_threaded(population *pop,
   int		i;			/* Loop variable over entity ranks. */
   entity	*adult=NULL;		/* Adapted entity. */
   int		adultrank;		/* Rank of adapted entity. */
-  int		thread_num;		/* Index of current thread. */
-  int		num_threads;		/* Number of threads currently in use. */
-  int		eval_num;		/* Index of current entity. */
 
   if (pop->scheme == GA_SCHEME_DARWIN)
     {	/* This is pure Darwinian evolution.  Simply assess fitness of all children.  */
 
     plog(LOG_VERBOSE, "*** Fitness Evaluations ***");
 
-/* 
- * A thread is created for each fitness evaluation upto
- * a maximum of max_threads at which point we wait for 
- * results before creating more.
- *
- * Skip evaluations for entities that have been previously evaluated.
- *
- * FIXME: This lump of code is almost identical to that in
- * gaul_ensure_evaluations_threaded() and shouldn't really be duplicated.
- */
-  thread_num = 0;
-  eval_num = 0;
-
-  /* Skip to the next entity which needs evaluating. */
-  while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-
-  while (thread_num < max_threads && eval_num < pop->size)
-    {
-    threaddata[thread_num].thread_num = thread_num;
-    threaddata[thread_num].eval_num = eval_num;
-
-    if (pthread_create(&(threaddata[thread_num].pid), NULL, _evaluation_thread, (void *)&(threaddata[thread_num])) < 0)
-      {       /* Error in thread creation. */
-      dief("Error %d in pthread_create. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-      }
-
-    thread_num++;
-    eval_num++;
-
-    /* Skip to the next entity which needs evaluating. */
-    while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS)
-      eval_num++;
-    }
-
-  num_threads = thread_num;
-
-  /* Wait for a thread to finish and, if needed, create another. */
-  /* Also, find which entity this thread was evaluating. */
-  thread_num=0;
-  while (num_threads > 0)
-    {
-    while (threaddata[thread_num].thread_num >= 0)
-      {
-      thread_num++;
-      if (thread_num==max_threads)
-        {
-        thread_num=0;
-/* FIXME: Insert short sleep here? */
-        }
-      }
-
-#if GA_DEBUG>2
-printf("DEBUG: Thread %d finished.  num_threads=%d eval_num=%d/%d\n", thread_num, num_threads, eval_num, pop->size);
-#endif
-
-    if ( pthread_join(threaddata[thread_num].pid, NULL) < 0 )
-      {
-      dief("Error %d in pthread_join. (%s)", errno, errno==ESRCH?"ESRCH":errno==EINVAL?"EINVAL":errno==EDEADLK?"EDEADLK":"unknown");
-      }
-
-    if (eval_num < pop->size)
-      {       /* New thread. */
-      threaddata[thread_num].thread_num = thread_num;
-      threaddata[thread_num].eval_num = eval_num;
-
-      if (pthread_create(&(threaddata[thread_num].pid), NULL, _evaluation_thread, (void *)&(threaddata[thread_num])) < 0)
-        {       /* Error in thread creation. */
-        dief("Error %d in pthread_create. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-        }
-
-      eval_num++;
-
-      /* Skip to the next entity which needs evaluating. */
-      while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS)
-        eval_num++;
-      }
-    else
-      {
-      threaddata[thread_num].thread_num = 0;
-      threaddata[thread_num].eval_num = -1;
-      num_threads--;
-      }
-    }
-
+    gaul_ensure_evaluations_threaded(pop, max_threads, threaddata);
     return;
     }
   else
@@ -2202,7 +2042,7 @@ static void gaul_survival_mpi(population *pop)
   last updated:	18 Mar 2003
  **********************************************************************/
 
-#ifndef W32_CRIPPLED
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
 static void gaul_survival_forked(population *pop,
 			const int num_processes,
 			int *eid, pid_t *pid, const int *evalpipe)
@@ -2348,9 +2188,6 @@ static void gaul_survival_threaded(population *pop,
 			const int max_threads,
 			threaddata_t *threaddata)
   {
-  int		thread_num;		/* Index of current thread. */
-  int		num_threads;		/* Number of threads currently in use. */
-  int		eval_num;		/* Index of current entity. */
 
   plog(LOG_VERBOSE, "*** Survival of the fittest ***");
 
@@ -2370,76 +2207,7 @@ static void gaul_survival_threaded(population *pop,
 
     plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
 
-/*
- * A thread is created for each fitness evaluation upto
- * a maximum of max_threads at which point we wait for
- * results before continuing.
- *
- * Skip evaluations for entities that have been previously evaluated.
- */
-    thread_num = 0;
-    eval_num = 0;
-
-    while (thread_num < max_threads && eval_num < pop->orig_size)
-      {
-      threaddata[thread_num].thread_num = thread_num;
-      threaddata[thread_num].eval_num = eval_num;
-
-      if (pthread_create(&(threaddata[thread_num].pid), NULL, _evaluation_thread, (void *)&(threaddata[thread_num])) < 0)
-        {       /* Error in thread creation. */
-        dief("Error %d in pthread_create. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-        }
-
-      thread_num++;
-      eval_num++;
-      }
-
-    num_threads = thread_num;
-
-  /* Wait for a thread to finish and, if needed, create another. */
-  /* Also, find which entity this thread was evaluating. */
-    thread_num=0;
-    while (num_threads > 0)
-      {
-      while (threaddata[thread_num].thread_num >= 0)
-        {
-        thread_num++;
-        if (thread_num==max_threads)
-          {
-          thread_num=0;
-/* FIXME: Insert short sleep here? */
-          }
-        }
-
-#if GA_DEBUG>2
-printf("DEBUG: Thread %d finished.  num_threads=%d eval_num=%d/%d\n", thread_num, num_threads, eval_num, pop->size);
-#endif
-
-      if ( pthread_join(threaddata[thread_num].pid, NULL) < 0 )
-        {
-        dief("Error %d in pthread_join. (%s)", errno, errno==ESRCH?"ESRCH":errno==EINVAL?"EINVAL":errno==EDEADLK?"EDEADLK":"unknown");
-        }
-
-      if (eval_num < pop->orig_size)
-        {       /* New thread. */
-        threaddata[thread_num].thread_num = thread_num;
-        threaddata[thread_num].eval_num = eval_num;
-
-        if (pthread_create(&(threaddata[thread_num].pid), NULL, _evaluation_thread, (void *)&(threaddata[thread_num])) < 0)
-          {       /* Error in thread creation. */
-          dief("Error %d in pthread_create. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-          }
-
-        eval_num++;
-        }
-      else
-        {
-        threaddata[thread_num].thread_num = 0;
-        threaddata[thread_num].eval_num = -1;
-        num_threads--;
-        }
-      }
-
+    gaul_evaluate_range(pop, pop->orig_size, TRUE, max_threads, threaddata);
     }
 
 /*
@@ -2578,7 +2346,7 @@ GAULFUNC int ga_evolution(	population		*pop,
   last updated:	17 Feb 2005
  **********************************************************************/
 
-#ifndef W32_CRIPPLED
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
 GAULFUNC int ga_evolution_forked(	population		*pop,
 				const int		max_generations )
   {
@@ -2605,7 +2373,7 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
  */
   max_proc_str = getenv(GA_NUM_PROCESSES_ENVVAR_STRING);
   if (max_proc_str) max_processes = atoi(max_proc_str);
-  if (max_processes == 0) max_processes = GA_DEFAULT_NUM_PROCESSES;
+  if (max_processes <= 0) max_processes = GA_DEFAULT_NUM_PROCESSES;
 
   plog(LOG_VERBOSE, "The evolution has begun!  Upto %d processes will be fork'ed", max_processes);
 
@@ -2757,7 +2525,7 @@ GAULFUNC int ga_evolution_threaded(	population		*pop,
  */
   max_thread_str = getenv(GA_NUM_THREADS_ENVVAR_STRING);
   if (max_thread_str) max_threads = atoi(max_thread_str);
-  if (max_threads == 0) max_threads = GA_DEFAULT_NUM_THREADS;
+  if (max_threads <= 0) max_threads = GA_DEFAULT_NUM_THREADS;
 
   plog(LOG_VERBOSE, "The evolution has begun!  Upto %d threads will be created", max_threads);
 
@@ -2895,7 +2663,7 @@ GAULFUNC void ga_evolution_threaded(	population		*pop,
  */
   max_thread_str = getenv(GA_NUM_THREADS_ENVVAR_STRING);
   if (max_thread_str) max_threads = atoi(max_thread_str);
-  if (max_threads == 0) max_threads = GA_DEFAULT_NUM_THREADS;
+  if (max_threads <= 0) max_threads = GA_DEFAULT_NUM_THREADS;
 
   plog(LOG_VERBOSE, "The evolution has begun!  Upto %d threads will be created", max_threads);
 
@@ -4845,7 +4613,7 @@ GAULFUNC int ga_evolution_archipelago_threaded( const int num_pops,
  */
   max_thread_str = getenv(GA_NUM_THREADS_ENVVAR_STRING);
   if (max_thread_str) max_threads = atoi(max_thread_str);
-  if (max_threads == 0) max_threads = GA_DEFAULT_NUM_THREADS;
+  if (max_threads <= 0) max_threads = GA_DEFAULT_NUM_THREADS;
 
   plog(LOG_VERBOSE, "During evolution upto %d threads will be created", max_threads);
 
@@ -4978,7 +4746,7 @@ GAULFUNC int ga_evolution_archipelago_threaded( const int num_pops,
   last updated:	17 Feb 2005
  **********************************************************************/
 
-#ifndef W32_CRIPPLED
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
 GAULFUNC int ga_evolution_archipelago_forked( const int num_pops,
 			population		**pops,
 			const int		max_generations )

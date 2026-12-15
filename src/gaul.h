@@ -35,10 +35,6 @@
 #ifndef GAUL_H_INCLUDED
 #define GAUL_H_INCLUDED
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 /**********************************************************************
  * Include requisite headers.
  **********************************************************************/
@@ -47,6 +43,10 @@ extern "C" {
 				   used convenience definitions.
 				   This also includes a platform-
 				   specific configuration file. */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /*
  * Portable programming utilities.

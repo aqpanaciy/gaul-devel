@@ -1,0 +1,59 @@
+name: Optional backends
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: ['off', default, openmp, mpi, slang]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install dependencies for this configuration
+        if: matrix.backend != 'off' && matrix.backend != 'openmp'
+        run: |
+          sudo apt-get update
+          case "${{ matrix.backend }}" in
+            default) sudo apt-get install -y valgrind ;;
+            mpi) sudo apt-get install -y mpich libmpich-dev ;;
+            slang) sudo apt-get install -y pkg-config libslang2-dev ;;
+          esac
+      - name: Build, test and verify installed clients
+        env:
+          CC: gcc
+          CXX: g++
+        run: python ci/verify.py Release --backend ${{ matrix.backend }}
+      - name: Repeat parallel checks
+        if: matrix.backend != 'off'
+        run: ctest --test-dir build/ci/build -L parallel --repeat until-fail:5 --no-tests=error --output-on-failure
+      - name: Check pthread synchronization
+        if: matrix.backend == 'default'
+        env:
+          GA_NUM_THREADS: '2'
+        run: |
+          valgrind --tool=helgrind --error-exitcode=89 --log-file=build/ci/reports/helgrind.log build/ci/build/parallel_check pthreads 2
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: reports-optional-${{ matrix.backend }}
+          path: |
+            build/ci/reports/
+            build/ci/build/reports/
+            build/ci/build/Testing/Temporary/
+            build/ci/client/Testing/Temporary/

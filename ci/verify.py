@@ -28,16 +28,28 @@ def check_tests():
     skipped = {case.get("name") for case in cases if case.find("skipped") is not None}
     expected = {"struggle_mp", "struggle_mpi", "struggle5_mp", "struggle5_mpi",
                 "struggle5_forked"}
-    if os.name == "nt":
+    if args.backend == "mpi":
+        expected.remove("struggle_mpi")
+    parallel = set()
+    if os.name == "nt" or args.backend == "off":
         expected.update({"struggle_threaded", "struggle5_threaded",
                          "struggle_forked", "wildfire_forked"})
+    else:
+        parallel.update({"fork_1", "fork_2"})
+        if args.backend == "openmp":
+            expected.update({"struggle_threaded", "struggle5_threaded"})
+            parallel.update({"openmp_1", "openmp_2"})
+        else:
+            parallel.update({"pthreads_1", "pthreads_2"})
     print(len(cases), "checks, skipped:", sorted(skipped), flush=True)
-    if len(cases) != 51 or skipped != expected:
+    names = {case.get("name") for case in cases}
+    if len(names) != 51 + len(parallel) or not parallel <= names or skipped != expected:
         raise SystemExit("Unexpected CTest coverage or skips")
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
-    if (sum(row["status"] == "PASS" for row in rows) != 13 or
-            [row["name"] for row in rows if row["status"] == "SKIP"] != ["test_slang"]):
+    allowed = [] if args.backend == "slang" else ["test_slang"]
+    if (sum(row["status"] == "PASS" for row in rows) != 14 - len(allowed) or
+            [row["name"] for row in rows if row["status"] == "SKIP"] != allowed):
         raise SystemExit("Unexpected regression coverage")
 
 
@@ -87,22 +99,37 @@ def consumer(prefix):
     run(exe, "-n", "1", "-i", resumed, "-o", reports / "verified.dat", cwd=reports)
 
 
+backends = {
+    "default": [],
+    "off": ["-DGAUL_PTHREADS=OFF", "-DGAUL_FORK=OFF"],
+    "openmp": ["-DGAUL_PTHREADS=OFF", "-DGAUL_OPENMP=ON"],
+    "mpi": ["-DGAUL_MPI=ON"],
+    "slang": ["-DGAUL_SLANG=ON"],
+}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("config", choices=["Debug", "Release"])
 parser.add_argument("--source", type=Path, default=Path.cwd())
 parser.add_argument("--out", type=Path, default=Path("build/ci"))
 parser.add_argument("--package", choices=["win32", "win64", "linux-x86_64"])
 parser.add_argument("--sanitize", action="store_true")
+parser.add_argument("--backend", choices=backends, default="default")
 args = parser.parse_args()
+if args.backend == "openmp":
+    # Only parallel_check uses a thread-safe, deterministic scoring callback.
+    os.environ["OMP_NUM_THREADS"] = "1"
 src, out = args.source.resolve(), args.out.resolve()
 build, reports = out / "build", out / "reports"
 out.mkdir(parents=True, exist_ok=False)
 reports.mkdir()
 options = ["-G", "Ninja", f"-DCMAKE_BUILD_TYPE={args.config}"]
+if args.backend == "mpi" and shutil.which("mpicc.mpich") and shutil.which("mpiexec.mpich"):
+    # Use the same MPI implementation for the installed clients and library.
+    options += [f"-DMPI_C_COMPILER={shutil.which('mpicc.mpich')}",
+                f"-DMPIEXEC_EXECUTABLE={shutil.which('mpiexec.mpich')}"]
 if args.sanitize:
     flags = "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
     options += [f"-DCMAKE_{lang}_FLAGS={flags}" for lang in ("C", "CXX")]
-run("cmake", "-S", src, "-B", build, *options, f"-DPython3_EXECUTABLE={sys.executable}")
+run("cmake", "-S", src, "-B", build, *options, *backends[args.backend], f"-DPython3_EXECUTABLE={sys.executable}")
 run("cmake", "--build", build, "--parallel", "4")
 run("ctest", "--test-dir", build, "-j2", "--output-on-failure", "--no-tests=error",
     "--output-junit", reports / "ctest.xml")

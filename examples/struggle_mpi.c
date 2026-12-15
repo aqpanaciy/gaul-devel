@@ -42,6 +42,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 #if HAVE_MPI != 1
@@ -61,6 +62,7 @@ int main(int argc, char **argv)
 /*
  * The solution string.
  */
+static int evaluations;
 static char *target_text="When we reflect on this struggle, we may console ourselves with the full belief, that the war of nature is not incessant, that no fear is felt, that death is generally prompt, and that the vigorous, the healthy, and the happy survive and multiply.";
 
 
@@ -76,6 +78,7 @@ boolean struggle_score(population *pop, entity *entity)
   {
   int		k;		/* Loop variable over all alleles. */
 
+  evaluations++;
   entity->fitness = 0.0;
 
   /* Loop over alleles in chromosome. */
@@ -110,7 +113,15 @@ int main(int argc, char **argv)
   size_t	beststrlen=0;		/* Length of beststring. */
   int		rank;			/* MPI rank. */
 
+  int size;
   MPI_Init(&argc, &argv);
+  MPI_Comm_size(MPI_COMM_WORLD, &size);
+  if (size < 2)
+    {
+    fprintf(stderr, "Run this example with at least two MPI ranks.\n");
+    MPI_Finalize();
+    return EXIT_FAILURE;
+    }
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
   printf("Process %d initialised (rank %d)\n", getpid(), rank);
@@ -146,6 +157,7 @@ int main(int argc, char **argv)
 
     printf("DEBUG: Attaching process %d\n", rank);
     ga_attach_mpi_slave( pop );		/* The slaves halt here until ga_detach_mpi_slaves(), below, is called. */
+    ga_extinction(pop);
     }
   else
     {
@@ -154,7 +166,7 @@ int main(int argc, char **argv)
  * of ga_evolution(), there are no differences between this code and the usual
  * GAUL invocation.
  */
-    for (i=0; i<50; i++)
+    for (i=0; i<EXAMPLE_LIMIT(50, 1); i++)
       {
       random_seed(i);
 
@@ -188,7 +200,7 @@ int main(int argc, char **argv)
 
       ga_evolution_mpi(
          pop,				/* population      *pop */
-         500				/* const int       max_generations */
+         EXAMPLE_LIMIT(500, 2)				/* const int       max_generations */
          );
 
       printf( "The final solution with seed = %d was:\n", i);
@@ -205,6 +217,7 @@ int main(int argc, char **argv)
     }
 
   MPI_Finalize();
+  printf("Rank %d finalized. Evaluations: %d\n", rank, evaluations);
 
   exit(EXIT_SUCCESS);
   }

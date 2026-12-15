@@ -26,7 +26,7 @@ class RunnerTest(unittest.TestCase):
         for test in run_tests.GOLDEN:
             (self.root / (test + ".out")).write_bytes(b"ok\n")
 
-    def suite(self, *, code=0, output=b"ok\r\n", error=None):
+    def suite(self, *, code=0, output=b"ok\r\n", error=None, require_slang=False):
         def simulate(command, *, cwd, stdout, **kwargs):
             name = Path(command[0]).stem
             if name == "test_ga":
@@ -46,6 +46,8 @@ class RunnerTest(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         argv = ["run_tests.py", "--reports", str(self.root), "--references", str(self.root)]
+        if require_slang:
+            argv.append("--require-slang")
         with patch.object(sys, "argv", argv), patch.object(subprocess, "run", simulate):
             with contextlib.redirect_stdout(io.StringIO()):
                 return run_tests.main()
@@ -55,6 +57,9 @@ class RunnerTest(unittest.TestCase):
         data = json.loads(next(self.root.glob("run-*/results.json")).read_text())
         self.assertEqual([x["name"] for x in data if x["status"] == "SKIP"],
                          ["test_slang"])
+
+    def test_required_slang_cannot_skip(self):
+        self.assertEqual(self.suite(require_slang=True), 1)
 
     def test_changed_reference(self):
         (self.root / "test_ga.out").write_bytes(b"wrong\n")

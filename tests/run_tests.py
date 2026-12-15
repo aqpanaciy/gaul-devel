@@ -84,6 +84,7 @@ def run(args, work, name, *params, label=None, reference=None, population=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-slang", action="store_true")
     parser.add_argument("--bin-dir", type=Path, default=HERE)
     parser.add_argument("--references", type=Path, default=HERE / "testout")
     parser.add_argument("--reports", type=Path, default=HERE / "reports")
@@ -112,6 +113,8 @@ def main():
     shutil.copyfile(HERE / "test_slang.sl", work / "test_slang.sl")
     results.append(run(args, work, "test_slang", "--script", "test_slang.sl",
                        reference="test_slang.log"))
+    if args.require_slang and results[-1]["status"] == "SKIP":
+        results[-1]["status"] = "FAIL"
     (work / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     for item in results:
         print(item["status"], item["name"], ", ".join(item["reasons"]))

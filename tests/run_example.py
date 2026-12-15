@@ -45,8 +45,14 @@ def check(name, output, folder):
 
 def main(exe):
     name = exe.stem
-    if name.endswith(("_mp", "_mpi")):
-        print("MPI disabled in this build")
+    launcher = []
+    if sys.argv[2:3] == ["--skip"]:
+        print(sys.argv[3])
+        return 77
+    if sys.argv[2:3] == ["--mpi"]:
+        launcher = [*sys.argv[3:], "2"]
+    elif name.endswith(("_mp", "_mpi")):
+        print("MPI disabled or legacy MPI variant outside tested configuration")
         return 77
     if os.name == "nt" and name.endswith(("_threaded", "_forked")):
         print("Requires POSIX threads or fork")
@@ -57,13 +63,17 @@ def main(exe):
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
         for args in commands:
-            proc = subprocess.run([exe, *args], cwd=work, env=env, timeout=25,
+            proc = subprocess.run([*launcher, exe, *args], cwd=work, env=env, timeout=25,
                                   input=PAIRS if name.startswith("fitting") else b"",
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             output = proc.stdout.decode("latin1").replace("\r\n", "\n")
             if name == "struggle5_forked" and proc.returncode == 77:
                 print(output)
                 return 77
+            if launcher and (sorted(re.findall(r"Rank (\d+) finalized", output)) != ["0", "1"]
+                             or not re.search(r"Rank 1 finalized[.] Evaluations: [1-9]", output)):
+                print(output[-1500:])
+                return 1
             if proc.returncode or not check(name, output, folder):
                 print(f"{name} exited with {proc.returncode}\n{output[:1500]}\n{output[-1200:]}")
                 return 1

@@ -15,8 +15,10 @@ jobs:
     uses: ./.github/workflows/sanitizers.yml
   autotools:
     uses: ./.github/workflows/autotools.yml
+  optional:
+    uses: ./.github/workflows/optional.yml
   package:
-    needs: [matrix-checks, sanitizers, autotools]
+    needs: [matrix-checks, sanitizers, autotools, optional]
     strategy:
       fail-fast: false
       matrix:

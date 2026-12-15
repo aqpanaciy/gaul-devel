@@ -2055,12 +2055,12 @@ GAULFUNC void ga_population_append_receive( population *pop, int src_node )
  */
     for (i=0; i<num_to_recv; i++)
       {
-      entity = ga_get_free_entity(pop);
-      mpi_receive(&(entity->fitness), 1, MPI_DOUBLE, src_node, GA_TAG_ENTITYFITNESS);
+      this_entity = ga_get_free_entity(pop);
+      mpi_receive(&(this_entity->fitness), 1, MPI_DOUBLE, src_node, GA_TAG_ENTITYFITNESS);
       mpi_receive(buffer, len, MPI_BYTE, src_node, GA_TAG_ENTITYCHROMOSOME);
-      pop->chromosome_from_bytes(pop, entity, buffer);
+      pop->chromosome_from_bytes(pop, this_entity, buffer);
 /*      printf("DEBUG: Node %d received entity %d/%d (%d) with fitness %f\n",
-             mpi_get_rank(), i, num_to_recv, pop->size, entity->fitness);
+             mpi_get_rank(), i, num_to_recv, pop->size, this_entity->fitness);
  */
       }
 
@@ -3381,7 +3381,7 @@ GAULFUNC void ga_init_openmp( void )
       linkedlist_init_openmp();
       memory_init_openmp();
       mem_chunk_init_openmp();
-      random_seed(0);
+      if (!random_isinit()) random_seed(0);
 
       omp_init_lock(&pop_table_lock);
       gaul_openmp_initialised = TRUE;

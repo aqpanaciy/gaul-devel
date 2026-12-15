@@ -102,8 +102,8 @@ int main(int argc, char **argv)
   char		*beststring=NULL;		/* Human readable form of best solution. */
   size_t	beststrlen=0;			/* Length of beststring. */
 
-#ifdef W32_CRIPPLED
-  fprintf(stderr, "Fork is unavailable on Windows.\n");
+#if defined(W32_CRIPPLED) || defined(GAUL_NO_FORK)
+  fprintf(stderr, "POSIX fork disabled.\n");
   return 77;
 #endif
   random_seed(42);

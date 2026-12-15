@@ -60,7 +60,8 @@ define test_evolution()
 %
   best = ga_entity_id_from_rank(population, 0);
   fitness = ga_entity_get_fitness(population, best);
-  message(">> best fitness = "+string(fitness));
+  % Each allele contributes a multiple of 1/50. Print two decimal places.
+  message(sprintf(">> best fitness = %.2f", fitness));
 
 %
 % Write the population in a native, non-portable binary format.
@@ -91,7 +92,8 @@ define test_evolution()
 
   best = ga_entity_id_from_rank(population, 0);
   fitness = ga_entity_get_fitness(population, best);
-  message(">> best fitness = "+string(fitness));
+  % Each allele contributes a multiple of 1/50. Print two decimal places.
+  message(sprintf(">> best fitness = %.2f", fitness));
 
   ga_extinction( population );
   }

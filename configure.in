@@ -397,11 +397,15 @@ if test "x$enable_slang" = "xyes"; then
   AC_MSG_RESULT(yes)
   WILL_USE_SLANG="yes"
   HAVE_SLANG=1
-  LIBS="$LIBS -lslang -lm"
-  INCLUDES="$INCLUDES -I/usr/include/slang/"	# FIXME: Need to detect slang.h location properly.
-  AC_CHECK_LIB(slang, SLang_init_slang,
-    [LIBS="$LIBS -lslang"],
-    [AC_MSG_ERROR(GAUL requires the S-Lang library for full functionality.  see http://space.mit.edu/pub/davis/slang/  Or configure with '--enable-slang=no' for reduced version.)])
+  AC_CHECK_HEADER([slang.h], [],
+    [AC_MSG_ERROR([--enable-slang requires slang.h from libslang2-dev])])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <slang.h>
+#if SLANG_VERSION < 20303
+#error S-Lang 2.3.3 required
+#endif]], [[]])], [],
+    [AC_MSG_ERROR([--enable-slang requires S-Lang 2.3.3 or later])])
+  AC_CHECK_LIB([slang], [SLang_init_all], [],
+    [AC_MSG_ERROR([--enable-slang requires a linkable S-Lang library])])
   AC_DEFINE([HAVE_SLANG], 1, [Whether S-Lang is installed.])
 else
   AC_MSG_RESULT(no)

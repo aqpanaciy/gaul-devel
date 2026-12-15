@@ -288,6 +288,19 @@ int main(int argc, char **argv)
   printf("HAVE_USLEEP:                    %s\n", IS_HAVE_USLEEP?"true":"false");
   printf("HAVE_WAITPID:                   %s\n", IS_HAVE_WAITPID?"true":"false");
   printf("HAVE__BOOL:                     %s\n", IS_HAVE__BOOL?"true":"false");
+#ifdef USE_OPENMP
+  printf("USE_OPENMP:                     true\n");
+#else
+  printf("USE_OPENMP:                     false\n");
+#endif
+#if defined(W32_CRIPPLED) || defined(GAUL_NO_FORK)
+  printf("GAUL_FORK:                      false\n");
+#else
+  printf("GAUL_FORK:                      true\n");
+#endif
+#ifdef HAVE_SLANG
+  printf("S-Lang version:                 %s\n", SLang_Version_String);
+#endif
   printf("HAVE_MPI:                       %s\n", IS_HAVE_MPI?"true":"false");
   printf("HAVE_PTHREADS:                  %s\n", IS_HAVE_PTHREADS?"true":"false");
   printf("HAVE_SLANG:                     %s\n", IS_HAVE_SLANG?"true":"false");

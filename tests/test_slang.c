@@ -211,8 +211,6 @@ boolean test_slang_init(void)
              (FVOID_STAR) random_unit_uniform, SLANG_DOUBLE_TYPE, 0)
       || SLadd_intrinsic_function("random_unit_gaussian",
              (FVOID_STAR) random_unit_gaussian, SLANG_DOUBLE_TYPE, 0)
-      || SLadd_intrinsic_function("random_unit_gaussian",
-             (FVOID_STAR) random_unit_gaussian, SLANG_DOUBLE_TYPE, 0)
       || SLadd_intrinsic_function("random_rand",
              (FVOID_STAR) random_rand_wrapper, SLANG_INT_TYPE, 0)
       || SLadd_intrinsic_function("random_tseed",
@@ -288,9 +286,9 @@ boolean test_slang_interpret_file(char *script_fname)
   if (-1 == SLang_load_file(script_fname))
     {
     dief("Error %d interpreting the S-Lang script \"%s\".",
-         SLang_Error, script_fname);
+         SLang_get_error(), script_fname);
     SLang_restart(1);	/* reset interpreter. */
-    SLang_Error = 0;
+    SLang_set_error(0);
     return FALSE;
     }
 
@@ -315,9 +313,9 @@ boolean test_slang_interpret_stdin(void)
  */
   if (-1 == SLang_load_file(NULL))
     {
-    dief("Error %d interpreting the SLang script from stdin.", SLang_Error);
+    dief("Error %d interpreting the SLang script from stdin.", SLang_get_error());
     SLang_restart(1);
-    SLang_Error = 0;
+    SLang_set_error(0);
     return FALSE;
     }
 
@@ -334,10 +332,10 @@ boolean test_slang_interpret_stdin(void)
     printf("STDIN line %d\n", linecount);
     if (-1 == SLang_load_string(buffer))
       {
-      printf("SLang_Error = %d\n", SLang_Error);
+      printf("SLang_Error = %d\n", SLang_get_error());
       SLang_restart (1);
       }
-    SLang_Error = 0;
+    SLang_set_error(0);
     linecount++;
     }
 #endif
@@ -374,29 +372,24 @@ int main( int argc, char **argv )
     if (strcmp(argv[i], "--script") == 0)
       {
       /* Read S-Lang script from file */
-      i++;
-      script_fname = argv[i];
-
-      test_slang_interpret_file(script_fname);
+      if (++i >= argc || !test_slang_interpret_file(argv[i])) return EXIT_FAILURE;
       }
     else if (strcmp(argv[i], "--scripts") == 0)
       {
       /* Read multiple S-Lang scripts from files */
-      i++;
+      if (++i >= argc) return EXIT_FAILURE;
       while (i<argc)
         {
         script_fname = argv[i];
         printf("Running script \"%s\"\n", script_fname);
-        test_slang_interpret_file(script_fname);
+        if (!test_slang_interpret_file(script_fname)) return EXIT_FAILURE;
+        i++;
         }
       }
     else if (strcmp(argv[i], "--slang") == 0)
       {
       /* Read S-Lang script from stdin */
-      i++;
-      script_fname = argv[i];
-
-      test_slang_interpret_stdin();
+      if (!test_slang_interpret_stdin()) return EXIT_FAILURE;
       }
     else
       {

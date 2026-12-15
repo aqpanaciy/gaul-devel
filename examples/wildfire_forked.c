@@ -588,6 +588,10 @@ boolean wildfire_ga_callback(int generation, population *pop)
 
 int main(int argc, char **argv)
   {
+#if defined(W32_CRIPPLED) || defined(GAUL_NO_FORK)
+  fprintf(stderr, "POSIX fork disabled.\n");
+  return 77;
+#else
   int		i;		/* Runs. */
   int		j;		/* Loop variable. */
   population	*pop=NULL;	/* Population of solutions. */
@@ -660,6 +664,7 @@ int main(int argc, char **argv)
   ga_extinction(pop);
 
   exit(EXIT_SUCCESS);
+#endif
   }
 
 

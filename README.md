@@ -4,7 +4,7 @@
 [![ASan and UBSan](https://github.com/aqpanaciy/gaul-devel/actions/workflows/sanitizers.yml/badge.svg?branch=master)](https://github.com/aqpanaciy/gaul-devel/actions/workflows/sanitizers.yml)
 [![Autotools](https://github.com/aqpanaciy/gaul-devel/actions/workflows/autotools.yml/badge.svg?branch=master)](https://github.com/aqpanaciy/gaul-devel/actions/workflows/autotools.yml)
 
-The Genetic Algorithm Utility Library (or, GAUL for short) is a flexible
+The Genetic Algorithm Utility Library (GAUL) is a flexible
 programming library designed to aid in the development of applications
 that require the use of genetic algorithms. It provides data structures
 and functions for handling and manipulation of the data required for a
@@ -44,9 +44,23 @@ GitHub Actions runs on branch pushes and pull requests.
 All 47 examples build. The default CMake configuration runs 38 on
 Windows and 42 on Linux. Four require MPI and forked island evolution
 is unfinished. Four more require POSIX threads or fork on Windows.
-MPI, OpenMP and S-Lang are disabled in this configuration. The regression
+MPI, OpenMP and S-Lang are disabled in the default configuration. The regression
 suite expects 13 passes and one S-Lang skip. Golden files are compared
 exactly after line-ending normalization.
+
+### Optional Linux backends
+
+[Optional backend checks](https://github.com/aqpanaciy/gaul-devel/actions/workflows/optional.yml)
+cover a serial build, pthreads, POSIX fork, OpenMP, two MPI ranks and
+S-Lang 2.3.3. See [INSTALL](INSTALL) for dependencies and limitations.
+Choose one configuration per build directory. For example, with
+`pkg-config` and `libslang2-dev` installed, run
+
+```sh
+python3 ci/verify.py Release --backend slang --out build/slang
+```
+
+### Release candidates
 
 [Release candidates](https://github.com/aqpanaciy/gaul-devel/actions/workflows/release.yml)
 are built manually or on version tags such as `v0.1851-0` after the checks

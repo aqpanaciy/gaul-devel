@@ -94,6 +94,10 @@ static boolean struggle_score(population *pop, entity *entity)
 
 int main(int argc, char **argv)
   {
+#if defined(W32_CRIPPLED) || defined(GAUL_NO_FORK)
+  fprintf(stderr, "POSIX fork disabled.\n");
+  return 77;
+#else
   int		i;			/* Loop over runs. */
   population	*pop=NULL;		/* Population of solutions. */
   char		*beststring=NULL;	/* Human readable form of best solution. */
@@ -147,6 +151,7 @@ int main(int argc, char **argv)
   s_free(beststring);
 
   exit(EXIT_SUCCESS);
+#endif
   }
 
 

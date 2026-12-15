@@ -59,8 +59,12 @@ THREAD_LOCK_DEFINE_STATIC(gaul_log_level_lock);
 #ifdef HAVE_MPI
 static int mpi_get_rank(void)
   {
-  int	rank;
+  int rank, initialized, finalized;
 
+  MPI_Initialized(&initialized);
+  if (!initialized) return -1;
+  MPI_Finalized(&finalized);
+  if (finalized) return -1;
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
 
   return rank;
