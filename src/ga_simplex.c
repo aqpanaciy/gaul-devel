@@ -50,6 +50,14 @@
 
 #include "gaul/ga_simplex.h"
 
+/* Round products before adding or subtracting them. Fused operations can
+ * change which vertex wins a comparison and thus the entire simplex path. */
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#elif defined(__GNUC__)
+#pragma GCC optimize ("fp-contract=off")
+#endif
+
 /**********************************************************************
   ga_population_set_simplex_parameters()
   synopsis:     Sets the simplex-search parameters for a population.

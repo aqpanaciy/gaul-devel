@@ -139,6 +139,17 @@ new test compares ga_simplex_double with this unchanged reference, using
 the same four-dimensional problem, seed and iteration hook as ga_simplex
 in simplex_case.h. The generic version uses conversion callbacks.
 
+Both trajectories depend on rounding each multiplication before the
+next addition or subtraction. On x86-64-v3, GCC can fuse those operations
+in ga_simplex.c. The first printed difference in the Release tests was
+at iteration 613. Keep contraction disabled in this source file and
+compare all iterations against the original output. To exercise this
+on an x86-64-v3 host, use a fresh build directory and run
+
+    cmake -S . -B build/v3 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-march=x86-64-v3
+    cmake --build build/v3
+    ctest --test-dir build/v3 -R "^regressions$" --output-on-failure
+
 Run ctest --test-dir BUILD -C Release -L examples --output-on-failure.
 Every row below uses the GAUL library, built-in inputs and no arguments
 unless specified. CTest allows 60 seconds per example. run_example.py
