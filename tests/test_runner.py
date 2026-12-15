@@ -54,7 +54,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(self.suite(), 0)
         data = json.loads(next(self.root.glob("run-*/results.json")).read_text())
         self.assertEqual([x["name"] for x in data if x["status"] == "SKIP"],
-                         ["test_slang", "test_simplex2"])
+                         ["test_slang"])
 
     def test_changed_reference(self):
         (self.root / "test_ga.out").write_bytes(b"wrong\n")

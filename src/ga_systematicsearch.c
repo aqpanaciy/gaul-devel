@@ -79,7 +79,6 @@ GAULFUNC int ga_search(	population		*pop,
   {
   int		iteration=0;		/* Current iteration number. */
   entity	*putative;		/* Current solution. */
-  entity	*tmp;			/* Used to swap entities. */
   int		enumeration=0;		/* Enumeration index. */
   boolean	finished=FALSE;		/* Whether search is complete. */
 
@@ -105,6 +104,7 @@ GAULFUNC int ga_search(	population		*pop,
  * Ensure that initial solution is scored.
  */
   if (best->fitness==GA_MIN_FITNESS) pop->evaluate(pop, best);
+  ga_entity_copy(pop, putative, best);
 
 /*
  * Prepare internal data for the enumeration algorithm.
@@ -127,7 +127,7 @@ GAULFUNC int ga_search(	population		*pop,
  * Generate and score a new solution.
  */
     ga_entity_blank(pop, putative);
-    finished = pop->search_params->scan_chromosome(pop, putative, enumeration);
+    finished = pop->search_params->scan_chromosome(pop, putative, enumeration++);
     pop->evaluate(pop, putative);
 
 /*
@@ -136,9 +136,9 @@ GAULFUNC int ga_search(	population		*pop,
  */
   if ( putative->fitness > best->fitness )
     {
-    tmp = best;
-    best = putative;
-    putative = tmp;
+    /* Preserve both the caller's result and the enumeration cursor. */
+    ga_entity_blank(pop, best);
+    ga_entity_copy(pop, best, putative);
     }
 
 /*

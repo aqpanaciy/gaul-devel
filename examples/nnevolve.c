@@ -45,6 +45,7 @@
 
  **********************************************************************/
 
+#include "example_limits.h"
 #include "gaul.h"
 #include "gaul/nn_util.h"
 #include "gaul/timer_util.h"
@@ -288,7 +289,7 @@ boolean nnevolve_seed(population *pop, entity *adam)
 entity *nnevolve_adapt(population *pop, entity *child)
   {
   entity	*adult;		/* Adapted solution. */
-  network_t	*nn=(network_t *)child->chromosome[0];
+  network_t	*nn;
 /*  int		n, item; */
 
 /*
@@ -297,6 +298,7 @@ entity *nnevolve_adapt(population *pop, entity *child)
  * It is never safe to adapt the solution in place.
  */
   adult = ga_entity_clone(pop, child);
+  nn = (network_t *)adult->chromosome[0];
 
 /*
  * Train network using back-propagation with momentum using
@@ -313,7 +315,7 @@ entity *nnevolve_adapt(population *pop, entity *child)
     }
 #endif
 
-  NN_train_random(nn, 2000);
+  NN_train_random(nn, EXAMPLE_LIMIT(2000, 2));
 
   ga_entity_evaluate(pop, adult);
 
@@ -673,7 +675,7 @@ void nnevolve_chromosome_replicate( const population *pop,
 
 unsigned int nnevolve_chromosome_to_bytes( const population *pop,
                                       entity *joe,
-                                      byte **bytes,
+                                      gaulbyte **bytes,
                                       unsigned int *max_bytes )
   {
   unsigned int	num_bytes;	/* Actual size of genes. */
@@ -689,7 +691,7 @@ unsigned int nnevolve_chromosome_to_bytes( const population *pop,
 
   num_bytes = (unsigned int) sizeof(network_t);
 
-  *bytes = (byte *)joe->chromosome[0];
+  *bytes = (gaulbyte *)joe->chromosome[0];
 
   return num_bytes;
   }
@@ -704,7 +706,7 @@ unsigned int nnevolve_chromosome_to_bytes( const population *pop,
   last updated: 29 Jan 2002
  **********************************************************************/
 
-void nnevolve_chromosome_from_bytes(const population *pop, entity *joe, byte *bytes)
+void nnevolve_chromosome_from_bytes(const population *pop, entity *joe, gaulbyte *bytes)
   {
   dief("Function not implemented");
 
@@ -746,7 +748,6 @@ char *nnevolve_chromosome_to_string(
   nnevolve_setup_data()
   synopsis:	Some simple hard-coded data.
   		FIXME: Need to read more challenging data from disk.
-		FIXME: Also need to free this data eventually.
   parameters:	none
   return:	none
   updated:	29 Apr 2002
@@ -757,7 +758,7 @@ void nnevolve_setup_data(void)
   int		i, j;
   float		min_data[13],max_data[13];
 
-#include "data/wine.data"	/* This is a quick kludge! */
+#include "data/wine.data"
 
   train_property = s_malloc(sizeof(float *)*179);
   train_data = s_malloc(sizeof(float *)*179);
@@ -862,7 +863,7 @@ int main(int argc, char **argv)
  * num. chromosomes        = 1
  * length of chromosomes   = 0 (This is ignored by the constructor)
  */
-  pop = ga_population_new( 50, 1, 0 );
+  pop = ga_population_new( EXAMPLE_LIMIT(50, 12), 1, 0 );
   if ( !pop ) die("Unable to allocate population.");
 
 /*
@@ -930,7 +931,7 @@ int main(int argc, char **argv)
  * Perform the Lamarckian evolution for 100 generations.
  */
   timer_start(&lga_timer);
-  ga_evolution( pop, 100 );
+  ga_evolution( pop, EXAMPLE_LIMIT(100, 1) );
   timer_check(&lga_timer);
 
   printf("The fitness of the final solution found was: %f\n",
@@ -954,7 +955,7 @@ int main(int argc, char **argv)
   NN_set_bias((network_t *)entity->chromosome[0], 1.0);
 
   timer_start(&bp_timer);
-  NN_train_random((network_t *)entity->chromosome[0], 10000);
+  NN_train_random((network_t *)entity->chromosome[0], EXAMPLE_LIMIT(10000, 10));
   timer_check(&bp_timer);
 
   ga_entity_evaluate(pop, entity);
@@ -963,6 +964,14 @@ int main(int argc, char **argv)
   NN_write((network_t *)entity->chromosome[0], "bp_best.nn");
 
   ga_extinction(pop);
+  while (num_train_data > 0)
+    {
+    --num_train_data;
+    s_free(train_data[num_train_data]);
+    s_free(train_property[num_train_data]);
+    }
+  s_free(train_data);
+  s_free(train_property);
 
   exit(EXIT_SUCCESS);
   }

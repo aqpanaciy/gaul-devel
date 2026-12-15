@@ -45,17 +45,18 @@
  */
 boolean chromosome_XXX_allocate(population *pop, entity *embryo);
 void chromosome_XXX_deallocate(population *pop, entity *corpse);
-void chromosome_XXX_replicate( population *pop,
+void chromosome_XXX_replicate( const population *pop,
                                entity *parent, entity *child,
                                const int chromosomeid );
-unsigned int chromosome_XXX_to_bytes(population *pop, entity *joe,
-                                     byte **bytes, unsigned int *max_bytes);
-void chromosome_XXX_from_bytes(population *pop, entity *joe, byte *bytes);
-char *chromosome_XXX_to_staticstring(population *pop, entity *joe);
+unsigned int chromosome_XXX_to_bytes(const population *pop, entity *joe,
+                                     gaulbyte **bytes, unsigned int *max_bytes);
+void chromosome_XXX_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
+char *chromosome_XXX_to_string(const population *pop, const entity *joe,
+                               char *text, size_t *textlen);
 boolean chromosome_XXX_seed(population *pop, entity *adam);
 void chromosome_XXX_crossover( population *pop,
-                               int *father, int *mother,
-                               int *son, int *daughter );
+                               entity *mother, entity *father,
+                               entity *daughter, entity *son );
 void chromosome_XXX_mutate( population *pop,
                             entity *father, entity *son );
 

@@ -45,7 +45,7 @@ Windows DLL export definitions are private to the library target.
     find_package(GAUL CONFIG REQUIRED)
     target_link_libraries(myapp PRIVATE GAUL::gaul)
 
-To check the installation with a standalone C client, copy tests/consumer
+To check the installation with standalone C and C++ clients, copy tests/consumer
 outside the checkout. Use the same generator, compiler and architecture
 as the package, and pass the absolute installation prefix. For example:
 
@@ -57,12 +57,13 @@ On Windows add -G "Visual Studio 18 2026" -A x64 (or Win32) and substitute
 the matching install prefix. The sample copies the installed DLL next to
 its executable. Use the imported target for headers and link settings.
 
-Default builds include nine examples (both all5s programs, saveload and
-six polynomial examples). Disable them with -DGAUL_BUILD_EXAMPLES=OFF.
-Use -DBUILD_TESTING=OFF for a build without Python or the regression suite.
-CTest runs diagnostics, the regression suite, its runner self-tests and
-the two all5s examples. See reports/<config>/run-*/results.json in the
-build directory for individual regression results and skip reasons.
+Default builds include all 47 examples and require a C++11 compiler for
+struggle_cpp. Disable examples with -DGAUL_BUILD_EXAMPLES=OFF for a C-only
+build. Use -DBUILD_TESTING=OFF to build without Python and the test suite.
+CTest runs diagnostics, regressions, runner tests, the chromosome template
+check and individual example checks. See tests/README for example inputs,
+limits and skip reasons. Regression reports are written under
+reports/<config>/run-*/results.json in the build directory.
 S-Lang, MPI and OpenMP are not enabled in these builds.
 
 Legacy build notes
@@ -72,8 +73,7 @@ The existing Win32 solution windows/gaul-windows.slnx remains available.
 Regenerate Autotools only in a disposable copy using autoreconf -fiv and
 ./configure. This overwrites tracked historical build files. The generated
 Makefiles now include examples and watcom. The original top-level Makefile
-omits both. A full legacy make still requires tests/test_simplex2.c, absent
-from this distribution. Use CMake for the supported targets.
+omits both. Use CMake for the supported targets.
 
 Historical installation instructions follow
 --------------------------------------------

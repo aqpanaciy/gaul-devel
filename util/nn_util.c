@@ -661,12 +661,12 @@ void NN_destroy(network_t *network)
         s_free(network->layer[l].weight_change[i]);
         }
 
-      s_free(network->layer[l].output);
-      s_free(network->layer[l].error);
       s_free(network->layer[l].weight);
       s_free(network->layer[l].weight_save);
       s_free(network->layer[l].weight_change);
       }
+    s_free(network->layer[l].output);
+    s_free(network->layer[l].error);
     }
 
   s_free(network->layer);

@@ -33,6 +33,10 @@
 
  **********************************************************************/
 
+#ifdef _MSC_VER
+# define WIN32_LEAN_AND_MEAN
+# include <windows.h>
+#endif
 #include "gaul/compatibility.h"
 
 #if HAVE_IPOW != 1
@@ -356,12 +360,8 @@ int strncasecmp(const char *str0, const char *str1, size_t n)
 void usleep(unsigned long usec)
   {
 #ifdef W32_CRIPPLED
-# if USE_WINDOWS_H == 1
-  Sleep(usec/1000);		/* Windows sleep is in milliseconds. */
-#else
-  int	i;
-  for (i=0; i<usec*10; i++);	/* A completely dodgy kludge.  Just introduces an arbitrary length delay. */
-# endif
+  /* Sleep uses milliseconds. Round up without overflowing usec. */
+  Sleep(usec/1000UL + (usec%1000UL != 0));
 #else
 # if defined(HAVE_SNOOZE)		/* i.e. BeOS, AtheOS, Syllable. */
   snooze(usec/1000);		/* BeOS sleep is in milliseconds. */

@@ -123,8 +123,10 @@ extern int errno;
 #define HAVE_STRNCMP	1
 #define HAVE_STRCASECMP	1
 #define HAVE_STRNCASECMP	1
-#define HAVE_USLEEP	1
-#define HAVE_INDEX	1
+#ifndef _MSC_VER
+#  define HAVE_USLEEP 1
+#endif
+#define HAVE_STRCHR 1
 #define HAVE_WAITPID	1
 #define HAVE_STRSPN	1
 #define HAVE_STRCSPN	1

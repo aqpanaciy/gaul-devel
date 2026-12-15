@@ -42,6 +42,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 /*
@@ -169,7 +170,7 @@ int main(int argc, char **argv)
   pop = ga_genesis_char(
        100,			/* const int              population_size */
        1,			/* const int              num_chromo */
-       strlen(target_text),	/* const int              len_chromo */
+       EXAMPLE_LIMIT(strlen(target_text), 2),	/* const int              len_chromo */
        NULL,		 	/* GAgeneration_hook      generation_hook */
        NULL,			/* GAiteration_hook       iteration_hook */
        NULL,			/* GAdata_destructor      data_destructor */
@@ -188,6 +189,7 @@ int main(int argc, char **argv)
   ga_population_set_search_parameters(pop, struggle_scan_chromosome);
 
   solution = ga_get_free_entity(pop);
+  ga_entity_seed(pop, solution);
 
   num_iterations = ga_search(
        pop,		/* population      *pop */

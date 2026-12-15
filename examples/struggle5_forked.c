@@ -102,6 +102,10 @@ int main(int argc, char **argv)
   char		*beststring=NULL;		/* Human readable form of best solution. */
   size_t	beststrlen=0;			/* Length of beststring. */
 
+#ifdef W32_CRIPPLED
+  fprintf(stderr, "Fork is unavailable on Windows.\n");
+  return 77;
+#endif
   random_seed(42);
 
   for (i=0; i<GA_STRUGGLE_NUM_POPS; i++)
@@ -128,7 +132,12 @@ int main(int argc, char **argv)
     ga_population_set_parameters( pop[i], GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE, 0.75, 0.25, 0.001 );
     }
 
-  ga_evolution_archipelago_forked( GA_STRUGGLE_NUM_POPS, pop, 250 );
+  if (ga_evolution_archipelago_forked(GA_STRUGGLE_NUM_POPS, pop, 250) == 0)
+    {
+    fprintf(stderr, "Forked archipelago evolution is not implemented.\n");
+    for (i=0; i<GA_STRUGGLE_NUM_POPS; i++) ga_extinction(pop[i]);
+    return 77;
+    }
 
   for (i=0; i<GA_STRUGGLE_NUM_POPS; i++)
     {

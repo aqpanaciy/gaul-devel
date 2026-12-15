@@ -54,6 +54,7 @@
  **********************************************************************/
 
 #include "chromostubs.h"
+#include <limits.h>
 
 /**********************************************************************
   chromosome_XXX_allocate()
@@ -126,7 +127,7 @@ void chromosome_XXX_deallocate(population *pop, entity *corpse)
   last updated: 01/07/01
  **********************************************************************/
 
-void chromosome_XXX_replicate( population *pop,
+void chromosome_XXX_replicate( const population *pop,
                                       entity *parent, entity *child,
                                       const int chromosomeid )
   {
@@ -154,16 +155,17 @@ void chromosome_XXX_replicate( population *pop,
   last updated: 01/07/01
  **********************************************************************/
 
-unsigned int chromosome_XXX_to_bytes(population *pop, entity *joe,
-                                     byte **bytes, unsigned int *max_bytes)
+unsigned int chromosome_XXX_to_bytes(const population *pop, entity *joe,
+                                     gaulbyte **bytes, unsigned int *max_bytes)
   {
-  int	num_bytes;	/* Actual size of genes. */
+  unsigned int	num_bytes;	/* Actual size of genes. */
   int	i;		/* Loop variable over all chromosomes. */
 
   /* Sanity checks. */
   if (!pop) die("Null pointer to population structure passed.");
   if (!joe) die("Null pointer to entity structure passed.");
 
+  if (!joe->chromosome) return 0;
   num_bytes = sizeof(int) * pop->len_chromosomes * pop->num_chromosomes;
 
   if (num_bytes>*max_bytes)
@@ -172,15 +174,8 @@ unsigned int chromosome_XXX_to_bytes(population *pop, entity *joe,
     *bytes = s_realloc(*bytes, *max_bytes);
     }
 
-  /* Empty chromosomes are easy! */
-  if (!joe->chromosome)
-    {
-    *bytes = (byte *)0;
-    return 0;
-    }
-
   for (i=0; i<pop->num_chromosomes; i++)
-    memcpy( *bytes+i*pop->len_chromosomes,
+    memcpy( *bytes+i*pop->len_chromosomes*sizeof(int),
             joe->chromosome[i],
             pop->len_chromosomes * sizeof(int) );
 
@@ -200,7 +195,7 @@ unsigned int chromosome_XXX_to_bytes(population *pop, entity *joe,
   last updated: 01/07/01
  **********************************************************************/
 
-void chromosome_XXX_from_bytes(population *pop, entity *joe, byte *bytes)
+void chromosome_XXX_from_bytes(const population *pop, entity *joe, gaulbyte *bytes)
   {
   int	i;		/* Loop variable over all chromosomes. */
 
@@ -212,7 +207,7 @@ void chromosome_XXX_from_bytes(population *pop, entity *joe, byte *bytes)
 
   for (i=0; i<pop->num_chromosomes; i++)
     memcpy( joe->chromosome[i],
-            *bytes+i*pop->len_chromosomes,
+            bytes+i*pop->len_chromosomes*sizeof(int),
             pop->len_chromosomes * sizeof(int) );
 
   return;
@@ -232,57 +227,28 @@ char *chromosome_XXX_to_string(
                               char *text, size_t *textlen)
   {
 
- nt           i, j;           /* Loop over chromosome, alleles. */
-  int           k=0;            /* Pointer into 'text'. */
-  int           l;              /* Number of appended digits. */
-
-  if (!pop) die("Null pointer to population structure passed.");
-  if (!joe) die("Null pointer to entity structure passed.");
-
-/* Ensure that a reasonable amount of memory is allocated. */
-  if (!text || *textlen < 8 * pop->len_chromosomes * pop->num_chromosomes)
+  int          i, j;           /* Loop over chromosome, alleles. */
+  size_t used = 0;
+  size_t required;
+  if (!pop || !joe || !textlen) die("Invalid string conversion arguments.");
+  /* Sign, decimal digits and separator for each integer, plus NUL. */
+  required = 1 + (size_t)pop->num_chromosomes * pop->len_chromosomes *
+                 (sizeof(int)*CHAR_BIT + 2);
+  if (!text || *textlen < required)
     {
-    *textlen = 8 * pop->len_chromosomes * pop->num_chromosomes;
-    text = s_realloc(text, sizeof(char) * *textlen);
+    text = s_realloc(text, required);
+    *textlen = required;
     }
-
-/* Handle empty chromosomes. */
-  if (!joe->chromosome)
-    {
-    text[1] = '\0';
-    return text;
-    }
-
-  for(i=0; i<pop->num_chromosomes; i++)
-    {
-    for(j=0; j<pop->len_chromosomes; j++)
-      {
-      if (*textlen-k<8)
+  text[0] = '\0';
+  if (joe->chromosome)
+    for (i=0; i<pop->num_chromosomes; i++)
+      for (j=0; j<pop->len_chromosomes; j++)
         {
-        *textlen *= 2;   /* FIXME: This isn't intelligent. */
-        text = s_realloc(text, sizeof(char) * *textlen);
+        int len = snprintf(text+used, *textlen-used, "%s%d",
+                           used ? " " : "", ((int *)joe->chromosome[i])[j]);
+        if (len < 0 || (size_t)len >= *textlen-used) die("String conversion failed.");
+        used += len;
         }
-
-      l = snprintf(&(text[k]), *textlen-k, "%d ",
-                       ((int *)joe->chromosome[i])[j]);
-
-      if (l == -1)
-        {       /* Truncation occured. */
-        *textlen *= 2;  /* FIXME: This isn't intelligent. */
-        text = s_realloc(text, sizeof(char) * *textlen);
-        l = snprintf(&(text[k]), *textlen-k, "%d ",
-                       ((int *)joe->chromosome[i])[j]);
-
-        if (l == -1) die("Internal error, string truncated again.");
-        }
-
-      k += l;
-      }
-    }
-
-/* Replace last space character with NULL character. */
-  text[k-1]='\0';
-
   return text;
  }
 
@@ -324,26 +290,20 @@ boolean chromosome_XXX_seed(population *pop, entity *adam)
  **********************************************************************/
 
 void chromosome_XXX_crossover( population *pop,
-                               int *father, int *mother,
-                               int *son, int *daughter )
+                               entity *mother, entity *father,
+                               entity *daughter, entity *son )
   {
-  int   location;       /* Point of crossover */
-
-  /* Sanity checks. */
-  if (!father || !mother || !son || !daughter)
-    die("Null pointer to chromosome structure passed.");
-
-  /* Choose crossover point and perform operation. */
-  location=random_int(pop->len_chromosomes);
-
-  memcpy(son, mother, location*sizeof(int));
-  memcpy(daughter, father, location*sizeof(int));
-
-  memcpy( &(son[location]), &(father[location]),
-          (pop->len_chromosomes-location)*sizeof(int) );
-  memcpy( &(daughter[location]), &(mother[location]),
-          (pop->len_chromosomes-location)*sizeof(int) );
-
+  int i;
+  for (i=0; i<pop->num_chromosomes; i++)
+    {
+    int point = random_int(pop->len_chromosomes);
+    int *m = mother->chromosome[i], *f = father->chromosome[i];
+    int *d = daughter->chromosome[i], *s = son->chromosome[i];
+    memcpy(s, m, point*sizeof(int));
+    memcpy(d, f, point*sizeof(int));
+    memcpy(s+point, f+point, (pop->len_chromosomes-point)*sizeof(int));
+    memcpy(d+point, m+point, (pop->len_chromosomes-point)*sizeof(int));
+    }
   return;
   }
 

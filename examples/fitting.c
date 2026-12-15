@@ -223,7 +223,7 @@ void get_data(fitting_data_t *data)
         data->y = s_realloc(data->y, sizeof(double)*data->max_data);
         }
 
-      sscanf(line, "%lf %lf", &(data->x[data->num_data]), &(data->y[data->num_data]));
+      if (sscanf(line, "%lf %lf", &(data->x[data->num_data]), &(data->y[data->num_data])) != 2) die("Invalid x y pair.");
       printf("Read %d: %f %f\n", data->num_data, data->x[data->num_data], data->y[data->num_data]);
 
       data->num_data++;
@@ -232,7 +232,7 @@ void get_data(fitting_data_t *data)
     line_count++;
     }
 
-  plog(LOG_NORMAL, "Read %f data points from %d lines.\n", data->num_data, line_count);
+  plog(LOG_NORMAL, "Read %d data points from %d lines.\n", data->num_data, line_count);
 
   return;
   }
@@ -282,6 +282,7 @@ int main(int argc, char **argv)
                               );
 
   get_data(&data);
+  if (!data.num_data) die("Expected x y pairs on standard input.");
   pop->data = &data;
 
   ga_evolution(

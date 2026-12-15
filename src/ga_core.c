@@ -622,7 +622,7 @@ GAULFUNC population *ga_population_clone_empty(population *pop)
     newpop->de_params->weighting_max = pop->de_params->weighting_max;
     }
 
-  if (newpop->sampling_params == NULL)
+  if (pop->sampling_params == NULL)
     {
     newpop->sampling_params = NULL;
     }

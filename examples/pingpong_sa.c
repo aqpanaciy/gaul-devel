@@ -36,6 +36,7 @@
 
  **********************************************************************/
 
+#include "example_limits.h"
 #include "pingpong.h"
 
 /**********************************************************************
@@ -292,7 +293,7 @@ int main(int argc, char **argv)
   size_t	beststrlen=0;		/* Length of beststring. */
   entity	*solution;		/* Fittest entity in population. */
 
-  for (i=0; i<50; i++)
+  for (i=0; i<EXAMPLE_LIMIT(50, 1); i++)
     {
 
     random_seed(230975*i);
@@ -320,6 +321,7 @@ int main(int argc, char **argv)
             );
 
     /* Evaluate the initial 50 population members. */
+    ga_population_seed(pop);
     ga_population_score_and_sort(pop);
 
     /* ga_population_set_sa_parameters() is required instead of

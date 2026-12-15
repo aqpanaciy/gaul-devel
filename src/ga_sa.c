@@ -44,6 +44,9 @@ GAULFUNC boolean ga_sa_boltzmann_acceptance( population	*pop,
 				entity		*putative )
   {
 
+  if (pop->sa_params->temperature <= 0.0)
+    return putative->fitness >= original->fitness;
+
   return ( original->fitness < putative->fitness ||
            random_boolean_prob(exp((putative->fitness-original->fitness)
            /(GA_BOLTZMANN_FACTOR*pop->sa_params->temperature))) );

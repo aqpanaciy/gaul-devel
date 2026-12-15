@@ -52,6 +52,9 @@ bin_PROGRAMS = \
 	nnevolve \
 	mixed
 
+AM_CPPFLAGS = -I$(top_builddir)/util -I$(top_srcdir)/util -I$(top_srcdir)/src
+AM_LDFLAGS = -L$(top_builddir)/src -L$(top_builddir)/util
+
 polynomial_ga_SOURCES = polynomial_ga.c
 polynomial_moga_SOURCES = polynomial_moga.c
 polynomial_simplex_SOURCES = polynomial_simplex.c
@@ -102,7 +105,7 @@ mixed_SOURCES = mixed.c
 struggle_cpp_SOURCES = struggle_cpp.cpp
 
 noinst_HEADERS = \
-	goldberg1.h goldberg2.h pingpong.h wildfire.h
+	example_limits.h goldberg1.h goldberg2.h pingpong.h wildfire.h
 
 EXTRA_DIST = \
 	chromostubs.c \

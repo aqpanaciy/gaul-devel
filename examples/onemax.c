@@ -60,7 +60,7 @@ boolean onemax_score(population *pop, entity *entity)
   int		i;
 
   for(i=0; i<NBITS; i++)
-    if(ga_bit_get((byte *)entity->chromosome[0], i) == 1) score += 1.0;
+    if(ga_bit_get((gaulbyte *)entity->chromosome[0], i) == 1) score += 1.0;
 
   entity->fitness = score;
 
@@ -126,7 +126,7 @@ int main(int argc, char **argv)
   printf("The final solution with seed = %d had score %d\n",
          seed, (int) ga_get_entity_from_rank(pop,0)->fitness);
   for (i=0; i<NBITS; i++)
-    printf("%d", ga_bit_get((byte *)ga_get_entity_from_rank(pop,0)->chromosome[0],i)?1:0);
+    printf("%d", ga_bit_get((gaulbyte *)ga_get_entity_from_rank(pop,0)->chromosome[0],i)?1:0);
   printf("\n");
 
   ga_extinction(pop);

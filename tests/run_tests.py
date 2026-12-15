@@ -11,7 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 GOLDEN = ("test_ga", "test_moga", "test_de", "test_sd", "test_sd2",
-          "test_simplex", "test_utils", "test_bitstrings")
+          "test_simplex", "test_simplex2", "test_utils", "test_bitstrings")
 NONFINITE = re.compile(rb"\b(?:nan|inf(?:inity)?|1\.#(?:ind|qnan|snan))\b", re.I)
 
 
@@ -112,11 +112,6 @@ def main():
     shutil.copyfile(HERE / "test_slang.sl", work / "test_slang.sl")
     results.append(run(args, work, "test_slang", "--script", "test_slang.sl",
                        reference="test_slang.log"))
-    if (HERE / "test_simplex2.c").exists():
-        results.append(run(args, work, "test_simplex2", reference="test_simplex2.out"))
-    else:
-        results.append(dict(name="test_simplex2", status="SKIP",
-                            reasons=["test_simplex2.c absent from this distribution"]))
     (work / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     for item in results:
         print(item["status"], item["name"], ", ".join(item["reasons"]))

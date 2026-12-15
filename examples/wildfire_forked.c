@@ -45,6 +45,7 @@
 
  **********************************************************************/
 
+#include "example_limits.h"
 #include "wildfire.h"
 
 /**********************************************************************
@@ -111,7 +112,7 @@ double wildfire_simulation(int map[WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION], b
             {
             crews[p]=1;
             while( crews[p]<WILDFIRE_WIND_SPEED &&
-                   (j=p-crews[p]*WILDFIRE_X_DIMENSION)>0 &&
+                   (j=p-crews[p]*WILDFIRE_X_DIMENSION)>=0 &&
                    map[j] == 0 &&
                    burning[j] == 0 )
               {
@@ -132,8 +133,8 @@ double wildfire_simulation(int map[WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION], b
             {
             crews[p]=1;
             while( crews[p]<WILDFIRE_WIND_SPEED &&
-                   (j=p+crews[p])%WILDFIRE_X_DIMENSION<(WILDFIRE_X_DIMENSION-1) &&
-                   map[j] == 0 &&
+                   p%WILDFIRE_X_DIMENSION + crews[p] < WILDFIRE_X_DIMENSION &&
+                   map[j=p+crews[p]] == 0 &&
                    burning[j] == 0 )
               {
               crews[p]++;
@@ -153,7 +154,7 @@ double wildfire_simulation(int map[WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION], b
             {
             crews[p]=1;
             while( crews[p]<WILDFIRE_WIND_SPEED &&
-                   (j=p+crews[p]*WILDFIRE_X_DIMENSION)<(WILDFIRE_Y_DIMENSION-1) &&
+                   (j=p+crews[p]*WILDFIRE_X_DIMENSION)<WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION &&
                    map[j] == 0 &&
                    burning[j] == 0 )
               {
@@ -174,8 +175,8 @@ double wildfire_simulation(int map[WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION], b
             {
             crews[p]=1;
             while( crews[p]<WILDFIRE_WIND_SPEED &&
-                   (j=p-crews[p])%WILDFIRE_X_DIMENSION>0 &&
-                   map[j] == 0 &&
+                   p%WILDFIRE_X_DIMENSION >= crews[p] &&
+                   map[j=p-crews[p]] == 0 &&
                    burning[j] == 0 )
               {
               crews[p]++;
@@ -223,7 +224,7 @@ double wildfire_simulation(int map[WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION], b
             {
             if (burning[p] > 0 && burning[p] < 3)
               {
-              if (p>WILDFIRE_X_DIMENSION)
+              if (p>=WILDFIRE_X_DIMENSION)
                 if ( map[p-WILDFIRE_X_DIMENSION] == 0 &&
                      burning[p-WILDFIRE_X_DIMENSION] == 0 &&
                      crews[p-WILDFIRE_X_DIMENSION] != -1 )
@@ -328,13 +329,13 @@ boolean wildfire_score(population *pop, entity *entity)
   /* Penalise an incorrect number of cisterns. */
   fitness = -0.01*SQU(WILDFIRE_CISTERNS-count);
 
-  for(s=0; s<WILDFIRE_NUM_SIMULATIONS; s++)
+  for(s=0; s<EXAMPLE_LIMIT(WILDFIRE_NUM_SIMULATIONS, 1); s++)
     {
     fitness -= wildfire_simulation(map, FALSE);
     }
 
   /* See how the arrangement of cisterns does. */
-  fitness /= WILDFIRE_NUM_SIMULATIONS;
+  fitness /= s;
 
   ga_entity_set_fitness(entity, fitness);
 
@@ -596,7 +597,7 @@ int main(int argc, char **argv)
   random_seed(23091975);
 
   pop = ga_genesis_integer(
-       100,			/* const int              population_size */
+       EXAMPLE_LIMIT(100, 12),			/* const int              population_size */
        1,			/* const int              num_chromo */
        WILDFIRE_X_DIMENSION*WILDFIRE_Y_DIMENSION,/* const int      len_chromo */
        wildfire_ga_callback,	/* GAgeneration_hook      generation_hook */
@@ -625,7 +626,7 @@ int main(int argc, char **argv)
 
   ga_evolution_forked(
        pop,		/* population              *pop */
-       250		/* const int               max_generations */
+       EXAMPLE_LIMIT(250, 2)		/* const int               max_generations */
               );
 
   printf( "Best solution, with score %d, was:\n",

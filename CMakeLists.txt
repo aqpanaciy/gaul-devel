@@ -56,29 +56,44 @@ endfunction()
 
 gaul_program(gaul_diagnostics tests/diagnostics.c)
 if(GAUL_BUILD_EXAMPLES)
-  foreach(example IN ITEMS all5s all5s_allele_ranges saveload polynomial_ga
-          polynomial_de polynomial_moga polynomial_sa polynomial_sd polynomial_simplex)
+  enable_language(CXX)
+  set(gaul_examples
+    polynomial_ga polynomial_moga polynomial_simplex polynomial_sd polynomial_de
+    polynomial_sa fitting fitting_simplex fitting_sd pingpong pingpong9 pingpong_tabu
+    pingpong_tabu2 pingpong_sa wildfire wildfire_forked wildfire_loadbalancing goldberg1
+    goldberg2 royalroad royalroad_bitstring royalroad_ss royalroad_mutation_prob_demo
+    onemax all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
+    struggle_randomsearch struggle_systematicsearch struggle_forked struggle_threaded
+    struggle2 struggle3 struggle4 struggle5 struggle5_forked struggle5_threaded
+    struggle5_mp struggle5_mpi struggle_ss saveload nnevolve mixed)
+  foreach(example IN LISTS gaul_examples)
     gaul_program(${example} examples/${example}.c)
   endforeach()
+  gaul_program(struggle_cpp examples/struggle_cpp.cpp)
+  target_compile_features(struggle_cpp PRIVATE cxx_std_11)
+  list(APPEND gaul_examples struggle_cpp)
+  add_library(chromostubs OBJECT examples/chromostubs.c)
+  target_link_libraries(chromostubs PRIVATE GAUL::gaul)
 endif()
 
 if(BUILD_TESTING)
   find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-  foreach(test IN ITEMS bitstrings de ga io moga prng sd sd2 serialization simplex slang utils)
+  foreach(test IN ITEMS bitstrings de ga io moga prng sd sd2 serialization simplex simplex2 slang utils)
     gaul_program(test_${test} tests/test_${test}.c)
   endforeach()
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_simplex2.c")
-    gaul_program(test_simplex2 tests/test_simplex2.c)
-  endif()
   add_test(NAME diagnostics COMMAND gaul_diagnostics)
   add_test(NAME regressions COMMAND Python3::Interpreter
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_tests.py"
     --bin-dir "$<TARGET_FILE_DIR:test_ga>" --reports "${CMAKE_CURRENT_BINARY_DIR}/reports/$<CONFIG>")
   add_test(NAME runner COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_runner.py")
   if(GAUL_BUILD_EXAMPLES)
-    foreach(example IN ITEMS all5s all5s_allele_ranges)
-      add_test(NAME ${example} COMMAND ${example})
-      set_tests_properties(${example} PROPERTIES PASS_REGULAR_EXPRESSION "With score = 1[.]000000" TIMEOUT 60)
+    gaul_program(chromostubs_check tests/chromostubs_check.c)
+    target_link_libraries(chromostubs_check PRIVATE chromostubs)
+    add_test(NAME chromostubs_check COMMAND chromostubs_check)
+    foreach(example IN LISTS gaul_examples)
+      add_test(NAME ${example} COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_example.py" "$<TARGET_FILE:${example}>")
+      set_tests_properties(${example} PROPERTIES LABELS examples SKIP_RETURN_CODE 77 TIMEOUT 60)
     endforeach()
   endif()
 endif()

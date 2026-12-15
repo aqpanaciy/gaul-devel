@@ -41,6 +41,8 @@ noinst_PROGRAMS = test_prng test_utils test_bitstrings test_slang \
 		test_de test_sd test_sd2 \
 		test_simplex test_simplex2
 
+noinst_HEADERS = simplex_case.h
+
 gaul_diagnostics_SOURCES = diagnostics.c
 
 gaul_diagnostics_LDADD = -L../src/ -L../util/ -lgaul -lgaul_util -lm @MPILIBS@

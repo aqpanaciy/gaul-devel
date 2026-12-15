@@ -42,6 +42,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 /*
@@ -121,7 +122,7 @@ int main(int argc, char **argv)
   ga_random_search(
        pop,			/* population      *pop */
        solution,		/* entity          *entity */
-       1000000			/* const int       max_iterations */
+       EXAMPLE_LIMIT(1000000, 1000)			/* const int       max_iterations */
               );
 
   printf( "The final solution was:\n");

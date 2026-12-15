@@ -144,6 +144,9 @@
 /*
  * Define boolean type sensibly.
  */
+#ifdef __cplusplus
+typedef bool boolean;
+#else
 #ifndef HAVE__BOOL
 # define HAVE__BOOL 0
 #endif
@@ -181,6 +184,7 @@ typedef short _Bool;
 #endif
 
 #define boolean _Bool
+#endif /* __cplusplus */
 
 #if !defined(TRUE)
 #define TRUE    (0==0)
@@ -349,11 +353,14 @@ typedef unsigned char gaulbyte;
 /*
  * Development message macros
  */
+#ifndef __cplusplus /* Conflicts with std::error_code::message(). */
 #define message(X)      MWRAP_BEGIN {                                   \
                         printf("MESSAGE: %s\n", (X));                   \
                         printf("(\"%s\", %s, line %d)\n",               \
                         __FILE__, __PRETTY_FUNCTION__, __LINE__);       \
                         } MWRAP_END
+
+#endif
 
 #define message_if(X,Y) if ((X)) {                                      \
                         printf("MESSAGE: %s\n", (X));                   \

@@ -22,7 +22,7 @@ Each run has a new working directory under tests/reports by default.
 Keep results.json, stdout, stderr, any .diff files and generated data together.
 Build logs are in windows/<configuration>/build.log. A completed suite exits
 1 if any test fails and 0 otherwise. SKIP is reported separately for disabled
-S-Lang and the absent test_simplex2.c. Missing required programs fail.
+S-Lang. Missing required programs fail.
 Compare golden output byte for byte after CRLF to LF conversion only.
 Do not regenerate golden files to hide failures.
 
@@ -127,7 +127,69 @@ Build verification for 0.1851-0
   and neural network file loading in nn_util.c. These paths need
   separate error-handling tests before enabling them more broadly.
 * Autoconf 2.72, Automake 1.18.1 and Libtool 2.5.4 regenerate the
-  Makefiles after adding AC_PROG_CXX and the watcom output. The old
-  make target still refers to test_simplex2.c. The legacy distribution
-  lists also reference missing gaul-windows.sln, gaul-windows.vcproj
+  Makefiles after adding AC_PROG_CXX and the watcom output. The legacy
+  distribution lists reference missing gaul-windows.sln, gaul-windows.vcproj
   and gaul-devel-noslang.spec. CMake does not depend on these files.
+
+Example and simplex coverage
+----------------------------
+The original test_simplex2.c was missing from the available history and
+local archives. Its saved output is identical to test_simplex.out. The
+new test compares ga_simplex_double with this unchanged reference, using
+the same four-dimensional problem, seed and iteration hook as ga_simplex
+in simplex_case.h. The generic version uses conversion callbacks.
+
+Run ctest --test-dir BUILD -C Release -L examples --output-on-failure.
+Every row below uses the GAUL library, built-in inputs and no arguments
+unless specified. CTest allows 60 seconds per example. run_example.py
+allows 25 seconds per process, requires successful exit and checks output
+in a fresh directory. It sets GA_NUM_THREADS=2, GA_NUM_PROCESSES=2 and
+GAUL_EXAMPLE_SMOKE=1. Unset the latter for the original demonstration
+workloads. Short runs limit repeated trials, generations, search length,
+training or simulation counts. They check algorithm execution and output,
+not convergence on a full problem.
+
+Programs                                  Inputs and required results
+----------------------------------------  ------------------------------------
+all5s, all5s_allele_ranges                Final score exactly 1.000000.
+goldberg1, goldberg2                      One trial, numeric final score.
+mixed, onemax                             Final genome score.
+royalroad, royalroad_bitstring,           Final score and highest level.
+royalroad_ss, royalroad_mutation_prob_demo
+polynomial_ga, polynomial_moga,           Finite final fitness.
+polynomial_simplex, polynomial_sd,
+polynomial_de, polynomial_sa
+fitting, fitting_simplex, fitting_sd      Six stdin pairs (x, x+0.1) for
+                                          x=0,0.1,...,0.5. Finite final fitness.
+pingpong, pingpong9                       Permutation of 25 or 9 players.
+pingpong_sa, pingpong_tabu, pingpong_tabu2 Average loss and win count.
+struggle, struggle_dc, struggle_ss,       Numeric final score. struggle_cpp
+struggle_cpp, struggle_randomsearch       requires C++11. Random search uses
+                                          1000 iterations.
+struggle_systematicsearch                 Two characters, Wh, 7.08 in 95^2 steps.
+struggle2                                 Three evolution schemes, three scores.
+struggle3, struggle4                      Final solution score.
+struggle5                                 Scores from all five islands.
+wildfire, wildfire_loadbalancing          Score and cistern count. Two generations,
+                                          one simulation per evaluation. Linux
+                                          checks load averages. Windows uses a
+                                          fixed pause. Smoke delay is 1000 us.
+nnevolve                                  Compiled-in examples/data/wine.data,
+                                          final fitness, two network evaluations
+                                          and nonempty ga_best.nn and bp_best.nn.
+saveload                                  -n 2 -o first.dat then -n 1 -i first.dat
+                                          -o next.dat. Check scores and files.
+struggle_threaded, struggle5_threaded     POSIX threads, final score or five
+                                          island scores. Skipped on Windows.
+struggle_forked, wildfire_forked          POSIX fork, final score or map score
+                                          and cistern count. Skipped on Windows.
+struggle5_forked                          Requires fork and island evolution.
+                                          The library implementation is disabled
+                                          in ga_optim.c. Skip until implemented.
+struggle_mp, struggle_mpi,                Require MPI and multiple processes.
+struggle5_mp, struggle5_mpi                Skipped in the current CMake build.
+
+Exit 77 indicates an explicit capability skip. No help text is a pass.
+chromostubs_check separately round-trips two three-integer chromosomes
+and checks text conversion. The installed-package tests in tests/consumer
+build C and C++ clients independently of the GAUL build tree.

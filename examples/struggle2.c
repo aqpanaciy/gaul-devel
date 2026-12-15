@@ -44,6 +44,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 /*
@@ -186,7 +187,7 @@ int main(int argc, char **argv)
 
   ga_evolution(
     popd,			/* population          *pop */
-    600				/* const int           max_generations */
+    EXAMPLE_LIMIT(600, 3)				/* const int           max_generations */
             );
 
   printf( "The final solution with Darwinian evolution with score %f was:\n",
@@ -196,7 +197,7 @@ int main(int argc, char **argv)
 
   ga_evolution(
     popb,			/* population          *pop */
-    300				/* const int           max_generations */
+    EXAMPLE_LIMIT(300, 3)				/* const int           max_generations */
             );
 
   printf( "The final solution with Baldwinian evolution with score %f was:\n",
@@ -206,7 +207,7 @@ int main(int argc, char **argv)
 
   ga_evolution(
     popl,			/* population          *pop */
-    300				/* const int           max_generations */
+    EXAMPLE_LIMIT(300, 3)				/* const int           max_generations */
             );
 
   printf( "The final solution with Lamarckian evolution with score %f was:\n",

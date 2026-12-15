@@ -40,6 +40,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 /*
@@ -93,12 +94,12 @@ int main(int argc, char **argv)
   char		*beststring=NULL;	/* Human readable form of best solution. */
   size_t	beststrlen=0;		/* Length of beststring. */
 
-  for (i=0; i<50; i++)
+  for (i=0; i<EXAMPLE_LIMIT(50, 1); i++)
     {
     random_seed(i);
 
     pop = ga_genesis_char(
-       120,			/* const int              population_size */
+       EXAMPLE_LIMIT(120, 12),			/* const int              population_size */
        1,			/* const int              num_chromo */
        (int) strlen(target_text),	/* const int              len_chromo */
        NULL,		 	/* GAgeneration_hook      generation_hook */
@@ -127,7 +128,7 @@ int main(int argc, char **argv)
 
     ga_evolution_threaded(
        pop,			/* population      *pop */
-       500			/* const int       max_generations */
+       EXAMPLE_LIMIT(500, 2)			/* const int       max_generations */
               );
 
     printf( "The final solution with seed = %d was:\n", i );

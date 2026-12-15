@@ -41,16 +41,15 @@
 /*
  * Includes
  */
-extern "C" {
+#include "example_limits.h"
 #include "gaul.h"
-}
 #include <iostream>
 
 
 /*
  * The solution string.
  */
-static char *target_text="When we reflect on this struggle, we may console ourselves with the full belief, that the war of nature is not incessant, that no fear is felt, that death is generally prompt, and that the vigorous, the healthy, and the happy survive and multiply.";
+static const char *target_text="When we reflect on this struggle, we may console ourselves with the full belief, that the war of nature is not incessant, that no fear is felt, that death is generally prompt, and that the vigorous, the healthy, and the happy survive and multiply.";
 
 
 /**********************************************************************
@@ -98,7 +97,7 @@ int main(int argc, char **argv)
   char		*beststring=NULL;	/* Human readable form of best solution. */
   size_t	beststrlen=0;		/* Length of beststring. */
 
-  for (i=0; i<50; i++)
+  for (i=0; i<EXAMPLE_LIMIT(50, 1); i++)
     {
     random_seed(i);
 

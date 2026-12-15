@@ -35,6 +35,10 @@
 #ifndef GAUL_H_INCLUDED
 #define GAUL_H_INCLUDED
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /**********************************************************************
  * Include requisite headers.
  **********************************************************************/
@@ -634,6 +638,10 @@ GAULFUNC int ga_rank_fitness(population *alphapop, entity *alpha, population *be
 
 #ifdef HAVE_SLANG
 #include "gaul/ga_intrinsics.h"         /* GAUL's S-Lang interface. */
+#endif
+
+#ifdef __cplusplus
+}
 #endif
 
 #endif	/* GAUL_H_INCLUDED */

@@ -42,6 +42,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 /*
@@ -95,7 +96,7 @@ int main(int argc, char **argv)
   char		*beststring=NULL;	/* Human readable form of best solution. */
   size_t	beststrlen=0;		/* Length of beststring. */
 
-  for (i=0; i<50; i++)
+  for (i=0; i<EXAMPLE_LIMIT(50, 1); i++)
     {
     random_seed(i);
 

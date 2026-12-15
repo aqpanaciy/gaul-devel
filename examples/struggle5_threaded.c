@@ -46,6 +46,7 @@
 /*
  * Includes
  */
+#include "example_limits.h"
 #include "gaul.h"
 
 /* Specify the number of populations (islands) to use. */
@@ -107,7 +108,7 @@ int main(int argc, char **argv)
   for (i=0; i<GA_STRUGGLE_NUM_POPS; i++)
     {
     pop[i] = ga_genesis_char(
-       80,			/* const int              population_size */
+       EXAMPLE_LIMIT(80, 12),			/* const int              population_size */
        1,			/* const int              num_chromo */
        (int) strlen(target_text),	/* const int              len_chromo */
        NULL,		 	/* GAgeneration_hook      generation_hook */
@@ -128,7 +129,7 @@ int main(int argc, char **argv)
     ga_population_set_parameters( pop[i], GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE, 0.75, 0.25, 0.001 );
     }
 
-  ga_evolution_archipelago_threaded( GA_STRUGGLE_NUM_POPS, pop, 250 );
+  ga_evolution_archipelago_threaded( GA_STRUGGLE_NUM_POPS, pop, EXAMPLE_LIMIT(250, 2) );
 
   for (i=0; i<GA_STRUGGLE_NUM_POPS; i++)
     {

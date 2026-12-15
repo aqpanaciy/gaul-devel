@@ -110,7 +110,7 @@ boolean royalroad_score(population *pop, entity *entity)
   for(i=0; i<NBLOCKS; i++) {
     count = 0;
     for(j=i*(BLOCKSIZE + GAPSIZE); j<i*(BLOCKSIZE+GAPSIZE)+BLOCKSIZE; j++)
-      if(ga_bit_get((byte *)entity->chromosome[0], j) == 1) count++;  /* count the bits in the block. */
+      if(ga_bit_get((gaulbyte *)entity->chromosome[0], j) == 1) count++;  /* count the bits in the block. */
     if(count > MSTAR && count < BLOCKSIZE)
       score -= (count-MSTAR)*RR_V;
     else if(count <= MSTAR)
@@ -246,7 +246,7 @@ int main(int argc, char **argv)
 
   printf("The final solution with seed = %d was: \n", seed);
   for (i=0; i<NBITS; i++)
-    printf("%d", ga_bit_get((byte *)ga_get_entity_from_rank(pop,0)->chromosome[0],i)?1:0);
+    printf("%d", ga_bit_get((gaulbyte *)ga_get_entity_from_rank(pop,0)->chromosome[0],i)?1:0);
   printf("\nscore = %f highestlevel = %d\n",
          ga_get_entity_from_rank(pop,0)->fitness,
          highestlevel);

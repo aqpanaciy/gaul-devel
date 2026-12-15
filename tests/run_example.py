@@ -1,0 +1,75 @@
+"""Run one GAUL example in isolation and check its algorithm output."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+PAIRS = b"0 0.1\n0.1 0.2\n0.2 0.3\n0.3 0.4\n0.4 0.5\n0.5 0.6\n"
+NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"
+
+
+def check(name, output, folder):
+    if name.startswith(("polynomial_", "fitting")):
+        return re.search(r"\(fitness = " + NUMBER + r"\)$", output.strip())
+    if name.startswith("all5s"):
+        return output.strip().endswith("With score = 1.000000")
+    if name.startswith("wildfire"):
+        return re.search(r"with score -?\d+, was:\s+\d+ cisterns", output)
+    if name in ("pingpong", "pingpong9"):
+        size = 9 if name == "pingpong9" else 25
+        return ("The final solution found was:" in output and
+                sorted(map(int, output.splitlines()[-1].split())) == list(range(size)))
+    if name.startswith("pingpong_"):
+        return re.search(r"Ave\. loss = " + NUMBER + r"\s+wins = \d+", output)
+    if name.startswith("royalroad"):
+        return re.search(r"^score = " + NUMBER + r" highestlevel = \d+", output, re.M)
+    if name in ("mixed", "onemax"):
+        return re.search(r"final solution .* had score\s+" + NUMBER, output)
+    if name == "nnevolve":
+        return (re.search(r"fitness of the final solution found was: " + NUMBER, output)
+                and output.count("Total network error is ") >= 2
+                and all((folder / f).stat().st_size for f in ("ga_best.nn", "bp_best.nn")))
+    if name == "struggle_systematicsearch":
+        return "Wh\nWith score = 7.080000\nThis required 9025 iterations" in output
+    if name.startswith("struggle5"):
+        return len(re.findall(r"on island \d+ with score " + NUMBER, output)) == 5
+    if name in ("struggle2", "struggle3", "struggle4"):
+        return len(re.findall(r"with score " + NUMBER, output)) == (3 if name == "struggle2" else 1)
+    if name.startswith(("goldberg", "struggle")) or name == "saveload":
+        return re.search(r"With score = " + NUMBER, output)
+    raise ValueError(f"No check for {name}")
+
+
+def main(exe):
+    name = exe.stem
+    if name.endswith(("_mp", "_mpi")):
+        print("MPI disabled in this build")
+        return 77
+    if os.name == "nt" and name.endswith(("_threaded", "_forked")):
+        print("Requires POSIX threads or fork")
+        return 77
+    env = dict(os.environ, GAUL_EXAMPLE_SMOKE="1", GA_NUM_THREADS="2", GA_NUM_PROCESSES="2")
+    with tempfile.TemporaryDirectory() as work:
+        folder = Path(work)
+        commands = [["-n", "2", "-o", "first.dat"],
+                    ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
+        for args in commands:
+            proc = subprocess.run([exe, *args], cwd=work, env=env, timeout=25,
+                                  input=PAIRS if name.startswith("fitting") else b"",
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            output = proc.stdout.decode("latin1").replace("\r\n", "\n")
+            if name == "struggle5_forked" and proc.returncode == 77:
+                print(output)
+                return 77
+            if proc.returncode or not check(name, output, folder):
+                print(f"{name} exited with {proc.returncode}\n{output[:1500]}\n{output[-1200:]}")
+                return 1
+            if args and not (folder / args[-1]).stat().st_size:
+                return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1]).resolve()))

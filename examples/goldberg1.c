@@ -39,6 +39,7 @@
 
  **********************************************************************/
 
+#include "example_limits.h"
 #include "goldberg1.h"
 
 /**********************************************************************
@@ -112,7 +113,7 @@ int main(int argc, char **argv)
 
   random_init();
 
-  for (i=0; i<50; i++)
+  for (i=0; i<EXAMPLE_LIMIT(50, 1); i++)
     {
     if (pop) ga_extinction(pop);
 

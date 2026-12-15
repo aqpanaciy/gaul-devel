@@ -64,7 +64,7 @@ static boolean mixed_score(population *pop, entity *entity)
 
   for(i=0; i<NBITS; i++)
     {
-    if(ga_bit_get(((byte *)entity->chromosome[0]), i) == 1)
+    if(ga_bit_get(((gaulbyte *)entity->chromosome[0]), i) == 1)
       {
       score += 100.0-MIN(100.0,SQU(((double *)entity->chromosome[1])[i]-4.49));
       }
@@ -179,7 +179,7 @@ static boolean mixed_seed(population *pop, entity *adam)
 /* Seeding. */
   for (point=0; point<pop->len_chromosomes; point++)
     {
-    ga_bit_randomize((byte *)adam->chromosome[0],point);
+    ga_bit_randomize((gaulbyte *)adam->chromosome[0],point);
     ((double *)adam->chromosome[1])[point] = random_double_range(0.0,10.0);
     }
 
@@ -368,7 +368,7 @@ int main(int argc, char **argv)
   printf("The final solution with seed = %d had score %8.0f\n",
          seed, ga_get_entity_from_rank(pop,0)->fitness);
   for (i=0; i<NBITS; i++)
-    printf("%d", ga_bit_get((byte *)ga_get_entity_from_rank(pop,0)->chromosome[0],i)?1:0);
+    printf("%d", ga_bit_get((gaulbyte *)ga_get_entity_from_rank(pop,0)->chromosome[0],i)?1:0);
   printf("\n");
   for (i=0; i<NBITS; i++)
     printf("%f ", ((double *)ga_get_entity_from_rank(pop,0)->chromosome[1])[i]);
