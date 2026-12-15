@@ -30,8 +30,7 @@ Linux x86_64 (GCC or Clang, GNU libc, pthreads and Ninja)
     cmake --install build/gcc --prefix "$PWD/build/install-gcc"
 
 Substitute clang for gcc throughout for a separate Clang build.
-For a sanitizer build use a new directory, Debug and the additional option
--DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer".
+For an instrumented Debug build use the sanitizer command below.
 
 Scope and use from a separate CMake project
 ------------------------------------------
@@ -65,6 +64,77 @@ check and individual example checks. See tests/README for example inputs,
 limits and skip reasons. Regression reports are written under
 reports/<config>/run-*/results.json in the build directory.
 S-Lang, MPI and OpenMP are not enabled in these builds.
+
+Reproduce the GitHub Actions checks
+-----------------------------------
+
+The CI driver needs Ninja, CMake and CTest 3.21+ for JUnit output and
+Python 3.9+. Run from the repository root with a new --out path for
+each invocation. The driver refuses to overwrite an existing directory.
+Choose Debug or Release. On Windows use a command prompt with Python,
+Ninja and CMake on PATH and the Visual Studio C++ build tools installed.
+
+    ci\windows.cmd x86 Debug --out build\win32-debug
+    ci\windows.cmd x64 Release --out build\win64 --package win64
+    ci\legacy.cmd Release
+
+For the Win32 package use x86 and --package win32. The legacy command
+rebuilds the original Win32 solution in place, runs both all5s programs
+and stores logs in windows/<config> and regressions in tests/reports.
+
+On Linux use a shell with GCC, G++, Clang, Clang++ and Ninja available.
+
+    CC=gcc CXX=g++ python3 ci/verify.py Release --out build/gcc-rc --package linux-x86_64
+    CC=clang CXX=clang++ python3 ci/verify.py Debug --out build/clang-debug
+    CC=clang CXX=clang++ python3 ci/verify.py Debug --out build/san --sanitize
+
+The driver builds and installs the library, tests C and C++ consumers
+against that prefix and builds saveload as a separate user program.
+With --package it creates a ZIP on Windows or tar.gz on Linux, records
+SHA-256 and tests the installation unpacked into a second directory.
+Each run creates a population, preserves original.dat, evolves a copy
+and reloads resumed.dat into a third run. The two input files must
+remain identical and the resumed population must differ.
+
+Reading failures
+----------------
+
+1. Download the reports artifact for the failed job. Check reports/commands.log
+   for compiler errors and reports/ctest.xml and consumer.xml for test names,
+   output and skip reasons. Locally these paths are relative to --out.
+2. Inspect build/Testing/Temporary/LastTest.log and
+   build/reports/<config>/run-*/results.json. Compare .stdout, .stderr and
+   .diff with tests/testout. Keep the failing artifacts. Only CRLF to LF
+   conversion is allowed. Justify any future numeric tolerance per test.
+3. Reproduce in the same architecture and configuration. For example, run
+   ctest --test-dir build/win64/build -R "^nnevolve$" -V
+   or run the entire regression suite with -R "^regressions$".
+   Check gaul_diagnostics for feature flags and version mismatches.
+4. There must be 51 CTest entries, with 9 explicit skips on Windows or 5 on
+   Linux. See tests/README for the list. Regressions allow only disabled
+   S-Lang to skip. An unexpected skip, timeout or crash blocks packaging.
+
+Release candidates and rollback
+-------------------------------
+
+Use a clean commit. The release workflow can run manually or on a tag
+matching configure.in, such as v0.1851-0. Review the matrix, Autotools
+and sanitizer reports for the same commit before distributing any package.
+Keep the archive, checksum, commit ID and original inputs alongside the
+previous working install. Use a fresh versioned prefix. Check SHA-256 with
+sha256sum -c on Linux or compare certutil -hashfile ARCHIVE SHA256 with
+the .sha256 file on Windows. Do not mix DLLs and import libraries.
+
+POPULATION 004 and ENTITY 001 snapshots are native. Match integer sizes,
+byte order, floating-point representation and callback IDs. On Windows
+long remains 32-bit on x64. See tests/README for supported codecs. Restore
+custom callbacks after reading. Keep originals read-only and use separate
+paths for input and output since writes are not atomic.
+
+If a restored population differs unexpectedly, stop distribution. Point
+the client back to the previous install, rebuild it with the matching
+headers and libraries, and repeat the failing run on a copy of the
+original data. Preserve both outputs and the reports for diagnosis.
 
 Legacy build notes
 ------------------

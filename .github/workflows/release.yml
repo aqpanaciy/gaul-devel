@@ -1,0 +1,68 @@
+name: Release candidates
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix-checks:
+    uses: ./.github/workflows/ci.yml
+  sanitizers:
+    uses: ./.github/workflows/sanitizers.yml
+  autotools:
+    uses: ./.github/workflows/autotools.yml
+  package:
+    needs: [matrix-checks, sanitizers, autotools]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win32
+            arch: x86
+            os: windows-2025-vs2026
+          - platform: win64
+            arch: x64
+            os: windows-2025-vs2026
+          - platform: linux-x86_64
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify clean checkout
+        shell: bash
+        run: test -z "$(git status --porcelain)"
+      - name: Package and verify on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: ci\windows.cmd ${{ matrix.arch }} Release --package ${{ matrix.platform }}
+      - name: Package and verify on Linux
+        if: runner.os == 'Linux'
+        env:
+          CC: gcc
+          CXX: g++
+        run: python ci/verify.py Release --package linux-x86_64
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: reports-package-${{ matrix.platform }}
+          path: |
+            build/ci/reports/
+            build/ci/build/reports/
+            build/ci/build/Testing/Temporary/
+            build/ci/client/Testing/Temporary/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v6
+        with:
+          name: candidate-${{ matrix.platform }}-${{ github.sha }}
+          path: build/ci/gaul-*
+          if-no-files-found: error

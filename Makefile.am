@@ -28,12 +28,12 @@
 #
 
 # require automake 1.4
-AUTOMAKE_OPTIONS = 1.4
+AUTOMAKE_OPTIONS = 1.4 foreign
 
 SUBDIRS = util src tests debian examples windows watcom .
 
 # Configuration process should create gaul.spec from a gaul.spec.in file.
-EXTRA_DIST = gaul-devel.spec gaul-devel-noslang.spec autogen.sh
+EXTRA_DIST = README.md gaul-devel.spec gaul-devel-noslang.spec autogen.sh
 
 DISTCLEANFILES = stamp-h.in
 

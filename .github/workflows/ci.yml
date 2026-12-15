@@ -1,0 +1,80 @@
+name: Build and test
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  cmake:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x86, x64, gcc, clang]
+        config: [Debug, Release]
+        include:
+          - platform: gcc
+            cc: gcc
+            cxx: g++
+          - platform: clang
+            cc: clang
+            cxx: clang++
+    runs-on: ${{ startsWith(matrix.platform, 'x') && 'windows-2025-vs2026' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: MSVC build, tests and installed clients
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: ci\windows.cmd ${{ matrix.platform }} ${{ matrix.config }}
+      - name: Linux build, tests and installed clients
+        if: runner.os == 'Linux'
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: python ci/verify.py ${{ matrix.config }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: reports-${{ matrix.platform }}-${{ matrix.config }}
+          path: |
+            build/ci/reports/
+            build/ci/build/reports/
+            build/ci/build/Testing/Temporary/
+            build/ci/client/Testing/Temporary/
+          if-no-files-found: warn
+
+  win32-solution:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build legacy solution, run regressions and both all5s programs
+        shell: cmd
+        run: ci\legacy.cmd ${{ matrix.config }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: reports-solution-${{ matrix.config }}
+          path: |
+            windows/${{ matrix.config }}/*.log
+            tests/reports/

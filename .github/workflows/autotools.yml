@@ -1,0 +1,42 @@
+name: Autotools
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool
+      - name: Regenerate and build in the disposable checkout
+        shell: bash
+        run: |
+          set -o pipefail
+          (autoreconf -fiv && ./configure && make -j2) 2>&1 | tee autotools.log
+      - name: Run regressions
+        run: python tests/run_tests.py --bin-dir tests
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: reports-autotools
+          path: |
+            autotools.log
+            config.log
+            tests/reports/

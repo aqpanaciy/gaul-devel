@@ -28,7 +28,8 @@ def check(name, output, folder):
     if name in ("mixed", "onemax"):
         return re.search(r"final solution .* had score\s+" + NUMBER, output)
     if name == "nnevolve":
-        return (re.search(r"fitness of the final solution found was: " + NUMBER, output)
+        score = re.search(r"fitness of the final solution found was: (" + NUMBER + ")", output)
+        return (score and 0 < float(score[1]) <= 1
                 and output.count("Total network error is ") >= 2
                 and all((folder / f).stat().st_size for f in ("ga_best.nn", "bp_best.nn")))
     if name == "struggle_systematicsearch":

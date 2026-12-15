@@ -175,7 +175,7 @@ wildfire, wildfire_loadbalancing          Score and cistern count. Two generatio
                                           checks load averages. Windows uses a
                                           fixed pause. Smoke delay is 1000 us.
 nnevolve                                  Compiled-in examples/data/wine.data,
-                                          final fitness, two network evaluations
+                                          fitness in (0, 1], two evaluations
                                           and nonempty ga_best.nn and bp_best.nn.
 saveload                                  -n 2 -o first.dat then -n 1 -i first.dat
                                           -o next.dat. Check scores and files.

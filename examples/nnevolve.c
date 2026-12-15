@@ -239,7 +239,8 @@ boolean nnevolve_evaluate2(population *pop, entity *entity)
   for (n=0; n<NNEVOLVE_NUM_SCORE; n++)
     {
     item = (int) random_int(num_train_data);
-    NN_run(nn, train_data[item], property);
+    /* Score this prediction against its target before reading nn->error. */
+    NN_simulate_with_output(nn, train_data[item], train_property[item], property);
     if (NN_IS_ON(property[0])  != NN_IS_ON(train_property[item][0]))  fitness += 1.0;
     if (NN_IS_OFF(property[0]) != NN_IS_OFF(train_property[item][0])) fitness += 1.0;
     if (NN_IS_ON(property[1])  != NN_IS_ON(train_property[item][1]))  fitness += 1.0;

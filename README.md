@@ -1,0 +1,73 @@
+# GAUL - Genetic Algorithm Utility Library
+
+[![Build and test](https://github.com/aqpanaciy/gaul-devel/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/aqpanaciy/gaul-devel/actions/workflows/ci.yml)
+[![ASan and UBSan](https://github.com/aqpanaciy/gaul-devel/actions/workflows/sanitizers.yml/badge.svg?branch=master)](https://github.com/aqpanaciy/gaul-devel/actions/workflows/sanitizers.yml)
+[![Autotools](https://github.com/aqpanaciy/gaul-devel/actions/workflows/autotools.yml/badge.svg?branch=master)](https://github.com/aqpanaciy/gaul-devel/actions/workflows/autotools.yml)
+
+The Genetic Algorithm Utility Library (or, GAUL for short) is a flexible
+programming library designed to aid in the development of applications
+that require the use of genetic algorithms. It provides data structures
+and functions for handling and manipulation of the data required for a
+genetic algorithm. Additional stochastic algorithms are provided for
+comparison to the genetic algorithms.
+
+## Quick start
+
+Use CMake 3.20+, a C99 and C++11 toolchain, and Python 3.9+. Run from
+the source directory with a fresh build directory. On Windows use the
+Visual Studio developer prompt. On Linux use GCC or Clang.
+
+```sh
+cmake -S . -B build/local -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/local --parallel
+ctest --test-dir build/local --output-on-failure
+cmake --install build/local --prefix ./build/installed
+```
+
+Link to `GAUL::gaul` via `find_package(GAUL CONFIG REQUIRED)`. See
+[INSTALL](INSTALL) for Visual Studio generators, standalone clients,
+clean builds, diagnostics and rollback. See [tests/README](tests/README)
+for the example inputs, time limits and expected results.
+
+## Continuous integration
+
+GitHub Actions runs on branch pushes and pull requests.
+
+| Platform | Configurations | Checks |
+| --- | --- | --- |
+| Windows MSVC x86 and x64 | Debug and Release | CMake, CTest, installed C and C++ clients, save and resume |
+| Windows MSVC Win32 | Debug and Release | Legacy solution, regressions and both all5s programs |
+| Linux x86_64 GCC and Clang | Debug and Release | CMake, CTest, installed clients, save and resume |
+| Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
+| Linux x86_64 GCC | Autotools | Regeneration, build and regressions |
+
+All 47 examples build. The default CMake configuration runs 38 on
+Windows and 42 on Linux. Four require MPI and forked island evolution
+is unfinished. Four more require POSIX threads or fork on Windows.
+MPI, OpenMP and S-Lang are disabled in this configuration. The regression
+suite expects 13 passes and one S-Lang skip. Golden files are compared
+exactly after line-ending normalization.
+
+[Release candidates](https://github.com/aqpanaciy/gaul-devel/actions/workflows/release.yml)
+are built manually or on version tags such as `v0.1851-0` after the checks
+pass. The workflow uploads verified archives and SHA-256 files for review.
+Publication is a separate step. Keep previous binaries and original
+population files together. Native snapshots depend on the ABI and callback
+IDs. Resume from a copy and restore application callbacks after loading.
+
+## Library features
+
+- Use Darwinian, Lamarckian or Baldwinian evolution with steady-state or
+  generational replacement.
+- Run multiple populations and exchange individuals between islands.
+- Choose built-in chromosome types or define a custom representation.
+  Each genome can contain multiple chromosomes.
+- Customize crossover, mutation, selection, adaptation and replacement
+  through callbacks.
+- Compare genetic algorithms with hill climbing, tabu search, simulated
+  annealing, simplex search, steepest ascent and deterministic crowding.
+
+## License
+
+Copyright (c) 2000-2009 Stewart A. Adcock and contributors.
+Distributed under the [GNU General Public License](COPYING).
