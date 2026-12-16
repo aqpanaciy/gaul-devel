@@ -4,7 +4,10 @@
 #include <gaul.h>
 
 GAUL_BEGIN_DECLS
-enum study_mode { SHUFFLE, GUARDED, FORCE_FULL, FAIL_ALLOC };
+enum study_mode {
+  SHUFFLE, GUARDED, MERGE, TIM, /* timed modes in CSV order */
+  FORCE_FULL, FAIL_ALLOC, FAIL_MERGE, FAIL_TIM, AUTO_MODE
+};
 typedef struct {
   size_t peak;
   unsigned int sorts, fallbacks, allocations;

@@ -71,7 +71,7 @@ static study_stats counters()
 static int nested(population *a, entity *x, population *b, entity *y)
 {
   population *inner = static_cast<population *>(a->data);
-  /* Wait until qsort is active, past the ordered-input preflight. */
+  /* Wait until the candidate is active, past the ordered-input preflight. */
   if (inner && counters().allocations) {
     a->data = nullptr;
     CHECK(ga_population_sort(inner));
@@ -79,16 +79,47 @@ static int nested(population *a, entity *x, population *b, entity *y)
   return rank3(a, x, b, y);
 }
 
-static void concurrent(GArank rank)
+static void concurrent(study_mode mode, GArank rank)
 {
   Fixture f(500, 500, rank);
   Order expected = f.sorted(SHUFFLE);
-  for (int i = 0; i < 50; ++i) CHECK(f.sorted(GUARDED) == expected);
+  for (int i = 0; i < 50; ++i) CHECK(f.sorted(mode) == expected);
 }
 
-static void contract()
+/* Start with a rank array unrelated to entity ID. Exercise run boundaries,
+ * long winning streaks on either side, ties across runs and deep stacks. */
+static void check_runs(study_mode mode, GArank rank)
 {
-  for (GArank rank : {GArank(ga_rank_fitness), GArank(rank3), GArank(low_first)}) {
+  for (int n : {63, 64, 65, 127, 128, 129, 511, 512, 513, 4095, 65537}) {
+    Fixture f(n, n, rank);
+    Order by_id = f.ids;
+    f.pop.entity_array = by_id.data();
+    std::rotate(f.ids.begin(), f.ids.begin()+n/3, f.ids.end());
+    for (int pattern = 0; pattern < 5; ++pattern) {
+      for (int i = 0; i < n; ++i) {
+        double values[] = {double(i/3), double((n-i)/3), double(i%67),
+                           double((i*13)%127), double((i/47)%2 ? i%47 : 47-i%47)};
+        f.ids[i]->fitness = values[pattern];
+      }
+      Order expected = f.ids;
+      std::stable_sort(expected.begin(), expected.end(), [&](entity *a, entity *b) {
+        return rank(&f.pop, a, &f.pop, b) > 0;
+      });
+      if (n <= 513) CHECK(f.sorted(SHUFFLE) == expected);
+      CHECK(f.sorted(mode) == expected && counters().fallbacks == 0);
+      if (expected == f.ids) CHECK(counters().allocations == 0);
+    }
+  }
+}
+
+static void contract(study_mode mode)
+{
+  /* MinGW can put an import thunk in a constant initializer list. GAUL
+   * recognizes the two-valued built-in rank by its actual DLL address. */
+  for (int policy = 0; policy < 3; ++policy) {
+    GArank rank = policy == 0 ? ga_rank_fitness : policy == 1 ? rank3 : low_first;
+    CHECK((rank == ga_rank_fitness) == (policy == 0));
+    check_runs(mode, rank);
     for (int n = 0; n <= 40; ++n) {
       for (int k = 0; k <= n; ++k) {
         Fixture f(n, k, rank);
@@ -99,7 +130,7 @@ static void contract()
             f.items[i].fitness = scores[kind];
           }
           Order expected = f.sorted(SHUFFLE);
-          CHECK(f.sorted(GUARDED) == expected);
+          CHECK(f.sorted(mode) == expected);
           if (k == n) {
             Order stable = f.ids;
             std::stable_sort(stable.begin(), stable.end(), [&](entity *a, entity *b) {
@@ -115,29 +146,33 @@ static void contract()
     Order old = f.sorted(SHUFFLE);
     Order full = f.sorted(FORCE_FULL);
     CHECK(full != old && std::equal(full.begin(), full.begin()+4, old.begin()));
-    CHECK(f.sorted(GUARDED) == old && counters().fallbacks == 1);
+    CHECK(f.sorted(mode) == old && counters().fallbacks == 1);
     f.pop.stable_size = 16;
     old = f.sorted(SHUFFLE);
-    CHECK(f.sorted(FAIL_ALLOC) == old && counters().fallbacks == 1);
+    Fixture large(129, 129, rank);
+    Order want = large.sorted(SHUFFLE);
+    CHECK(large.sorted(mode) == want && counters().allocations == 1);
+    auto failure = mode == TIM ? FAIL_TIM : mode == MERGE ? FAIL_MERGE : FAIL_ALLOC;
+    CHECK(large.sorted(failure) == want && counters().fallbacks == 1);
     for (double bad : {std::numeric_limits<double>::quiet_NaN(), HUGE_VAL, -HUGE_VAL}) {
       f.items[5].fitness = bad;
       old = f.sorted(SHUFFLE);
-      CHECK(f.sorted(GUARDED) == old && counters().fallbacks == 1);
+      CHECK(f.sorted(mode) == old && counters().fallbacks == 1);
     }
   }
-  Fixture outer(80, 80, nested), inner(40, 40, low_first);
+  Fixture outer(80, 80, nested), inner(84, 84, low_first);
   Order expected = outer.sorted(SHUFFLE);
-  CHECK(outer.sorted(GUARDED) == expected);
+  CHECK(outer.sorted(mode) == expected);
   size_t outer_bytes = counters().peak;
   Order inside = inner.sorted(SHUFFLE);
-  CHECK(inner.sorted(GUARDED) == inside);
+  CHECK(inner.sorted(mode) == inside);
   size_t inner_bytes = counters().peak;
   std::copy(inner.ids.begin(), inner.ids.end(), inner.order.begin());
   outer.pop.data = &inner.pop;
-  CHECK(outer.sorted(GUARDED) == expected && inner.order == inside);
+  CHECK(outer.sorted(mode) == expected && inner.order == inside);
   CHECK(counters().allocations == 2);
   CHECK(counters().peak == outer_bytes + inner_bytes);
-  std::thread a(concurrent, rank3), b(concurrent, low_first);
+  std::thread a(concurrent, mode, rank3), b(concurrent, mode, low_first);
   a.join();
   b.join();
 }
@@ -232,17 +267,18 @@ static uint64_t evolve(int n, int generations, GArank rank, Trace *log)
   return best;
 }
 
-static void measure(int n, int gens, bool custom)
+static void measure(int n, int gens, bool custom, bool compare = false)
 {
   const bool evolution = gens > 0;
   const int repeat = evolution ? 1 : n == 16 ? 1000 : n == 100 ? 100 : 1;
   GArank rank = custom ? rank3 : ga_rank_fitness;
   Fixture f(n, n, counted);
-  Trace logs[2];
-  study_stats stats[2];
-  Order order[2];
-  uint64_t best[2] = {};
-  for (int i = 0; i < 2; ++i) {
+  const int count = compare ? 4 : 2;
+  Trace logs[4];
+  study_stats stats[4];
+  Order order[4];
+  uint64_t best[4] = {};
+  for (int i = 0; i < count; ++i) {
     study_reset(study_mode(i));
     if (evolution) best[i] = evolve(n, gens, counted, &logs[i]);
     else {
@@ -250,15 +286,15 @@ static void measure(int n, int gens, bool custom)
       order[i] = f.sorted(study_mode(i));
     }
     stats[i] = counters();
+    CHECK(logs[0].events == logs[i].events && best[0] == best[i] && order[0] == order[i]);
+    CHECK(stats[0].sorts == stats[i].sorts);
   }
-  CHECK(logs[0].events == logs[1].events && best[0] == best[1] && order[0] == order[1]);
-  CHECK(stats[0].sorts == stats[1].sorts);
   f.pop.rank = rank;
   f.pop.data = nullptr;
   for (int pair = -1; pair < 30; ++pair) {
-    double ns[2];
-    for (int pass = 0; pass < 2; ++pass) {
-      int i = (pass + pair + 2) % 2;
+    double ns[4];
+    for (int pass = 0; pass < count; ++pass) {
+      int i = (pass + pair + count) % count;
       study_reset(study_mode(i));
       auto start = Clock::now();
       if (evolution) {
@@ -277,7 +313,14 @@ static void measure(int n, int gens, bool custom)
       CHECK(counters().allocations == stats[i].allocations * repeat);
     }
     if (pair < 0) continue;
-    std::printf("%s,%s,%d,%d,%d,%.3f,%.3f,%llu,%llu,%zu,%u,%u,%u\n",
+    if (compare) {
+      const char *names[] = {"shuffle", "qsort", "merge", "tim"};
+      for (int i = 0; i < count; ++i)
+        std::printf("%s,%s,%d,%d,%d,%s,%.3f,%llu,%zu,%u,%u,%u\n",
+            evolution ? "evolution" : "sort", custom ? "custom" : "default",
+            n, gens, pair, names[i], ns[i], (unsigned long long)logs[i].comparisons,
+            stats[i].peak, stats[i].sorts, stats[i].allocations, stats[i].fallbacks);
+    } else std::printf("%s,%s,%d,%d,%d,%.3f,%.3f,%llu,%llu,%zu,%u,%u,%u\n",
         evolution ? "evolution" : "sort", custom ? "custom" : "default",
         n, gens, pair, ns[0], ns[1],
         (unsigned long long)logs[0].comparisons, (unsigned long long)logs[1].comparisons,
@@ -288,24 +331,36 @@ static void measure(int n, int gens, bool custom)
 
 int main(int argc, char **argv)
 {
-  contract();
-  if (argc == 1) {
+  for (auto mode : {GUARDED, MERGE, TIM}) {
+    contract(mode);
+    if (argc != 1) continue;
     Trace a, b;
     study_reset(SHUFFLE);
     evolve(100, 100, ga_rank_fitness, &a);
-    study_reset(GUARDED);
+    study_reset(mode);
     evolve(100, 100, ga_rank_fitness, &b);
     CHECK(a.events == b.events);
+  }
+  if (argc == 1) return 0;
+  CHECK(argc == 2);
+  const bool recheck = !std::strcmp(argv[1], "--recheck");
+  const bool compare = !std::strcmp(argv[1], "--compare") || recheck;
+  const bool small = !std::strcmp(argv[1], "--small");
+  CHECK(compare || small || !std::strcmp(argv[1], "--bench"));
+  if (compare)
+    std::puts("case,rank,n,generations,pair,algorithm,ns,comparisons,peak_bytes,sorts,allocations,fallbacks");
+  else
+    std::puts("case,rank,n,generations,pair,shuffle_ns,guarded_ns,shuffle_comparisons,"
+              "guarded_comparisons,peak_bytes,sorts,allocations,fallbacks");
+  if (recheck) {
+    measure(16, 3, false, true);
+    measure(100, 100, false, true);
     return 0;
   }
-  CHECK(argc == 2 && (!std::strcmp(argv[1], "--bench") || !std::strcmp(argv[1], "--small")));
-  std::puts("case,rank,n,generations,pair,shuffle_ns,guarded_ns,shuffle_comparisons,"
-            "guarded_comparisons,peak_bytes,sorts,allocations,fallbacks");
-  if (!std::strcmp(argv[1], "--small")) {
-    for (bool custom : {false, true}) measure(16, 100, custom);
-  } else {
+  if (small || compare)
+    for (bool custom : {false, true}) measure(16, 100, custom, compare);
+  if (!small)
     for (int n : {16, 100, 1000, 10000})
       for (int gens : {0, n == 100 ? 100 : 3})
-        for (bool custom : {false, true}) measure(n, gens, custom);
-  }
+        for (bool custom : {false, true}) measure(n, gens, custom, compare);
 }

@@ -7,6 +7,8 @@ For installed header tests, the API inventory and running old client
 binaries against a replacement library, see docs/public-api.md.
 For the isolated comparison of shuffle sort and native qsort, including
 the ordering contract and paired Release runs, see docs/sort-study.md.
+For the four-way comparison including Merge Sort and TimSort, its timing
+criteria and replay instructions, see docs/sort-comparison.md.
 
 For CMake and CTest see INSTALL. To test the legacy solution, run
 these commands from the repository root in an x86 Native Tools Command

@@ -1,4 +1,6 @@
 Changes since release 0.1851-0:
+- Extended the isolated comparison to stable Merge Sort and TimSort.
+  See docs/sort-comparison.md for performance and compatibility results.
 - Added an isolated comparison of the population shuffle sort with a
   stable ordering built on native qsort. The study is an independent
   implementation of the ROADMAP idea. The original patch was not located.

@@ -1,9 +1,11 @@
-/* Independent qsort experiment. Compiled only by tests/sort/CMakeLists.txt. */
+/* Independent sorting experiment. Compiled only by tests/sort/CMakeLists.txt. */
 #include "study.h"
 #include "gaul/ga_qsort.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <limits.h>
+#include <string.h>
 
 void shuffle_population(population *pop);
 
@@ -20,7 +22,7 @@ typedef struct {
 #else
 #define LOCAL __thread
 #endif
-static LOCAL enum study_mode mode = GUARDED;
+static LOCAL enum study_mode mode = AUTO_MODE;
 static LOCAL study_stats stats;
 static LOCAL size_t live_bytes;
 
@@ -43,6 +45,8 @@ static int rank_sign(population *pop, entity *a, entity *b)
   return pop->rank(pop, a, pop, b);
 }
 
+#include "merge.h"
+
 static int compare_entries(const void *left, const void *right)
 {
   const entry *a = left, *b = right;
@@ -54,7 +58,16 @@ static int compare_entries(const void *left, const void *right)
 void sort_population(population *pop)
 {
   int i, ordered = 1, n = pop->size;
-  entry *items;
+  void *buffer;
+  enum study_mode algorithm;
+  if (mode == AUTO_MODE) {
+    const char *name = getenv("GAUL_SORT_STUDY");
+    if (!name || !strcmp(name, "qsort")) mode = GUARDED;
+    else if (!strcmp(name, "merge")) mode = MERGE;
+    else if (!strcmp(name, "tim")) mode = TIM;
+    else abort();
+  }
+  algorithm = mode == FAIL_TIM ? TIM : mode == FAIL_MERGE ? MERGE : mode;
   size_t bytes;
   ++stats.sorts;
   if (mode == SHUFFLE) {
@@ -78,20 +91,29 @@ void sort_population(population *pop)
     }
   if (ordered) return;
 
-  bytes = (size_t)n * sizeof(entry);
-  items = mode == FAIL_ALLOC ? NULL : malloc(bytes);
-  if (!items) goto fallback;
+  if (algorithm == TIM && n < 64) {
+    natural_run(pop, 0, n, n);
+    return;
+  }
+  bytes = (size_t)n * (algorithm == TIM || algorithm == MERGE ? sizeof(entity *) : sizeof(entry));
+  buffer = mode >= FAIL_ALLOC ? NULL : malloc(bytes);
+  if (!buffer) goto fallback;
   ++stats.allocations;
   live_bytes += bytes;
   if (live_bytes > stats.peak) stats.peak = live_bytes;
-  for (i = 0; i < n; ++i) {
-    items[i].item = pop->entity_iarray[i];
-    items[i].owner = pop;
-    items[i].index = i;
+  if (algorithm == MERGE) merge_sort(pop, buffer, n);
+  else if (algorithm == TIM) tim_sort(pop, buffer, n);
+  else {
+    entry *items = buffer;
+    for (i = 0; i < n; ++i) {
+      items[i].item = pop->entity_iarray[i];
+      items[i].owner = pop;
+      items[i].index = i;
+    }
+    qsort(items, (size_t)n, sizeof(entry), compare_entries);
+    for (i = 0; i < n; ++i) pop->entity_iarray[i] = items[i].item;
   }
-  qsort(items, (size_t)n, sizeof(entry), compare_entries);
-  for (i = 0; i < n; ++i) pop->entity_iarray[i] = items[i].item;
-  free(items);
+  free(buffer);
   live_bytes -= bytes;
   return;
 
