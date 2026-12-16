@@ -68,6 +68,24 @@ def package(prefix):
     (out / (archive.name + ".sha256")).write_text(f"{digest}  {archive.name}\n")
     restored = out / "restored"
     shutil.unpack_archive(archive, restored)
+    docs = restored / "share/doc/GAUL"
+    for path in ("README.md", "INSTALL", "LatestChanges", "AUTHORS", "COPYING",
+                 "docs/mt19937.md", "docs/prng-pilot.md", "tests/README",
+                 "examples/onemax.c", "examples/onemax_mt19937.c"):
+        if (docs / path).read_bytes() != (src / path).read_bytes():
+            raise SystemExit(f"Incorrect packaged file: {path}")
+    if (restored / "share/licenses/GAUL/COPYING").read_bytes() != (src / "COPYING").read_bytes():
+        raise SystemExit("Incorrect packaged license")
+    header = (restored / "include/gaul/gaul_config.h").read_text()
+    if f'#define GA_VERSION_STRING "{version}"' not in header.splitlines():
+        raise SystemExit("Installed GAUL version does not match configure.in")
+    suffix = ".exe" if os.name == "nt" else ""
+    run(restored / "bin" / ("gaul_diagnostics" + suffix), cwd=reports)
+    demo = out / "onemax"
+    run("cmake", "-S", docs / "examples", "-B", demo, *options)
+    run("cmake", "--build", demo, "--parallel", "2")
+    for example in ("onemax", "onemax_mt19937"):
+        run(sys.executable, src / "tests/run_example.py", demo / (example + suffix))
     return restored
 
 

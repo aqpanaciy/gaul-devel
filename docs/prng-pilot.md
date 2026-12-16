@@ -74,7 +74,7 @@ checks of the same experiment. The sample size is still 30 seeds.
 
 The built-in stream triggered the XOR flag for every seed and produced
 one low-bit prefix for even seeds and another for odd seeds. The other
-screening criteria passed for both generators. In [random_util.c](../util/random_util.c),
+screening criteria passed for both generators. In `util/random_util.c`,
 initialization uses 3x + 257, so the parity of the initial array alternates.
 The 57-word ring writes position 56 first and reads positions 0 and 31.
 Once both inputs come from earlier outputs, addition modulo 2 gives the
@@ -181,7 +181,7 @@ MT19937 f90e07e6226314b9289c0f0a1891ba82498bf9f2fcc8b0ff6bee3c3f018de2ae
 
 ## Reproduce and inspect CI
 
-Use the [installed client](../tests/consumer/prng_pilot.cpp) from a
+Use the client built from `tests/consumer/prng_pilot.cpp` in a
 fresh Release verification. On Windows replace the first command with
 `ci\windows.cmd x64 Release` or `ci\windows.cmd x86 Release` and label
 the output directory accordingly.
@@ -196,7 +196,7 @@ For the last command place the three directories streams-x86, streams-x64
 and streams-gcc under build. Run exchange once per platform using its own
 reader. Use only bundles from the same trusted build. Each includes the
 native reader and library, streams.bin, pilot.csv and summary.md.
-The [CI workflow](../.github/workflows/ci.yml) runs all six directed
+The [CI workflow](https://github.com/aqpanaciy/gaul-devel/actions/workflows/ci.yml) runs all six directed
 transfers. The file contains five consecutive 2512-byte records. Each
 reader validates the header, CRC and byte identity, re-exports each
 snapshot and compares the next 1000 words with the standard engine.

@@ -1,4 +1,18 @@
 Changes since release 0.1850:
+- GAUL 0.1851-0 adds application-owned MT19937 streams, portable binary
+  snapshots and a sequential OneMax example with five custom callbacks.
+  Include <gaul/mt19937.h> or <gaul.h>. Existing random_* calls continue
+  to use the built-in stream, whose low bit has a known linear recurrence.
+- Fixed shuffling, parent selection, distribution boundaries and integer
+  range overflow. The raw sequence is preserved. Derived draws and
+  evolution trajectories can change, including the S-Lang example.
+  Both current and historical S-Lang results have exact regression tests.
+- Synchronized built-in draws and state access on Windows and with pthreads
+  or OpenMP. Native random_state snapshots retain their layout. The binary
+  getter returns a thread-local copy. Invalid cursor indices are rejected.
+- Added CMake installation, C and C++ client checks, CI and release packaging
+  for Windows x86/x64 and Linux x86-64. See INSTALL for optional backends,
+  binary compatibility, example builds and rollback.
 - Ported to OpenWatcom C/C++ compiler; OpenWatcom build files included in distribution.
 - Updated dates in copyright messages.
 - Fixed bug in ga_dereference_entity_by_id() -- patch provided by Logan Owen.

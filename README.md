@@ -11,7 +11,13 @@ and functions for handling and manipulation of the data required for a
 genetic algorithm. Additional stochastic algorithms are provided for
 comparison to the genetic algorithms.
 
-## Quick start
+## GAUL 0.1851-0
+
+See [LatestChanges](LatestChanges) for compatibility changes. The binary
+packages include two standalone OneMax examples. Follow the
+[package instructions](INSTALL) to build them without a GAUL checkout.
+
+## Quick start from source
 
 Use CMake 3.20+, a C99 and C++11 toolchain, and Python 3.9+. Run from
 the source directory with a fresh build directory. On Windows use the
@@ -70,7 +76,12 @@ provides separate streams with portable binary snapshots. Run
 seeding, selection, crossover and mutation.
 
 The [generator pilot](docs/prng-pilot.md) compares both streams on 30
-seeds. It documents a low-bit recurrence in the built-in generator.
+seeds. The built-in generator preserves its raw sequence, including a
+predictable low bit exposed by `random_int(2)`. For new experiments that
+sample bits directly, use `ga_mt19937_bounded(rng, 2, &bit)` in your own
+callbacks. Creating a stream leaves existing GAUL operators unchanged.
+An MT snapshot saves only the stream. Save the population and application
+state separately. Neither generator is suitable for cryptography.
 Release CI checks snapshot exchange across Win32, Windows x64 and Linux.
 
 ### Optional Linux backends
@@ -110,4 +121,5 @@ IDs. Resume from a copy and restore application callbacks after loading.
 ## License
 
 Copyright (c) 2000-2009 Stewart A. Adcock and contributors.
-Distributed under the [GNU General Public License](COPYING).
+Distributed under the [GNU General Public License](COPYING), version 2
+or later. The MT19937 implementation is part of GAUL under the same terms.

@@ -1,3 +1,33 @@
+Using the GAUL 0.1851-0 binary packages
+========================================
+
+Verify the archive against the supplied SHA-256 file before extraction.
+Use a new directory matching the target (win32, win64 or linux-x86_64).
+The default packages omit MPI, OpenMP and S-Lang. Use a matching C compiler,
+CMake 3.20+ and Ninja. On Windows run these commands from the x86 or x64
+Visual Studio developer prompt. Start in the extracted directory containing
+bin, include, lib and share. Run bin/gaul_diagnostics first (on Windows,
+bin\gaul_diagnostics.exe).
+
+    cmake -S share/doc/GAUL/examples -B demo -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build demo
+    demo/onemax
+    demo/onemax_mt19937
+
+On Windows use demo\onemax.exe and demo\onemax_mt19937.exe. CMake copies
+the DLL alongside them. The first example uses the built-in stream. The
+second prints generation, score and 64 bits for generations 0 through 100.
+Both use seed 12345678, but their trajectories can differ.
+
+See share/doc/GAUL/docs/mt19937.md for the C API and portable snapshot
+format. The 2512-byte MT record cannot restore a population or the built-in
+generator. Keep the application-owned stream alive until all callbacks
+finish and serialize access to it. Only sequential OneMax demonstrates
+full integration. Other operators continue to call random_*.
+
+The GPL text is in share/licenses/GAUL/COPYING. Keep the matching source
+tree and build instructions with the binaries for redistribution.
+
 Building GAUL 0.1851-0 with CMake
 ==================================
 
@@ -37,7 +67,7 @@ Scope and use from a separate CMake project
 
 The shared library contains the core, utilities and neural network routines.
 The diagnostic program checks the version of the linked library against its
-headers. CMake reads the release numbers from configure.in (commit 8026a63).
+headers. CMake reads the release numbers from configure.in.
 The CMake package version 0.1851.0 corresponds to GAUL string 0.1851-0.
 Windows DLL export definitions are private to the library target.
 

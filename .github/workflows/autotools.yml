@@ -31,7 +31,9 @@ jobs:
           set -o pipefail
           (autoreconf -fiv && ./configure && make -j2) 2>&1 | tee autotools.log
       - name: Run regressions
-        run: python tests/run_tests.py --bin-dir tests
+        run: |
+          python tests/run_tests.py --bin-dir tests
+          python tests/run_example.py examples/onemax_mt19937
       - uses: actions/upload-artifact@v6
         if: always()
         with:
