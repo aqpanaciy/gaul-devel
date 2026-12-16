@@ -71,6 +71,13 @@ static boolean all5s_score(population *pop, entity *entity)
   }
 
 
+/* Different parent permutations can require different search budgets. */
+static boolean continue_search(const int generation, population *pop)
+  {
+  (void)generation;
+  return ga_get_entity_from_rank(pop, 0)->fitness < 1.0;
+  }
+
 /**********************************************************************
   main()
   synopsis:
@@ -91,7 +98,7 @@ int main(int argc, char **argv)
      200,			/* const int              population_size */
      1,				/* const int              num_chromo */
      100,			/* const int              len_chromo */
-     NULL,			/* GAgeneration_hook      generation_hook */
+     continue_search,		/* GAgeneration_hook      generation_hook */
      NULL,			/* GAiteration_hook       iteration_hook */
      NULL,			/* GAdata_destructor      data_destructor */
      NULL,			/* GAdata_ref_incrementor data_ref_incrementor */
@@ -120,7 +127,7 @@ int main(int argc, char **argv)
 
   ga_evolution(
      pop,			/* population              *pop */
-     250			/* const int               max_generations */
+     500			/* const int               max_generations */
             );
 
 /* Display final solution. */

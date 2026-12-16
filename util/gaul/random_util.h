@@ -120,6 +120,8 @@ GAULFUNC float	random_float_unit_gaussian(void);
 GAULFUNC float	random_float_cauchy(void);
 GAULFUNC float	random_float_exponential(void);
 
+/* Shuffle into a separate output without changing the input, or pass
+   the same array twice for an in-place shuffle. Empty arrays are a no-op. */
 GAULFUNC void	random_int_permutation(const int size, int *iarray, int *oarray);
 
 #define random_int_full	random_rand

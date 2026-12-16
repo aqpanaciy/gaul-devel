@@ -137,7 +137,7 @@ The built-in generator stays the default. Create a separate MT19937
 stream explicitly. Run the installed clients on a fresh build with
 
     python ci/verify.py Release --out build/prng
-    ctest --test-dir build/prng/client -R "^(prng_baseline|mt19937_)" -V
+    ctest --test-dir build/prng/client -R "^(prng_|mt19937_)" -V
 
 On Windows use ci\windows.cmd x86 Release --out build\prng or x64.
 Each ci/verify.py configuration runs the consumer suite automatically.
@@ -176,6 +176,51 @@ Gaussian results within one build to allow for different math libraries.
 The S-Lang script checks the seed, first word and state length. Its string
 binding cannot safely round-trip a binary snapshot with embedded zeros.
 
+Built-in PRNG regressions (0.1851, step 8)
+---------------------------------------------
+The installed consumer always runs prng_endpoints and prng_replay.
+The 26th word is zero for seed 3227496774 and UINT32_MAX for seed
+2377957143. Both state APIs must replay 128 words from each boundary.
+
+Run the unresolved cases in a separate consumer build against the
+installation created above. These checks assert the desired behavior
+and return real failures on 01c48d0. As each group is fixed, move its
+cases into the default list in tests/consumer/CMakeLists.txt.
+
+    cmake -S tests/consumer -B build/prng-strict -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/prng/prefix" -DGAUL_PRNG_REGRESSIONS=ON
+    cmake --build build/prng-strict
+    ctest --test-dir build/prng-strict -L builtin_prng --output-on-failure --no-tests=error
+
+For overflow detection, build both the library and clients with Clang
+and non-recovering UBSan. Reuse the flags from ci/verify.py on Linux.
+
+    CC=clang CXX=clang++ python3 ci/verify.py Debug --sanitize --out build/prng-san
+    cmake -S build/prng-san/user -B build/prng-san/client -DGAUL_PRNG_REGRESSIONS=ON
+    cmake --build build/prng-san/client
+    ctest --test-dir build/prng-san/client -L builtin_prng --output-on-failure
+
+The strict suite has 24 cases including nine mandatory checks. Use UBSan
+for prng_wide_range, which can return plausible values despite overflow.
+
+  8.2  Mandatory cases empty, pair, reuse and shuffle check the input is
+       preserved, both orders of a pair and all six orders of a triple
+       occur, in-place shuffling agrees and the excess word is rejected.
+       In crowding a crossover callback observes the
+       second parent's rank 120 times per generation for 500 generations.
+       This reduced struggle_dc uses constant fitness and seed 0.
+       sus and sussq give just one parent a positive fitness and check
+       that the weight follows its rank through the shuffle.
+  8.3  probability, uniform and exponential endpoints, full float range,
+       Gaussian scale and linear rank selection. The rank tests allocate
+       one extra slot outside the active group to detect index N safely.
+       Gaussian tests use seed 1 and 65536 draws. The broad bounds on
+       mean and variance detect a scale error across math libraries.
+  8.4  wide_range calls random_int_range(INT_MIN, INT_MAX) under UBSan.
+  8.5  state and state_binary require invalid indices to leave the entire
+       stream unchanged. No draw is made with an invalid index.
+
+OneMax trace
+------------
 OneMax trace (508ba4d, Linux Debug, seed 12345678, 100 entities of 64
 bits, 100 generations). Counting random_rand calls by caller produced
 the following totals in one run. These are observations for integration
@@ -226,6 +271,11 @@ not convergence on a full problem.
 Programs                                  Inputs and required results
 ----------------------------------------  ------------------------------------
 all5s, all5s_allele_ranges                Final score exactly 1.000000.
+                                          Stop at the optimum or after 500
+                                          generations. With the corrected
+                                          shuffle, seed 20092004 took 257
+                                          and 212 generations respectively
+                                          in the Linux GCC Release build.
 goldberg1, goldberg2                      One trial, numeric final score.
 mixed, onemax                             Final genome score.
 onemax_mt19937                            Compare all 101 generations across two

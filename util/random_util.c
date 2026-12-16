@@ -816,7 +816,7 @@ GAULFUNC double random_exponential(void)
 
 /**********************************************************************
   random_int_permutation()
-  synopsis:	Randomize an array of integers.
+  synopsis:	Shuffle a copy of the input, or shuffle in place.
   parameters:	int	size
 		int	*iarray		Source array.
 		int	*oarray		Destination array.
@@ -826,21 +826,30 @@ GAULFUNC double random_exponential(void)
 
 GAULFUNC void random_int_permutation(const int size, int *iarray, int *oarray)
   {
-  int		i,j=0;		/* Loop variables over arrays. */
-  int		pos;		/* Randomly selected index. */
-  
+  int i, tmp;
+  unsigned int bound, bucket, pos;
+
+  if (size <= 0) return;
   if (!iarray || !oarray) die("NULL pointer to int array passed.");
 
-  for (i=size-1; i>0; i--)
+  if (iarray != oarray)
+    memmove(oarray, iarray, (size_t)size * sizeof *oarray);
+
+  /* Fisher-Yates. Divide the word range into equally sized intervals,
+     rejecting the incomplete tail. This avoids selecting by low bits.
+     Compute floor((RANDOM_RAND_MAX + 1) / bound) without overflow. */
+  for (i=size-1; i>0; --i)
     {
-    pos = random_int(i);
-    oarray[j++] = iarray[pos];
-    iarray[pos] = iarray[i];
+    bound = (unsigned int)i + 1u;
+    bucket = RANDOM_RAND_MAX / bound;
+    if (RANDOM_RAND_MAX % bound == bound - 1u) ++bucket;
+    do
+      pos = random_rand() / bucket;
+    while (pos >= bound);
+    tmp = oarray[i];
+    oarray[i] = oarray[pos];
+    oarray[pos] = tmp;
     }
-
-  oarray[j] = iarray[0];
-
-  return;
   }
 
 

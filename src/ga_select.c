@@ -1048,9 +1048,14 @@ GAULFUNC boolean ga_select_two_sussq(population *pop, entity **mother, entity **
       pop->selectdata.current1-=pop->orig_size;
     }
 
-  while (pop->selectdata.offset2 > pop->entity_iarray[pop->selectdata.current2]->fitness * pop->entity_iarray[pop->selectdata.current2]->fitness)
+  for (;;)
     {
-    pop->selectdata.offset2 -= (pop->entity_iarray[pop->selectdata.current2]->fitness * pop->entity_iarray[pop->selectdata.current2]->fitness);
+    /* The father's weight must follow the same permutation as his rank. */
+    int rank = pop->selectdata.permutation[pop->selectdata.current2];
+    double fitness = pop->entity_iarray[rank]->fitness;
+    double weight = fitness * fitness;
+    if (!(pop->selectdata.offset2 > weight)) break;
+    pop->selectdata.offset2 -= weight;
     pop->selectdata.current2++;
     if (pop->selectdata.current2>=pop->orig_size) pop->selectdata.current2-=pop->orig_size;
     }

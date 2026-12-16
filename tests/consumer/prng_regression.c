@@ -1,0 +1,299 @@
+/* Regression cases for the installed, built-in GAUL generator. */
+#include <gaul.h>
+#include <float.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(expr) do { \
+  if (!(expr)) { \
+    fprintf(stderr, "%s:%d: %s failed\n", __FILE__, __LINE__, #expr); \
+    exit(EXIT_FAILURE); \
+  } \
+} while (0)
+
+/* The 26th draw hits the boundary without injecting a synthetic state. */
+static void before_word(unsigned int word, int preceding)
+{
+  unsigned int seed = word == 0 ? 3227496774u : 2377957143u;
+  int i;
+  random_seed(seed);
+  for (i = 0; i < 25 - preceding; ++i) (void)random_rand();
+}
+
+static void replay(unsigned int word)
+{
+  random_state saved, binary;
+  unsigned int words[128];
+  int i;
+  before_word(word, 0);
+  saved = random_get_state();
+  CHECK(random_get_state_str_len() == sizeof binary);
+  memcpy(&binary, random_get_state_str(), sizeof binary);
+  for (i = 0; i < 128; ++i) words[i] = random_rand();
+  CHECK(words[0] == word);
+  random_set_state(saved);
+  for (i = 0; i < 128; ++i) CHECK(random_rand() == words[i]);
+  random_set_state_str((char *)&binary);
+  for (i = 0; i < 128; ++i) CHECK(random_rand() == words[i]);
+}
+
+static void invalid_state(int binary)
+{
+  random_state saved = random_get_state(), bad, after;
+  int field, limit, accepted = 0;
+  for (field = 0; field < 3; ++field) {
+    for (limit = 0; limit < 2; ++limit) {
+      int index = limit ? RANDOM_NUM_STATE_VALS : -1;
+      bad = saved;
+      bad.v[0] ^= 1u; /* Reject partial restores as well. */
+      if (field == 0) bad.j = index;
+      if (field == 1) bad.k = index;
+      if (field == 2) bad.x = index;
+      if (binary) random_set_state_str((char *)&bad);
+      else random_set_state(bad);
+      /* Never draw with an unchecked index. Restore before comparing. */
+      after = random_get_state();
+      random_set_state(saved);
+      if (after.j != saved.j || after.k != saved.k || after.x != saved.x ||
+          memcmp(after.v, saved.v, sizeof saved.v) != 0) {
+        fprintf(stderr, "state changed for %c = %d\n", "jkx"[field], index);
+        ++accepted;
+      }
+    }
+  }
+  CHECK(accepted == 0);
+}
+
+static void pair(void)
+{
+  int i, seen[2] = {0};
+  for (i = 0; i < 128; ++i) {
+    int in[2] = {0, 1}, out[2] = {-1, -1};
+    random_int_permutation(2, in, out);
+    CHECK(out[0] == 0 || out[0] == 1);
+    CHECK(out[1] == 1 - out[0]);
+    seen[out[0]]++;
+  }
+  CHECK(seen[0] && seen[1]);
+}
+
+static void reuse(void)
+{
+  int in[8] = {0,1,2,3,4,5,6,7}, out[8], i, round;
+  for (round = 0; round < 5; ++round) {
+    int seen[8] = {0};
+    random_int_permutation(8, in, out);
+    for (i = 0; i < 8; ++i) {
+      CHECK(in[i] == i);
+      CHECK(out[i] >= 0 && out[i] < 8);
+      CHECK(!seen[out[i]]);
+      seen[out[i]] = 1;
+    }
+  }
+}
+
+static void shuffle(void)
+{
+  int input[3] = {7, -4, 23}, output[3], inplace[3], i, round;
+  unsigned int orders = 0;
+  /* Enumerate all six orders with a fixed stream. Compare both API modes. */
+  for (round = 0; round < 128; ++round) {
+    random_state saved = random_get_state();
+    int index[3];
+    memcpy(inplace, input, sizeof input);
+    random_int_permutation(3, input, output);
+    random_set_state(saved);
+    random_int_permutation(3, inplace, inplace);
+    for (i = 0; i < 3; ++i) {
+      CHECK(inplace[i] == output[i]);
+      for (index[i] = 0; index[i] < 3; ++index[i])
+        if (input[index[i]] == output[i]) break;
+      CHECK(index[i] < 3);
+    }
+    CHECK(index[0] != index[1] && index[0] != index[2] && index[1] != index[2]);
+    orders |= 1u << (2 * index[0] + (index[1] > index[2]));
+  }
+  CHECK(orders == 63u);
+  /* With three choices UINT32_MAX is the single excess word. */
+  before_word(RANDOM_RAND_MAX, 0);
+  random_int_permutation(3, input, output);
+  before_word(RANDOM_RAND_MAX, 0);
+  (void)random_rand();
+  random_int_permutation(3, input, inplace);
+  for (i = 0; i < 3; ++i) CHECK(output[i] == inplace[i]);
+}
+
+static void weighted_parents(int squared)
+{
+  population pop = {0};
+  entity pool[4] = {0}, *slots[4], *mother, *father;
+  int i, calls = 0, wrong = 0;
+  for (i = 0; i < 4; ++i) slots[i] = &pool[i];
+  pool[0].fitness = 2.0;
+  pop.orig_size = pop.size = 4;
+  pop.entity_iarray = slots;
+  pop.crossover_ratio = 1.0;
+  /* Finish each selection cycle so GAUL releases its permutation. */
+  for (i = 0; i < 16; ++i) {
+    pop.select_state = 0;
+    while (!(squared ? ga_select_two_sussq : ga_select_two_sus)(&pop, &mother, &father)) {
+      if (mother != slots[0] || father != slots[0]) ++wrong;
+      ++calls;
+    }
+  }
+  CHECK(calls > 0 && wrong == 0);
+}
+
+enum { parents = 120, generations = 500 };
+static int seen_rank[parents], calls, distinct, first_bad;
+
+static boolean score(population *pop, entity *e)
+{
+  (void)pop;
+  e->fitness = 1.0;
+  return TRUE;
+}
+
+static void crossover(population *pop, entity *mother, entity *father,
+                      entity *daughter, entity *son)
+{
+  int rank = ga_get_entity_rank(pop, father);
+  CHECK(rank >= 0 && rank < parents);
+  CHECK(pop->generation == calls / parents + 1);
+  if (calls % parents == 0) distinct = 0;
+  if (seen_rank[rank] != pop->generation) {
+    seen_rank[rank] = pop->generation;
+    ++distinct;
+  }
+  ++calls;
+  if (calls % parents == 0 && distinct != parents && !first_bad) {
+    first_bad = pop->generation;
+    fprintf(stderr, "generation %d: %d distinct ranks of %d\n",
+            first_bad, distinct, parents);
+  }
+  ga_crossover_char_allele_mixing(pop, mother, father, daughter, son);
+}
+
+static void crowding(void)
+{
+  population *pop;
+  random_seed(0);
+  /* As in struggle_dc, with short genomes and constant fitness to isolate
+     the permutation from changes in survivor ranking. */
+  pop = ga_genesis_char(parents, 1, 8, NULL, NULL, NULL, NULL, score,
+                        ga_seed_printable_random, NULL, ga_select_one_sus,
+                        ga_select_two_sus, ga_mutate_printable_singlepoint_drift,
+                        crossover, NULL, NULL);
+  CHECK(pop);
+  ga_population_set_parameters(pop, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE,
+                               0.9, 0.2, 0.0);
+  ga_population_set_deterministiccrowding_parameters(pop, ga_compare_char_hamming);
+  CHECK(ga_deterministiccrowding(pop, generations) == generations);
+  ga_extinction(pop);
+  CHECK(calls == generations * parents);
+  CHECK(first_bad == 0);
+}
+
+static void linear_rank(const char *test)
+{
+  /* A spare, valid entity detects index N without an out-of-bounds read. */
+  population pop = {0};
+  entity pool[101] = {0}, *slots[101], *mother = NULL, *father = NULL;
+  int i;
+  for (i = 0; i <= 100; ++i) slots[i] = &pool[i];
+  pop.orig_size = pop.size = 100;
+  pop.entity_iarray = slots;
+  pop.mutation_ratio = pop.crossover_ratio = 1.0;
+  before_word(0, strcmp(test, "rank_father") == 0);
+  if (strcmp(test, "rank_one") == 0) {
+    ga_select_one_linearrank(&pop, &mother);
+  } else {
+    ga_select_two_linearrank(&pop, &mother, &father);
+    CHECK(father && father != slots[100] && father != mother);
+  }
+  CHECK(mother && mother != slots[100]);
+}
+
+static void gaussian(int single)
+{
+  double sum = 0, squares = 0, mean, variance;
+  int i;
+  for (i = 0; i < 65536; ++i) {
+    double x = single ? random_float_gaussian(0, 1) : random_gaussian(0, 1);
+    sum += x;
+    squares += x * x;
+  }
+  mean = sum / 65536;
+  variance = squares / 65536 - mean * mean;
+  fprintf(stderr, "seed 1: mean %.8g, variance %.8g\n", mean, variance);
+  CHECK(mean > -0.05 && mean < 0.05);
+  CHECK(variance > 0.9 && variance < 1.1);
+}
+
+#define CASE(name) (strcmp(argv[1], #name) == 0)
+int main(int argc, char **argv)
+{
+  int i;
+  CHECK(argc == 2);
+  random_seed(1);
+  if (CASE(endpoints)) {
+    CHECK(RANDOM_RAND_MAX == 0xffffffffu);
+    before_word(0, 0);
+    CHECK(random_rand() == 0);
+    before_word(RANDOM_RAND_MAX, 0);
+    CHECK(random_rand() == RANDOM_RAND_MAX);
+  } else if (CASE(replay)) {
+    replay(0);
+    replay(RANDOM_RAND_MAX);
+  } else if (CASE(empty)) {
+    int in = 1, out = -1;
+    random_int_permutation(0, &in, &out);
+    CHECK(out == -1);
+    random_int_permutation(1, &in, &out);
+    CHECK(out == in);
+  } else if (CASE(pair)) pair();
+  else if (CASE(reuse)) reuse();
+  else if (CASE(shuffle)) shuffle();
+  else if (CASE(sus) || CASE(sussq)) weighted_parents(CASE(sussq));
+  else if (CASE(crowding)) crowding();
+  else if (CASE(state) || CASE(state_binary)) invalid_state(CASE(state_binary));
+  else if (CASE(rank_one) || CASE(rank_mother) || CASE(rank_father)) linear_rank(argv[1]);
+  else if (CASE(gaussian) || CASE(gaussian_float)) gaussian(CASE(gaussian_float));
+  else if (CASE(wide_range)) {
+    /* UBSan detects signed overflow even when the result looks in range. */
+    for (i = 0; i < 128; ++i) CHECK(random_int_range(INT_MIN, INT_MAX) < INT_MAX);
+  } else if (CASE(full)) {
+    float first = random_float_full();
+    int varied = 0;
+    CHECK(first >= -FLT_MAX && first <= FLT_MAX);
+    for (i = 0; i < 1024; ++i) {
+      float f = random_float_full();
+      CHECK(f >= -FLT_MAX && f <= FLT_MAX);
+      if (f != first) varied = 1;
+    }
+    CHECK(varied);
+  } else if (CASE(full_max)) {
+    float f;
+    before_word(RANDOM_RAND_MAX, 0);
+    f = random_float_full();
+    CHECK(f >= -FLT_MAX && f <= FLT_MAX);
+  } else if (CASE(probability)) {
+    before_word(RANDOM_RAND_MAX, 0);
+    CHECK(random_boolean_prob(1.0));
+    before_word(0, 0);
+    CHECK(!random_boolean_prob(0.0));
+  } else if (CASE(uniform) || CASE(uniform_float)) {
+    double x;
+    before_word(RANDOM_RAND_MAX, 0);
+    x = CASE(uniform) ? random_unit_uniform() : random_float_unit_uniform();
+    CHECK(x >= 0 && x < 1);
+  } else if (CASE(exponential) || CASE(exponential_float)) {
+    double x;
+    before_word(0, 0);
+    x = CASE(exponential) ? random_exponential() : random_float_exponential();
+    CHECK(x >= 0 && x <= DBL_MAX);
+  } else return EXIT_FAILURE;
+  return EXIT_SUCCESS;
+}
