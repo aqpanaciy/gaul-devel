@@ -56,7 +56,7 @@ On Windows add -G "Visual Studio 18 2026" -A x64 (or Win32) and substitute
 the matching install prefix. The sample copies the installed DLL next to
 its executable. Use the imported target for headers and link settings.
 
-Default builds include all 47 examples and require a C++11 compiler for
+Default builds include all 48 examples and require a C++11 compiler for
 struggle_cpp. Disable examples with -DGAUL_BUILD_EXAMPLES=OFF for a C-only
 build. Use -DBUILD_TESTING=OFF to build without Python and the test suite.
 CTest runs diagnostics, regressions, runner tests, the chromosome template
@@ -173,8 +173,8 @@ Reading failures
    ctest --test-dir build/win64/build -R "^nnevolve$" -V
    or run the entire regression suite with -R "^regressions$".
    Check gaul_diagnostics for feature flags and version mismatches.
-4. The default Windows build has 51 CTest entries and 9 explicit skips.
-   Default Linux adds four parallel checks for 55 entries with 5 skips.
+4. The default Windows build has 52 CTest entries and 9 explicit skips.
+   Default Linux adds four parallel checks for 56 entries with 5 skips.
    See tests/README for the list. Regressions allow only disabled S-Lang
    to skip. An unexpected skip, timeout or crash blocks packaging.
 

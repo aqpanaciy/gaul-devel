@@ -99,6 +99,9 @@
     <ClInclude Include="..\util\gaul\nn_util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\util\gaul\mt19937.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\util\gaul\random_util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -207,6 +210,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\util\nn_util.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\util\mt19937.c">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\util\random_util.c">

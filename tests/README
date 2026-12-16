@@ -131,6 +131,69 @@ Build verification for 0.1851-0
   distribution lists reference missing gaul-windows.sln, gaul-windows.vcproj
   and gaul-devel-noslang.spec. CMake does not depend on these files.
 
+Default PRNG baseline for 0.1851
+--------------------------------
+The built-in generator stays the default. Create a separate MT19937
+stream explicitly. Run the installed clients on a fresh build with
+
+    python ci/verify.py Release --out build/prng
+    ctest --test-dir build/prng/client -R "^(prng_baseline|mt19937_)" -V
+
+On Windows use ci\windows.cmd x86 Release --out build\prng or x64.
+Each ci/verify.py configuration runs the consumer suite automatically.
+The existing test_prng checks statistical properties separately.
+
+mt19937_check compares 10000 raw words per seed against std::mt19937,
+including multiple block boundaries. It checks interleaved streams,
+reseeding, invalid arguments, rejection sampling and the exact two-word
+mapping to double. The C consumer also checks that using an MT stream
+preserves the default generator. See docs/mt19937.md for the contract.
+
+mt19937_invalid tests invalid buffers, corruption and malformed fields
+with recomputed CRCs. mt19937_write and mt19937_read run in separate
+processes. To cross-check builds, run the following in a shared directory
+with each build's client executable. Use a distinct file per writer.
+
+    FIRST/client/mt19937_snapshot write first.bin
+    SECOND/client/mt19937_snapshot read first.bin
+
+The file contains five consecutive snapshots for seed 5489 after 0, 623,
+624, 625 and 100000 raw draws. Compare files byte for byte. The reader
+checks each re-export and the next 1000 words against std::mt19937.
+
+For seeds 1 and 23091975, tests/consumer/prng_baseline.c checks the
+first four words and a 32-bit hash of the next 1000 against 508ba4d.
+Start at 2166136261, XOR each word and multiply by 16777619 modulo 2^32.
+The hashes are 3627aff2 and 225b879a respectively. Both state APIs must
+replay every word exactly. random_get_state_str aliases live binary data.
+Copy all 240 bytes immediately into an aligned random_state. The layout
+is native and does not define a portable file format.
+
+The test checks integer and floating-point bounds and replays both unit
+Gaussian functions after an odd call count. Each computes a spare value
+but never sets its cache flag in the active implementation. Compare
+Gaussian results within one build to allow for different math libraries.
+The S-Lang script checks the seed, first word and state length. Its string
+binding cannot safely round-trip a binary snapshot with embedded zeros.
+
+OneMax trace (508ba4d, Linux Debug, seed 12345678, 100 entities of 64
+bits, 100 generations). Counting random_rand calls by caller produced
+the following totals in one run. These are observations for integration
+planning, not portable assertions about selection order.
+
+    ga_seed_bitstring_random via ga_bit_randomize / random_boolean   6400
+    ga_select_two_bestof2 via random_int                           36497
+    ga_crossover_bitstring_doublepoints via random_int             18140
+    ga_select_one_bestof2 via random_int                            2200
+    ga_mutate_bitstring_singlepoint via random_int                  2000
+
+ga_evolution fills the population before the first score. Each generation
+selects pairs for crossover and single parents for mutation. Selection
+also consumes draws on the final call that ends each loop. Picking a
+distinct father or second cut can take extra draws. Scoring and survival
+used no random words in this run. onemax_mt19937 covers all five
+callbacks and checks the next 1000 default words in smoke mode.
+
 Example and simplex coverage
 ----------------------------
 The original test_simplex2.c was missing from the available history and
@@ -165,6 +228,8 @@ Programs                                  Inputs and required results
 all5s, all5s_allele_ranges                Final score exactly 1.000000.
 goldberg1, goldberg2                      One trial, numeric final score.
 mixed, onemax                             Final genome score.
+onemax_mt19937                            Compare all 101 generations across two
+                                          runs and verify the best bit counts.
 royalroad, royalroad_bitstring,           Final score and highest level.
 royalroad_ss, royalroad_mutation_prob_demo
 polynomial_ga, polynomial_moga,           Finite final fitness.

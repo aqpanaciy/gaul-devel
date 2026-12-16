@@ -60,7 +60,7 @@ add_library(gaul SHARED
   src/ga_similarity.c src/ga_simplex.c src/ga_stats.c src/ga_systematicsearch.c
   src/ga_tabu.c src/ga_utility.c
   util/avltree.c util/compatibility.c util/linkedlist.c util/log_util.c
-  util/memory_chunks.c util/memory_util.c util/nn_util.c util/random_util.c
+  util/memory_chunks.c util/memory_util.c util/mt19937.c util/nn_util.c util/random_util.c
   util/table_util.c util/timer_util.c)
 add_library(GAUL::gaul ALIAS gaul)
 set_target_properties(gaul PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
@@ -120,7 +120,7 @@ if(GAUL_BUILD_EXAMPLES)
     polynomial_sa fitting fitting_simplex fitting_sd pingpong pingpong9 pingpong_tabu
     pingpong_tabu2 pingpong_sa wildfire wildfire_forked wildfire_loadbalancing goldberg1
     goldberg2 royalroad royalroad_bitstring royalroad_ss royalroad_mutation_prob_demo
-    onemax all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
+    onemax onemax_mt19937 all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
     struggle_randomsearch struggle_systematicsearch struggle_forked struggle_threaded
     struggle2 struggle3 struggle4 struggle5 struggle5_forked struggle5_threaded
     struggle5_mp struggle5_mpi struggle_ss saveload nnevolve mixed)

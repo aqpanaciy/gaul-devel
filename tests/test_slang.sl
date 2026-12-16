@@ -117,6 +117,14 @@ message( ">> See source for documentation." );
 
 test_evolution();
 
+% Exercise the installed generator's signed S-Lang wrappers without
+% passing binary random_state data through a NUL-terminated string.
+random_seed(23091975);
+if (random_rand() != 1279153481)
+  throw ApplicationError, "Unexpected GAUL PRNG sequence";
+if (random_get_state_len() != 240)
+  throw ApplicationError, "Unexpected GAUL PRNG state size";
+
 message( ">> The S-Lang GAUL test script is complete." );
 
 test_slang_quit();

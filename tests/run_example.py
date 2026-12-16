@@ -11,6 +11,15 @@ NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"
 
 
 def check(name, output, folder):
+    if name == "onemax_mt19937":
+        rows = output.splitlines()
+        if len(rows) != 101:
+            return False
+        for generation, row in enumerate(rows):
+            match = re.fullmatch(r"(\d+) (\d+) ([01]{64})", row)
+            if not match or int(match[1]) != generation or int(match[2]) != match[3].count("1"):
+                return False
+        return True
     if name.startswith(("polynomial_", "fitting")):
         return re.search(r"\(fitness = " + NUMBER + r"\)$", output.strip())
     if name.startswith("all5s"):
@@ -62,11 +71,19 @@ def main(exe):
         folder = Path(work)
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
+        previous = None
+        if name == "onemax_mt19937":
+            commands = [[], []]
         for args in commands:
             proc = subprocess.run([*launcher, exe, *args], cwd=work, env=env, timeout=25,
                                   input=PAIRS if name.startswith("fitting") else b"",
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             output = proc.stdout.decode("latin1").replace("\r\n", "\n")
+            if name == "onemax_mt19937":
+                if previous is not None and output != previous:
+                    print("OneMax trajectories differ between runs")
+                    return 1
+                previous = output
             if name == "struggle5_forked" and proc.returncode == 77:
                 print(output)
                 return 77

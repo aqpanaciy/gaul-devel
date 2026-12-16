@@ -41,12 +41,23 @@ GitHub Actions runs on branch pushes and pull requests.
 | Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
 | Linux x86_64 GCC | Autotools | Regeneration, build and regressions |
 
-All 47 examples build. The default CMake configuration runs 38 on
-Windows and 42 on Linux. Four require MPI and forked island evolution
+All 48 examples build. The default CMake configuration runs 39 on
+Windows and 43 on Linux. Four require MPI and forked island evolution
 is unfinished. Four more require POSIX threads or fork on Windows.
 MPI, OpenMP and S-Lang are disabled in the default configuration. The regression
 suite expects 13 passes and one S-Lang skip. Golden files are compared
 exactly after line-ending normalization.
+
+### Explicit MT19937 streams
+
+The built-in generator remains the default. The [MT19937 API](docs/mt19937.md)
+provides separate streams with portable binary snapshots. Run
+`onemax_mt19937` for a sequential example using one stream throughout
+seeding, selection, crossover and mutation.
+
+The [generator pilot](docs/prng-pilot.md) compares both streams on 30
+seeds. It documents a low-bit recurrence in the built-in generator.
+Release CI checks snapshot exchange across Win32, Windows x64 and Linux.
 
 ### Optional Linux backends
 

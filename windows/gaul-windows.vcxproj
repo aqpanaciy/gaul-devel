@@ -119,6 +119,7 @@
     <ClInclude Include="..\util\gaul\memory_util.h" />
     <ClInclude Include="..\util\gaul\nn_util.h" />
     <ClInclude Include="..\util\gaul\random_util.h" />
+    <ClInclude Include="..\util\gaul\mt19937.h" />
     <ClInclude Include="..\util\gaul\table_util.h" />
     <ClInclude Include="..\util\gaul\timer_util.h" />
   </ItemGroup>
@@ -157,6 +158,7 @@
     <ClCompile Include="..\util\memory_util.c" />
     <ClCompile Include="..\util\nn_util.c" />
     <ClCompile Include="..\util\random_util.c" />
+    <ClCompile Include="..\util\mt19937.c" />
     <ClCompile Include="..\util\table_util.c" />
     <ClCompile Include="..\util\timer_util.c" />
   </ItemGroup>

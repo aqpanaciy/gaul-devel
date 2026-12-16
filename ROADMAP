@@ -10,7 +10,9 @@ These milestone requirements are subject to change ;)
 
  Milestone  |  Required Additions (besides bug fixes)
 ------------+--------------------------------------------------------
- 0.1851     |  System rand() for PRNG.
+ 0.1851     |  Keep the built-in GAUL PRNG as the default.
+            |  Offer 32-bit MT19937 by explicit choice instead of
+            |  system rand() for reproducible, restorable streams.
 ------------+--------------------------------------------------------
  0.1852     |  Move prototypes for all public functions into src/gaul.h
             |  Ant colony optimisation?

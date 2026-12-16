@@ -41,6 +41,7 @@ libgaul_util_la_SOURCES = \
 	linkedlist.c \
 	memory_chunks.c \
 	memory_util.c \
+	mt19937.c \
 	table_util.c \
 	random_util.c \
 	timer_util.c \
@@ -59,6 +60,7 @@ nobase_include_HEADERS = \
 	gaul/log_util.h \
 	gaul/memory_chunks.h \
 	gaul/memory_util.h \
+	gaul/mt19937.h \
 	gaul/nn_util.h \
 	gaul/random_util.h \
 	gaul/table_util.h \
