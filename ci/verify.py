@@ -6,18 +6,19 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
 
-def run(*args, cwd=None):
+def run(*args, cwd=None, env=None):
     command = list(map(str, args))
     print("+", *command, flush=True)
     with (reports / "commands.log").open("ab") as log:
         log.write((" ".join(command) + "\n").encode())
         log.flush()
-        result = subprocess.run(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT)
+        result = subprocess.run(command, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
     if result.returncode:
         print((reports / "commands.log").read_bytes()[-5000:].decode(errors="replace"))
         result.check_returncode()
@@ -55,6 +56,27 @@ def check_tests():
         raise SystemExit("Unexpected regression coverage")
 
 
+def check_windows_package(prefix):
+    dll = prefix / "bin/gaul.dll"
+    image = dll.read_bytes()
+    pe = struct.unpack_from("<I", image, 0x3c)[0]
+    machine = struct.unpack_from("<H", image, pe + 4)[0]
+    expected = 0x14c if args.package == "win32" else 0x8664
+    if image[pe:pe + 4] != b"PE\0\0" or machine != expected:
+        raise SystemExit(f"Wrong PE architecture for {args.package}: {machine:#x}")
+    mingw = args.package == "win64-mingw"
+    implib = prefix / "lib" / ("libgaul.dll.a" if mingw else "gaul.lib")
+    if not implib.is_file() or not implib.stat().st_size:
+        raise SystemExit(f"Missing import library: {implib}")
+    if mingw:
+        # Inspect the actual installed DLL, including accidental compiler runtimes.
+        info = subprocess.check_output(["objdump", "-p", dll], text=True)
+        imports = {s.lower() for s in re.findall(r"DLL Name:\s*(\S+)", info)}
+        (reports / "gaul-imports.txt").write_text("\n".join(sorted(imports)) + "\n")
+        if not imports or imports - {"kernel32.dll", "msvcrt.dll"}:
+            raise SystemExit(f"Review MinGW runtime dependencies: {sorted(imports)}")
+
+
 def package(prefix):
     version = re.search(r"^AC_INIT\(gaul-devel, ([^,]+),", (src / "configure.in").read_text(
         encoding="latin1"), re.M).group(1)
@@ -66,8 +88,10 @@ def package(prefix):
                                        root_dir=prefix))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (out / (archive.name + ".sha256")).write_text(f"{digest}  {archive.name}\n")
-    restored = out / "restored"
+    restored = out / "restored package"
     shutil.unpack_archive(archive, restored)
+    if os.name == "nt":
+        check_windows_package(restored)
     docs = restored / "share/doc/GAUL"
     for path in ("README.md", "INSTALL", "LatestChanges", "AUTHORS", "COPYING",
                  "docs/mt19937.md", "docs/prng-pilot.md", "tests/README",
@@ -80,12 +104,12 @@ def package(prefix):
     if f'#define GA_VERSION_STRING "{version}"' not in header.splitlines():
         raise SystemExit("Installed GAUL version does not match configure.in")
     suffix = ".exe" if os.name == "nt" else ""
-    run(restored / "bin" / ("gaul_diagnostics" + suffix), cwd=reports)
+    run(restored / "bin" / ("gaul_diagnostics" + suffix), cwd=reports, env=runtime)
     demo = out / "onemax"
     run("cmake", "-S", docs / "examples", "-B", demo, *options)
     run("cmake", "--build", demo, "--parallel", "2")
     for example in ("onemax", "onemax_mt19937"):
-        run(sys.executable, src / "tests/run_example.py", demo / (example + suffix))
+        run(sys.executable, src / "tests/run_example.py", demo / (example + suffix), env=runtime)
     return restored
 
 
@@ -101,22 +125,24 @@ def consumer(prefix):
     run("cmake", "-S", project, "-B", client, *options, f"-DCMAKE_PREFIX_PATH={prefix}",
         "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF")
     run("cmake", "--build", client, "--parallel", "2")
-    run("ctest", "--test-dir", client, "--output-on-failure", "--no-tests=error",
-        "--output-junit", reports / "consumer.xml")
+    if os.name == "nt" and (client / "gaul.dll").read_bytes() != (prefix / "bin/gaul.dll").read_bytes():
+        raise SystemExit("Client DLL differs from installed GAUL")
+    run(shutil.which("ctest"), "--test-dir", client, "--output-on-failure", "--no-tests=error",
+        "--output-junit", reports / "consumer.xml", env=runtime)
     exe = client / ("saveload.exe" if os.name == "nt" else "saveload")
     original = reports / "original.dat"
-    run(exe, "-n", "2", "-o", original, cwd=reports)
+    run(exe, "-n", "2", "-o", original, cwd=reports, env=runtime)
     saved = original.read_bytes()
     if not saved:
         raise SystemExit("Empty population")
     working = reports / "working.dat"
     shutil.copy(original, working)
     resumed = reports / "resumed.dat"
-    run(exe, "-n", "1", "-i", working, "-o", resumed, cwd=reports)
+    run(exe, "-n", "1", "-i", working, "-o", resumed, cwd=reports, env=runtime)
     if (original.read_bytes() != saved or working.read_bytes() != saved or
             not resumed.stat().st_size or resumed.read_bytes() == saved):
         raise SystemExit("Population did not advance or input was modified")
-    run(exe, "-n", "1", "-i", resumed, "-o", reports / "verified.dat", cwd=reports)
+    run(exe, "-n", "1", "-i", resumed, "-o", reports / "verified.dat", cwd=reports, env=runtime)
 
 
 def mpi_tools(backend, prefix):
@@ -147,11 +173,17 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("config", choices=["Debug", "Release"])
 parser.add_argument("--source", type=Path, default=Path.cwd())
 parser.add_argument("--out", type=Path, default=Path("build/ci"))
-parser.add_argument("--package", choices=["win32", "win64", "linux-x86_64"])
+parser.add_argument("--package", choices=["win32", "win64", "win64-mingw", "linux-x86_64"])
 parser.add_argument("--sanitize", action="store_true")
 parser.add_argument("--backend", choices=backends, default="default")
 parser.add_argument("--mpi-prefix", type=Path, help="use mpicc and mpiexec from PREFIX/bin with --backend mpi")
 args = parser.parse_args()
+runtime = None
+if args.package:
+    if args.package.startswith("win") != (os.name == "nt"):
+        parser.error("Package target does not match the host OS")
+    if args.package == "win64-mingw":
+        runtime = dict(os.environ, PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
 if args.mpi_prefix and args.backend != "mpi":
     parser.error("--mpi-prefix requires --backend mpi")
 if args.backend == "openmp":

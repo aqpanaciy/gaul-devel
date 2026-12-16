@@ -43,6 +43,7 @@ GitHub Actions runs on branch pushes and pull requests.
 | Platform | Configurations | Checks |
 | --- | --- | --- |
 | Windows MSVC x86 and x64 | Debug and Release | CMake, CTest, installed C and C++ clients, save and resume |
+| Windows MinGW-w64 x64 | Debug and Release | Pinned w64devkit, CMake, CTest, installed clients, save and resume |
 | Windows MSVC Win32 | Debug and Release | Legacy solution, regressions and both all5s programs |
 | Linux x86_64 GCC and Clang | Debug and Release | CMake, CTest, installed clients, save and resume |
 | Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
@@ -83,7 +84,8 @@ sample bits directly, use `ga_mt19937_bounded(rng, 2, &bit)` in your own
 callbacks. Creating a stream leaves existing GAUL operators unchanged.
 An MT snapshot saves only the stream. Save the population and application
 state separately. Neither generator is suitable for cryptography.
-Release CI checks snapshot exchange across Win32, Windows x64 and Linux.
+Release builds exchange portable snapshots in all 12 directions between
+MSVC x86, MSVC x64, MinGW-w64 x64 and Linux GCC.
 
 ### Optional Linux backends
 
@@ -103,6 +105,8 @@ python3 ci/verify.py Release --backend slang --out build/slang
 [Release candidates](https://github.com/aqpanaciy/gaul-devel/actions/workflows/release.yml)
 are built manually or on version tags such as `v0.1851-0` after the checks
 pass. The workflow uploads verified archives and SHA-256 files for review.
+Use the `win64-mingw.zip` variant with MinGW-w64. The `win32.zip` and
+`win64.zip` variants use MSVC. Keep their installation directories separate.
 Publication is a separate step. Keep previous binaries and original
 population files together. Native snapshots depend on the ABI and callback
 IDs. Resume from a copy and restore application callbacks after loading.

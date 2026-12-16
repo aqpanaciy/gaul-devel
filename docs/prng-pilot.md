@@ -182,9 +182,10 @@ MT19937 f90e07e6226314b9289c0f0a1891ba82498bf9f2fcc8b0ff6bee3c3f018de2ae
 ## Reproduce and inspect CI
 
 Use the client built from `tests/consumer/prng_pilot.cpp` in a
-fresh Release verification. On Windows replace the first command with
-`ci\windows.cmd x64 Release` or `ci\windows.cmd x86 Release` and label
-the output directory accordingly.
+fresh Release verification. For MSVC replace the first command with
+`ci\windows.cmd x64 Release` or `ci\windows.cmd x86 Release`. For MinGW-w64
+run `python ci/verify.py Release` in the w64devkit environment. Use the
+matching platform name for collection and exchange.
 
 ```sh
 CC=gcc CXX=g++ python3 ci/verify.py Release
@@ -192,11 +193,11 @@ python3 ci/prng.py collect build/ci build/streams-gcc
 python3 ci/prng.py exchange build gcc
 ```
 
-For the last command place the three directories streams-x86, streams-x64
-and streams-gcc under build. Run exchange once per platform using its own
+For the last command place the four directories streams-x86, streams-x64,
+streams-mingw and streams-gcc under build. Run exchange once per platform using its own
 reader. Use only bundles from the same trusted build. Each includes the
 native reader and library, streams.bin, pilot.csv and summary.md.
-The [CI workflow](https://github.com/aqpanaciy/gaul-devel/actions/workflows/ci.yml) runs all six directed
+The [CI workflow](https://github.com/aqpanaciy/gaul-devel/actions/workflows/ci.yml) runs all 12 directed
 transfers. The file contains five consecutive 2512-byte records. Each
 reader validates the header, CRC and byte identity, re-exports each
 snapshot and compares the next 1000 words with the standard engine.

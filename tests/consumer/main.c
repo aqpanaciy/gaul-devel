@@ -1,10 +1,36 @@
 #include <gaul.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <wchar.h>
+
+/* The client build copies its imported DLL beside the executable. */
+static int local_gaul_dll(void)
+{
+  wchar_t exe[32768], dll[32768];
+  HMODULE module = GetModuleHandleW(L"gaul.dll");
+  DWORD n = GetModuleFileNameW(NULL, exe, 32768);
+  DWORD m = module ? GetModuleFileNameW(module, dll, 32768) : 0;
+  wchar_t *slash;
+  if (!n || !m || n >= 32768 || m >= 32768) return 0;
+  slash = wcsrchr(exe, L'\\');
+  if (!slash) return 0;
+  n = (DWORD)(slash - exe + 1);
+  return m > n && _wcsnicmp(exe, dll, n) == 0 && _wcsicmp(dll + n, L"gaul.dll") == 0;
+}
+#endif
 
 int main(void)
 {
   gaulbyte data[16] = {0};
   uint32_t word;
   ga_mt19937 *rng;
+#ifdef _WIN32
+  if (!local_gaul_dll()) {
+    fprintf(stderr, "Expected gaul.dll beside the client executable\n");
+    return 1;
+  }
+#endif
   random_init();
   rng = ga_mt19937_create(5489u);
   if (!rng) return 1;

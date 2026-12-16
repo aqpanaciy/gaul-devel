@@ -12,7 +12,7 @@ import subprocess
 import zlib
 
 
-PLATFORMS = ("x86", "x64", "gcc")
+PLATFORMS = ("x86", "x64", "mingw", "gcc")
 GENERATORS = ("GAUL", "MT19937")
 LIMITS = {"low_chi2": (160, 370), "high_chi2": (160, 370),
           "lag1": (-0.02, 0.02), "odd": (0.49, 0.51), "xor_match": (0.49, 0.51)}

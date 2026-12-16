@@ -29,6 +29,9 @@ jobs:
           - platform: win64
             arch: x64
             os: windows-2025-vs2026
+          - platform: win64-mingw
+            arch: x64
+            os: windows-2025-vs2026
           - platform: linux-x86_64
             os: ubuntu-24.04
     runs-on: ${{ matrix.os }}
@@ -43,8 +46,14 @@ jobs:
       - name: Verify clean checkout
         shell: bash
         run: test -z "$(git status --porcelain)"
-      - name: Package and verify on Windows
-        if: runner.os == 'Windows'
+      - name: Install verified MinGW-w64 toolchain
+        if: matrix.platform == 'win64-mingw'
+        run: python ci/setup_mingw.py
+      - name: Package and verify with MinGW-w64
+        if: matrix.platform == 'win64-mingw'
+        run: python ci/verify.py Release --package ${{ matrix.platform }}
+      - name: Package and verify with MSVC
+        if: runner.os == 'Windows' && matrix.platform != 'win64-mingw'
         shell: cmd
         run: ci\windows.cmd ${{ matrix.arch }} Release --package ${{ matrix.platform }}
       - name: Package and verify on Linux

@@ -2,10 +2,11 @@ Using the GAUL 0.1851-0 binary packages
 ========================================
 
 Verify the archive against the supplied SHA-256 file before extraction.
-Use a new directory matching the target (win32, win64 or linux-x86_64).
+Use a new directory matching the target (win32, win64, win64-mingw or
+linux-x86_64). The win64-mingw package is new since the 0.1851-0 release.
 The default packages omit MPI, OpenMP and S-Lang. Use a matching C compiler,
-CMake 3.20+ and Ninja. On Windows run these commands from the x86 or x64
-Visual Studio developer prompt. Start in the extracted directory containing
+CMake 3.20+ and Ninja. On Windows use the matching Visual Studio developer
+prompt for win32 or win64, or w64devkit for win64-mingw. Start in the directory containing
 bin, include, lib and share. Run bin/gaul_diagnostics first (on Windows,
 bin\gaul_diagnostics.exe).
 
@@ -201,7 +202,7 @@ Reproduce the GitHub Actions checks
 The CI driver needs Ninja, CMake and CTest 3.21+ for JUnit output and
 Python 3.9+. Run from the repository root with a new --out path for
 each invocation. The driver refuses to overwrite an existing directory.
-Choose Debug or Release. On Windows use a command prompt with Python,
+Choose Debug or Release. For MSVC use a command prompt with Python,
 Ninja and CMake on PATH and the Visual Studio C++ build tools installed.
 
     ci\windows.cmd x86 Debug --out build\win32-debug
@@ -211,6 +212,23 @@ Ninja and CMake on PATH and the Visual Studio C++ build tools installed.
 For the Win32 package use x86 and --package win32. The legacy command
 rebuilds the original Win32 solution in place, runs both all5s programs
 and stores logs in windows/<config> and regressions in tests/reports.
+
+For MinGW-w64 x64 use the w64devkit environment described above.
+
+    python ci/verify.py Release --out build/mingw-rc --package win64-mingw
+
+The archive is gaul-<version>-win64-mingw.zip with a matching .sha256
+file. CI runs ci/setup_mingw.py on a fresh Windows runner to download
+w64devkit 2.11.0 from https://github.com/skeeto/w64devkit/releases/tag/v2.11.0
+and check the pinned SHA-256 before extraction. It selects gcc and g++
+without loading the MSVC environment. When updating the toolchain, verify
+the upstream asset digest, compiler target and DLL dependencies together.
+
+The package check inspects the PE architecture and import library, records
+DLL dependencies in reports/gaul-imports.txt and runs installed clients
+and examples with only System32 on PATH. The tested gaul.dll imports
+KERNEL32.dll and msvcrt.dll from Windows. No toolchain DLLs are bundled.
+Recheck dependencies for applications built with other compiler options.
 
 On Linux use a shell with GCC, G++, Clang, Clang++ and Ninja available.
 
