@@ -21,7 +21,7 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--sort-study", action="store_true",
-                        help="use the isolated sort experiment (GAUL_SORT_STUDY=qsort, merge or tim)")
+                        help="use the isolated sort experiment (GAUL_SORT_STUDY=qsort, merge, tim or intro)")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True)

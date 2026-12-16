@@ -1,4 +1,6 @@
 Changes since release 0.1851-0:
+- Measured an index-based Introsort against shuffle and Merge Sort in
+  the isolated experiment. See docs/introsort.md.
 - Extended the isolated comparison to stable Merge Sort and TimSort.
   See docs/sort-comparison.md for performance and compatibility results.
 - Added an isolated comparison of the population shuffle sort with a

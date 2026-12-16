@@ -46,6 +46,7 @@ static int rank_sign(population *pop, entity *a, entity *b)
 }
 
 #include "merge.h"
+#include "intro.h"
 
 static int compare_entries(const void *left, const void *right)
 {
@@ -59,16 +60,20 @@ void sort_population(population *pop)
 {
   int i, ordered = 1, n = pop->size;
   void *buffer;
+  size_t bytes;
   enum study_mode algorithm;
   if (mode == AUTO_MODE) {
     const char *name = getenv("GAUL_SORT_STUDY");
     if (!name || !strcmp(name, "qsort")) mode = GUARDED;
     else if (!strcmp(name, "merge")) mode = MERGE;
     else if (!strcmp(name, "tim")) mode = TIM;
+    else if (!strcmp(name, "intro")) mode = INTRO;
     else abort();
   }
-  algorithm = mode == FAIL_TIM ? TIM : mode == FAIL_MERGE ? MERGE : mode;
-  size_t bytes;
+  algorithm = mode == FAIL_TIM ? TIM : mode == FAIL_MERGE ? MERGE :
+              mode == FORCE_HEAP || mode == FAIL_INTRO ? INTRO : mode;
+  bytes = algorithm == INTRO ? sizeof(int) :
+          algorithm == TIM || algorithm == MERGE ? sizeof(entity *) : sizeof(entry);
   ++stats.sorts;
   if (mode == SHUFFLE) {
     shuffle_population(pop);
@@ -80,7 +85,7 @@ void sort_population(population *pop)
    * the remaining interval by two. An earlier cutoff can expose a
    * partially ordered tail, even when every survivor is correct. */
   if ((mode != FORCE_FULL && pop->stable_size < (n - 1) / 2) ||
-      (size_t)n > SIZE_MAX / sizeof(entry))
+      (size_t)n > SIZE_MAX / bytes)
     goto fallback;
   for (i = 0; i < n; ++i)
     if (!isfinite(pop->entity_iarray[i]->fitness)) goto fallback;
@@ -95,13 +100,14 @@ void sort_population(population *pop)
     natural_run(pop, 0, n, n);
     return;
   }
-  bytes = (size_t)n * (algorithm == TIM || algorithm == MERGE ? sizeof(entity *) : sizeof(entry));
+  bytes *= (size_t)n;
   buffer = mode >= FAIL_ALLOC ? NULL : malloc(bytes);
   if (!buffer) goto fallback;
   ++stats.allocations;
   live_bytes += bytes;
   if (live_bytes > stats.peak) stats.peak = live_bytes;
   if (algorithm == MERGE) merge_sort(pop, buffer, n);
+  else if (algorithm == INTRO) intro_sort(pop, buffer, n, mode == FORCE_HEAP);
   else if (algorithm == TIM) tim_sort(pop, buffer, n);
   else {
     entry *items = buffer;
