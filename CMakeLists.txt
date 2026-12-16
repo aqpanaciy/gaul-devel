@@ -72,6 +72,10 @@ target_include_directories(gaul PUBLIC
   "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
 if(WIN32)
   target_compile_definitions(gaul PRIVATE BUILDING_DLL PUBLIC WIN32 GAUL_CMAKE_CONFIG)
+  if(MINGW)
+    # Match the Windows DLL name and keep the GNU import library libgaul.dll.a.
+    set_target_properties(gaul PROPERTIES PREFIX "")
+  endif()
 else()
   target_link_libraries(gaul PUBLIC m)
   if(GAUL_PTHREADS)

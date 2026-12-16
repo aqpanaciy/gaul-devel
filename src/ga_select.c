@@ -783,7 +783,7 @@ GAULFUNC boolean ga_select_one_sus(population *pop, entity **mother)
 
   if (pop->select_state == 0)
     { /* First call of this generation. */
-    pop->selectdata.num_to_select = max(1,(int)floor(pop->orig_size*pop->mutation_ratio));
+    pop->selectdata.num_to_select = gaul_sus_count(pop->orig_size, pop->mutation_ratio);
     sum = gaul_select_sum_fitness(pop);
     pop->selectdata.step = sum/(pop->orig_size*pop->mutation_ratio);
     pop->selectdata.offset1 = random_double(pop->selectdata.step);
@@ -862,7 +862,7 @@ GAULFUNC boolean ga_select_one_sussq(population *pop, entity **mother)
 
   if (pop->select_state == 0)
     { /* First call of this generation. */
-    pop->selectdata.num_to_select = max(1,(int)floor(pop->orig_size*pop->mutation_ratio));
+    pop->selectdata.num_to_select = gaul_sus_count(pop->orig_size, pop->mutation_ratio);
     sum = gaul_select_sum_sq_fitness(pop);
     pop->selectdata.step = sum/(pop->orig_size*pop->mutation_ratio);
     pop->selectdata.offset1 = random_double(pop->selectdata.step);
@@ -922,7 +922,7 @@ GAULFUNC boolean ga_select_two_sussq(population *pop, entity **mother, entity **
 
   if (pop->select_state == 0)
     { /* First call of this generation. */
-    pop->selectdata.num_to_select = max(1,(int)floor(pop->orig_size*pop->crossover_ratio));
+    pop->selectdata.num_to_select = gaul_sus_count(pop->orig_size, pop->crossover_ratio);
     sum = gaul_select_sum_sq_fitness(pop);
     pop->selectdata.step = sum/pop->selectdata.num_to_select;
     pop->selectdata.offset1 = pop->selectdata.offset2 = random_double(pop->selectdata.step);

@@ -51,6 +51,39 @@ a Windows Store alias, pass -DPython3_EXECUTABLE=C:/path/to/python.exe.
 Alternatively, use Ninja from the appropriate x86 or x64 Visual Studio
 developer prompt and select -DCMAKE_BUILD_TYPE=Debug or Release.
 
+Windows x64 with MinGW-w64 (GCC, G++ and Ninja)
+------------------------------------------------
+
+Use the w64devkit shell or put its bin directory first on PATH in a
+regular PowerShell session. Check that gcc and g++ both target
+x86_64-w64-mingw32. Keep MinGW and MSVC build and install directories
+separate. The commands below use the Windows defaults (serial GAUL).
+
+    gcc -dumpmachine
+    g++ -dumpmachine
+    cmake -S . -B build/mingw -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/mingw --parallel
+    ctest --test-dir build/mingw --output-on-failure
+    cmake --install build/mingw --prefix build/install-mingw
+    build/install-mingw/bin/gaul_diagnostics.exe
+
+To include the installed C and C++ clients, snapshot checks and population
+save/resume tests, run these instead from the repository root with Windows
+Python 3.9+ and CMake 3.21+ on PATH. Each output directory must be new.
+
+    python ci/verify.py Debug --out build/mingw-debug
+    python ci/verify.py Release --out build/mingw-release
+
+The verification installs to the prefix subdirectory of each output.
+Use GAUL::gaul with the matching MinGW toolchain. The import library is
+lib/libgaul.dll.a. Put bin/gaul.dll next to the client executable to avoid
+loading a different gaul.dll from PATH. The MSVC packages use gaul.lib.
+
+Tested with w64devkit 2.11.0, GCC 16.2.0, POSIX thread model and MSVCRT.
+The compiler thread model does not enable the GAUL pthreads backend.
+GCC exposes dief and plog as macros and MinGW supplies usleep, so these
+three MSVC DLL exports are absent from the MinGW DLL.
+
 Linux x86_64 (GCC or Clang, GNU libc, pthreads and Ninja)
 ----------------------------------------------------------
 

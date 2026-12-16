@@ -8,6 +8,13 @@
 
 #include "gaul/ga_core.h"
 
+/* Keep the minimum selection count of one without relying on a max macro. */
+static int gaul_sus_count(int size, double ratio)
+  {
+  int count = (int)floor(size * ratio);
+  return count < 1 ? 1 : count;
+  }
+
 /**********************************************************************
   gaul_select_sum_fitness()
   synopsis:	Determine sum of entity fitnesses.
@@ -48,7 +55,7 @@ static boolean gaul_select_two_sus_with_shuffle(population *pop, entity **mother
 
   if (pop->select_state == 0)
     { /* First call of this generation. */
-    pop->selectdata.num_to_select = max(1,(int)floor(pop->orig_size*pop->crossover_ratio));
+    pop->selectdata.num_to_select = gaul_sus_count(pop->orig_size, pop->crossover_ratio);
     sum = gaul_select_sum_fitness(pop);
     pop->selectdata.step = sum/pop->selectdata.num_to_select;
     pop->selectdata.offset1 = pop->selectdata.offset2 = random_double(pop->selectdata.step);

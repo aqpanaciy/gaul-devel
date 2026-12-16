@@ -21,7 +21,8 @@ packages include two standalone OneMax examples. Follow the
 
 Use CMake 3.20+, a C99 and C++11 toolchain, and Python 3.9+. Run from
 the source directory with a fresh build directory. On Windows use the
-Visual Studio developer prompt. On Linux use GCC or Clang.
+Visual Studio developer prompt or the MinGW-w64 x64 environment described
+in [INSTALL](INSTALL). On Linux use GCC or Clang.
 
 ```sh
 cmake -S . -B build/local -G Ninja -DCMAKE_BUILD_TYPE=Release

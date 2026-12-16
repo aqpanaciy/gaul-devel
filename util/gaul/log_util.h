@@ -68,7 +68,7 @@ enum log_level_type {
  * Function prototypes
  */
 /* Function definition for custom output function: */
-GAULFUNC typedef void	(*log_func)(const enum log_level_type level,
+typedef void	(*log_func)(const enum log_level_type level,
                           const char *func_name,
                           const char *file_name,
                           const int line_num,

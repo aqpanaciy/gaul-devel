@@ -77,7 +77,9 @@
 /*
  * This section should be used for DevC++, and possibly others.
  */
-#  include <values.h>
+#  ifndef __MINGW32__
+#    include <values.h>
+#  endif
 #  include <unistd.h>
 #  define HAVE_STDBOOL_H 1
 #  define HAVE__BOOL 1
