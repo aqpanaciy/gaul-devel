@@ -22,8 +22,7 @@ static void check_stream(unsigned int seed, const unsigned int first[4],
   CHECK(random_isinit());
   for (i = 0; i < 4; ++i) CHECK(random_rand() == first[i]);
   saved = random_get_state();
-  /* The returned pointer aliases live storage. Copy all bytes, including
-     embedded zeros, into an object aligned for random_set_state_str. */
+  /* Copy all bytes, including embedded zeros, before the next snapshot. */
   CHECK(random_get_state_str_len() == sizeof binary);
   memcpy(&binary, random_get_state_str(), sizeof binary);
   for (i = 0; i < 1000; ++i) {

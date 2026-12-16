@@ -165,17 +165,18 @@ For seeds 1 and 23091975, tests/consumer/prng_baseline.c checks the
 first four words and a 32-bit hash of the next 1000 against 508ba4d.
 Start at 2166136261, XOR each word and multiply by 16777619 modulo 2^32.
 The hashes are 3627aff2 and 225b879a respectively. Both state APIs must
-replay every word exactly. random_get_state_str aliases live binary data.
-Copy all 240 bytes immediately into an aligned random_state. The layout
-is native and does not define a portable file format.
+replay every word exactly. random_get_state_str returns a thread-local
+snapshot. Copy all 240 bytes before the next binary getter on that thread
+or before thread exit. random_set_state_str accepts unaligned data. It has
+no length parameter, so verify the size before calling it. The layout is
+native and does not define a portable file format.
 
 The test checks integer and floating-point bounds and replays both unit
 Gaussian functions after an odd call count. Neither function caches a
 second sample outside the saved generator state. Compare
 Gaussian results within one build to allow for different math libraries.
-The S-Lang script checks the seed, first word, state length and a range
-spanning INT_MIN to INT_MAX. Its string
-binding cannot safely round-trip a binary snapshot with embedded zeros.
+The S-Lang script checks the seed, first word, state length, binary
+replay with embedded zeros and a range spanning INT_MIN to INT_MAX.
 
 Built-in PRNG regressions (0.1851, step 8)
 ---------------------------------------------
@@ -183,25 +184,17 @@ The installed consumer always runs prng_endpoints and prng_replay.
 The 26th word is zero for seed 3227496774 and UINT32_MAX for seed
 2377957143. Both state APIs must replay 128 words from each boundary.
 
-Run the unresolved cases in a separate consumer build against the
-installation created above. These checks assert the desired behavior
-and return real failures on 01c48d0. As each group is fixed, move its
-cases into the default list in tests/consumer/CMakeLists.txt.
+All 34 cases run by default in threaded builds. The serial Linux build
+skips only prng_threads. To repeat just the built-in generator cases:
 
-    cmake -S tests/consumer -B build/prng-strict -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/build/prng/prefix" -DGAUL_PRNG_REGRESSIONS=ON
-    cmake --build build/prng-strict
-    ctest --test-dir build/prng-strict -L builtin_prng --output-on-failure --no-tests=error
+    ctest --test-dir build/prng/client -L builtin_prng --output-on-failure --no-tests=error
 
 For overflow detection, build both the library and clients with Clang
 and non-recovering UBSan. Reuse the flags from ci/verify.py on Linux.
 
     CC=clang CXX=clang++ python3 ci/verify.py Debug --sanitize --out build/prng-san
-    cmake -S build/prng-san/user -B build/prng-san/client -DGAUL_PRNG_REGRESSIONS=ON
-    cmake --build build/prng-san/client
     ctest --test-dir build/prng-san/client -L builtin_prng --output-on-failure
-
-The strict suite has 31 cases including 29 mandatory checks. Run the
-integer cases under UBSan since overflow can yield plausible values.
+    valgrind --tool=helgrind --error-exitcode=89 build/prng/client/prng_threads
 
   8.2  Mandatory cases empty, pair, reuse and shuffle check the input is
        preserved, both orders of a pair and all six orders of a triple
@@ -227,8 +220,13 @@ integer cases under UBSan since overflow can yield plausible values.
        is 2^32. Valid nonempty ranges retain the one-word modulo mapping.
        integer_drift, integer_multi and integer_all force both wrap
        directions between INT_MIN and INT_MAX.
-  8.5  state and state_binary require invalid indices to leave the entire
-       stream unchanged. No draw is made with an invalid index.
+  8.5  state and state_binary reject invalid indices and inconsistent
+       cursor spacing without changing any word. legacy and legacy_binary
+       restore a native snapshot from fa40a8b before seeding and verify
+       the next 4096 words by hash. The snapshot follows 113 draws from
+       seed 23091975. The next draw wraps the first cursor. prng_threads
+       checks concurrent reads against known complete states while another
+       thread seeds, draws and restores through both APIs.
 
 The raw stream is unchanged. Both unit uniform functions return values
 in [0, 1). The double version keeps historical interior values and maps

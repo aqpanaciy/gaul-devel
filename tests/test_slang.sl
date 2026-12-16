@@ -117,11 +117,15 @@ message( ">> See source for documentation." );
 
 test_evolution();
 
-% Exercise the installed generator's signed S-Lang wrappers without
-% passing binary random_state data through a NUL-terminated string.
+% Preserve all bytes, including embedded zeros in the native state.
 random_seed(23091975);
+variable saved_state = random_get_state();
 if (random_rand() != 1279153481)
   throw ApplicationError, "Unexpected GAUL PRNG sequence";
+random_seed(1);
+random_set_state(saved_state);
+if (random_rand() != 1279153481)
+  throw ApplicationError, "Unexpected GAUL PRNG replay";
 if (random_get_state_len() != 240)
   throw ApplicationError, "Unexpected GAUL PRNG state size";
 random_seed(1);

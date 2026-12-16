@@ -161,6 +161,31 @@ boolean test_slang_call(char *func_name)
   }
 
 
+/* A native random_state contains NUL bytes. Use length-aware S-Lang
+   binary strings in both directions. */
+static void push_random_state(void)
+  {
+  random_state state = random_get_state();
+  SLang_BString_Type *bytes = SLbstring_create((unsigned char *)&state, sizeof state);
+  if (!bytes) return;
+  SLang_push_bstring(bytes);
+  SLbstring_free(bytes);
+  }
+
+static void pop_random_state(void)
+  {
+  SLang_BString_Type *bytes;
+  SLstrlen_Type length;
+  unsigned char *data;
+  if (SLang_pop_bstring(&bytes) == -1) return;
+  data = SLbstring_get_pointer(bytes, &length);
+  if (data && length == sizeof(random_state))
+    random_set_state_str((char *)data);
+  else
+    SLang_verror(SL_InvalidParm_Error, "Invalid GAUL random state length");
+  SLbstring_free(bytes);
+  }
+
 /**********************************************************************
   test_slang_init()
   synopsis:	Initialise S-Lang scripting engine.
@@ -199,12 +224,11 @@ boolean test_slang_init(void)
              (FVOID_STAR) random_isinit, SLANG_INT_TYPE, 0)
  */
   if (   SLadd_intrinsic_function("random_get_state",
-             (FVOID_STAR) random_get_state_str, SLANG_STRING_TYPE, 0)
+             (FVOID_STAR) push_random_state, SLANG_VOID_TYPE, 0)
       || SLadd_intrinsic_function("random_get_state_len",
              (FVOID_STAR) random_get_state_str_len, SLANG_INT_TYPE, 0)
       || SLadd_intrinsic_function("random_set_state",
-             (FVOID_STAR) random_set_state_str, SLANG_VOID_TYPE, 1,
-             SLANG_STRING_TYPE)
+             (FVOID_STAR) pop_random_state, SLANG_VOID_TYPE, 0)
       || SLadd_intrinsic_function("random_boolean",
              (FVOID_STAR) random_boolean, SLANG_INT_TYPE, 0)
       || SLadd_intrinsic_function("random_unit_uniform",

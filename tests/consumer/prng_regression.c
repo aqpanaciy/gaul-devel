@@ -44,8 +44,9 @@ static void invalid_state(int binary)
   random_state saved = random_get_state(), bad, after;
   int field, limit, accepted = 0;
   for (field = 0; field < 3; ++field) {
-    for (limit = 0; limit < 2; ++limit) {
-      int index = limit ? RANDOM_NUM_STATE_VALS : -1;
+    static const int invalid[] = {-1, RANDOM_NUM_STATE_VALS, INT_MIN, INT_MAX, 1};
+    for (limit = 0; limit < 5; ++limit) {
+      int index = invalid[limit]; /* 1 is in range but breaks cursor spacing. */
       bad = saved;
       bad.v[0] ^= 1u; /* Reject partial restores as well. */
       if (field == 0) bad.j = index;
@@ -64,6 +65,54 @@ static void invalid_state(int binary)
     }
   }
   CHECK(accepted == 0);
+}
+
+/* Native words captured with fa40a8b after 113 draws from seed 23091975.
+   The next draw wraps j. Keep the fixture independent of the current
+   struct layout and the current seeding implementation. */
+static void legacy_snapshot(int binary)
+{
+  static const unsigned int words[] = {
+    1503679864u, 216073581u, 648222028u, 1944667369u, 1539036096u,
+    322142277u, 966428116u, 2899285633u, 107923592u, 323772061u,
+    971317468u, 2913953689u, 151927760u, 455784565u, 1367354980u,
+    4102066225u, 3716265368u, 3790727359u, 2782249027u, 4051781327u,
+    3565410931u, 2106299743u, 2023933475u, 4240563795u, 4131758849u,
+    3805344011u, 2826099497u, 4183333251u, 3960067217u, 3290269115u,
+    1280874809u, 3842626483u, 2937946913u, 223908203u, 671726665u,
+    2015182051u, 1750580913u, 956777499u, 2870334553u, 21071123u,
+    63215425u, 189648331u, 1800811611u, 1107469850u, 3322411863u,
+    1377303310u, 4131912243u, 3805804450u, 2228107461u, 2389358171u,
+    2873110301u, 29399395u, 88201269u, 264606891u, 2025688319u,
+    3030386500u, 501226193u, 56, 30, 54
+  };
+  random_state state = {0};
+  unsigned int hash = 2166136261u;
+  char *snapshot;
+  int i;
+  CHECK(sizeof words == sizeof state);
+  CHECK(!random_isinit());
+  random_set_state_str(NULL);
+  random_set_state(state);
+  CHECK(!random_isinit());
+  if (binary) {
+    unsigned int storage[61];
+    char *unaligned = (char *)storage + 1;
+    memcpy(unaligned, words, sizeof words);
+    random_set_state_str(unaligned);
+  } else {
+    memcpy(&state, words, sizeof words);
+    random_set_state(state);
+  }
+  CHECK(random_isinit());
+  snapshot = random_get_state_str();
+  CHECK(memcmp(snapshot, words, sizeof words) == 0);
+  for (i = 0; i < 4096; ++i) hash = (hash ^ random_rand()) * 16777619u;
+  CHECK(hash == 0x6cb2736cu);
+  random_seed(1);
+  CHECK(memcmp(snapshot, words, sizeof words) == 0);
+  random_set_state_str(snapshot);
+  CHECK(memcmp(random_get_state_str(), words, sizeof words) == 0);
 }
 
 static void pair(void)
@@ -350,6 +399,10 @@ int main(int argc, char **argv)
 {
   int i;
   CHECK(argc == 2);
+  if (CASE(legacy) || CASE(legacy_binary)) {
+    legacy_snapshot(CASE(legacy_binary));
+    return EXIT_SUCCESS;
+  }
   random_seed(1);
   if (CASE(endpoints)) {
     CHECK(RANDOM_RAND_MAX == 0xffffffffu);

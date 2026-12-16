@@ -48,6 +48,19 @@ MPI, OpenMP and S-Lang are disabled in the default configuration. The regression
 suite expects 13 passes and one S-Lang skip. Golden files are compared
 exactly after line-ending normalization.
 
+### Built-in generator snapshots
+
+Save the shared stream with `random_state saved = random_get_state();`
+and resume it with `random_set_state(saved);`. A valid snapshot can also
+initialize a fresh process with the same ABI. The binary getter now returns
+a thread-local copy. Copy its bytes before calling it again or exiting the
+thread. Check the length before restoring binary data. The native format
+has no checksum. Invalid cursor indices leave the stream unchanged.
+
+On Windows and in pthreads and OpenMP builds, each raw draw, seed, snapshot
+and restore is synchronized. Pause other users of the stream around a
+multi-call sequence when exact replay matters.
+
 ### Explicit MT19937 streams
 
 The built-in generator remains the default. The [MT19937 API](docs/mt19937.md)

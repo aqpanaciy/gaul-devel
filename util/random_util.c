@@ -94,6 +94,10 @@
 
  **********************************************************************/
 
+#ifdef _WIN32
+# define WIN32_LEAN_AND_MEAN
+# include <windows.h>
+#endif
 #include "gaul/random_util.h"
 #include <stdint.h>
 
@@ -106,17 +110,26 @@
 #define RANDOM_LC_BETA	257
 #define RANDOM_LC_GAMMA	RANDOM_RAND_MAX
 
-/*
- * Global state variable stack.
- * (Implemented using singly-linked list.)
- */
-/*
-static GSList	*state_list=NULL;
-*/
 static random_state	current_state;
 static boolean		is_initialised=FALSE;
 
+/* Use locks that are ready before the first seed, query or restore.
+   In OpenMP a named critical region needs no explicit initialization. */
+#if defined(HAVE_PTHREADS)
 THREAD_LOCK_DEFINE_STATIC(random_state_lock);
+# define STATE_BEGIN THREAD_LOCK(random_state_lock);
+# define STATE_END THREAD_UNLOCK(random_state_lock)
+#elif defined(USE_OPENMP)
+# define STATE_BEGIN _Pragma("omp critical(gaul_random_state)")
+# define STATE_END
+#elif defined(_WIN32)
+static SRWLOCK random_state_lock = SRWLOCK_INIT;
+# define STATE_BEGIN AcquireSRWLockExclusive(&random_state_lock);
+# define STATE_END ReleaseSRWLockExclusive(&random_state_lock)
+#else
+# define STATE_BEGIN
+# define STATE_END
+#endif
 
 /**********************************************************************
  random_rand()
@@ -132,21 +145,23 @@ THREAD_LOCK_DEFINE_STATIC(random_state_lock);
 
 GAULFUNC unsigned int random_rand(void)
   {
-  unsigned int val;
-
-  if (!is_initialised) die("Neither random_init() or random_seed() have been called.");
-
-  THREAD_LOCK(random_state_lock);
-
-  val = (current_state.v[current_state.j]+current_state.v[current_state.k])
-        & RANDOM_RAND_MAX;
-
-  current_state.x = (current_state.x+1) % RANDOM_NUM_STATE_VALS;
-  current_state.j = (current_state.j+1) % RANDOM_NUM_STATE_VALS;
-  current_state.k = (current_state.k+1) % RANDOM_NUM_STATE_VALS;
-  current_state.v[current_state.x] = val;
-
-  THREAD_UNLOCK(random_state_lock);
+  unsigned int val = 0;
+  boolean ready;
+  STATE_BEGIN
+    {
+    ready = is_initialised;
+    if (ready)
+      {
+      val = (current_state.v[current_state.j]+current_state.v[current_state.k])
+            & RANDOM_RAND_MAX;
+      current_state.x = (current_state.x+1) % RANDOM_NUM_STATE_VALS;
+      current_state.j = (current_state.j+1) % RANDOM_NUM_STATE_VALS;
+      current_state.k = (current_state.k+1) % RANDOM_NUM_STATE_VALS;
+      current_state.v[current_state.x] = val;
+      }
+    }
+  STATE_END;
+  if (!ready) die("Random generator has not been seeded or restored.");
 
   return val;
   } 
@@ -166,31 +181,16 @@ GAULFUNC void random_seed(const unsigned int seed)
   { 
   int	i; 
 
-#ifdef USE_OPENMP
-  if (is_initialised == FALSE)
-    {
-    omp_init_lock(&random_state_lock);
-    is_initialised = TRUE;
-    }
-#else
-  is_initialised = TRUE;
-#endif
-
-  THREAD_LOCK(random_state_lock);
-
-  current_state.v[0]=(seed & RANDOM_RAND_MAX);
+  random_state state;
+  state.v[0]=(seed & RANDOM_RAND_MAX);
 
   for(i=1; i<RANDOM_NUM_STATE_VALS; i++)
-    current_state.v[i] = (RANDOM_LC_ALPHA * current_state.v[i-1]
-                          + RANDOM_LC_BETA) & RANDOM_RAND_MAX;
+    state.v[i] = (RANDOM_LC_ALPHA * state.v[i-1] + RANDOM_LC_BETA) & RANDOM_RAND_MAX;
 
-  current_state.j = 0;
-  current_state.k = RANDOM_MM_ALPHA-RANDOM_MM_BETA;
-  current_state.x = RANDOM_MM_ALPHA-0;
-
-  THREAD_UNLOCK(random_state_lock);
-
-  return;
+  state.j = 0;
+  state.k = RANDOM_MM_ALPHA-RANDOM_MM_BETA;
+  state.x = RANDOM_MM_ALPHA;
+  random_set_state(state);
   } 
 
 
@@ -222,7 +222,13 @@ GAULFUNC void random_tseed(void)
 
 GAULFUNC random_state random_get_state(void)
   {
-  return current_state;
+  random_state snapshot;
+  STATE_BEGIN
+    {
+    snapshot = current_state;
+    }
+  STATE_END;
+  return snapshot;
   }
 
 
@@ -237,16 +243,25 @@ GAULFUNC random_state random_get_state(void)
 
 GAULFUNC void random_set_state(random_state state)
   {
-  current_state = state;
+  /* The three cursors advance together. Check j before doing arithmetic
+     so even a corrupt INT_MAX index cannot overflow the validation. */
+  if (state.j < 0 || state.j >= RANDOM_NUM_STATE_VALS ||
+      state.k != (state.j + RANDOM_MM_ALPHA - RANDOM_MM_BETA) % RANDOM_NUM_STATE_VALS ||
+      state.x != (state.j + RANDOM_MM_ALPHA) % RANDOM_NUM_STATE_VALS)
+    return;
 
-  return;
+  STATE_BEGIN
+    {
+    current_state = state;
+    is_initialised = TRUE;
+    }
+  STATE_END;
   }
 
 
 /*************************************************************************
   random_get_state_str()
-  synopsis:	Retrieve current state encoded as a static string.
-		This can be used for saving the current state.
+  synopsis:	Retrieve a native binary snapshot for this thread.
   parameters:	none
   return:	char *
   last updated:	28/01/01
@@ -254,7 +269,15 @@ GAULFUNC void random_set_state(random_state state)
 
 GAULFUNC char *random_get_state_str(void)
   {
-  return (char *) &current_state;
+#if defined(_MSC_VER)
+  static __declspec(thread) random_state snapshot;
+#elif defined(__GNUC__)
+  static __thread random_state snapshot;
+#else
+  static _Thread_local random_state snapshot;
+#endif
+  snapshot = random_get_state();
+  return (char *)&snapshot;
   }
 
 
@@ -284,10 +307,10 @@ GAULFUNC unsigned int random_get_state_str_len(void)
 
 GAULFUNC void random_set_state_str(char *state)
   {
-  /* This causes potential unaligned trap on Alpha CPUs. */
-  current_state = *((random_state *)state);
-
-  return;
+  random_state snapshot;
+  if (!state) return;
+  memcpy(&snapshot, state, sizeof snapshot);
+  random_set_state(snapshot);
   }
 
 
@@ -323,7 +346,13 @@ GAULFUNC void random_init(void)
 
 GAULFUNC boolean random_isinit(void)
   {
-  return is_initialised;
+  boolean ready;
+  STATE_BEGIN
+    {
+    ready = is_initialised;
+    }
+  STATE_END;
+  return ready;
   }
 
 
@@ -806,12 +835,13 @@ GAULFUNC void random_diagnostics(void)
   printf("random_state:              %lu\n", (unsigned long) sizeof(random_state));
   printf("--------------------------------------------------------------\n");
 
-  if (is_initialised)
+  if (random_isinit())
     {
+    random_state snapshot = random_get_state();
     printf("Current state\n");
     printf("j: %d k: %d x: %d v[%d]:\n",
-           current_state.j, current_state.k, current_state.x, RANDOM_NUM_STATE_VALS);
-    for (i=0; i<RANDOM_NUM_STATE_VALS; i++) printf("%u ", current_state.v[i]);
+           snapshot.j, snapshot.k, snapshot.x, RANDOM_NUM_STATE_VALS);
+    for (i=0; i<RANDOM_NUM_STATE_VALS; i++) printf("%u ", snapshot.v[i]);
     printf("\n");
     }
   else

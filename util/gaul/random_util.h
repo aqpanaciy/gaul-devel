@@ -66,9 +66,7 @@
 #endif
 
 /*
- * Type definitions.
- * sizeof(random_state) should be 64*sizeof(int) which is
- * hopefully, fairly, optimal.
+ * Native snapshot layout. Preserve the 57 words and three cursor indices.
  */
 #define RANDOM_NUM_STATE_VALS	57
 typedef struct random_state_t
@@ -86,6 +84,11 @@ GAULFUNC void	random_seed(const unsigned int seed);
 GAULFUNC void	random_tseed(void);
 GAULFUNC void	random_init(void);
 GAULFUNC boolean	random_isinit(void);
+/* Both setters initialize the generator on successful restore. Inconsistent
+   indices leave the current state unchanged. The _str functions use native
+   bytes, including NULs. The returned copy lasts until the next call to
+   random_get_state_str on this thread or thread exit. Supply at least
+   random_get_state_str_len() readable bytes to random_set_state_str. */
 GAULFUNC char	*random_get_state_str(void);
 GAULFUNC unsigned int random_get_state_str_len(void);
 GAULFUNC void	random_set_state_str(char *state);
@@ -135,18 +138,12 @@ GAULFUNC void	random_int_permutation(const int size, int *iarray, int *oarray);
 /* These functions don't need wrappers:
 GAULFUNC void	random_init(void)
 GAULFUNC boolean	random_isinit(void)
-GAULFUNC unsigned int	random_get_state_str(void);
-GAULFUNC char	*random_get_state_str_len(void);
-GAULFUNC void	random_set_state_str(char *state);
 GAULFUNC double	random_double_1(void);
 GAULFUNC boolean	random_boolean(void)
 GAULFUNC double	random_unit_uniform(void)
 GAULFUNC double	random_unit_gaussian(void)
 GAULFUNC void	random_diagnostics(void)
 GAULFUNC boolean	random_test(void)
-*/
-/* These functions aren't defined as intrinsics anyway:
-State fetching/setting stuff.
 */
 
 GAULFUNC int	random_rand_wrapper(void);
