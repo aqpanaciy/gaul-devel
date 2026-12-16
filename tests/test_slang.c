@@ -35,6 +35,28 @@
 #include "gaul.h"
 
 #ifdef HAVE_SLANG
+#include "../src/ga_select_sus.h"
+
+/* Replay the parent order used by test_slang.log. The historical draw
+   excluded the last remaining slot. Never use this shuffle in GAUL. */
+static void historical_shuffle(int size, int *pool, int *out)
+  {
+  int i;
+  for (i = size - 1; i > 0; --i)
+    {
+    int pos = (int)random_int(i);
+    *out++ = pool[pos];
+    pool[pos] = pool[i];
+    }
+  if (size > 0) *out = pool[0];
+  }
+
+static boolean historical_sus(population *pop, entity **mother, entity **father)
+  {
+  return gaul_select_two_sus_with_shuffle(pop, mother, father, historical_shuffle);
+  }
+
+static GAselect_two select_parents = ga_select_two_sus;
 
 /*
  * The solution string.
@@ -105,7 +127,7 @@ int test_slang_genesis(	int *stable_size )
   pop = ga_genesis_char(*stable_size, 1, strlen(target_text),
             NULL, NULL, NULL, NULL, struggle_score,
             ga_seed_printable_random, NULL,
-            ga_select_one_sus, ga_select_two_sus,
+            ga_select_one_sus, select_parents,
             ga_mutate_printable_singlepoint_drift,
             ga_crossover_char_allele_mixing, NULL, NULL);
 
@@ -127,6 +149,8 @@ int test_slang_set_evaluation_function(	int *pop_id )
 
   pop = ga_get_population_from_id(*pop_id);
   pop->evaluate = struggle_score;
+  /* Application callbacks are not serialized. */
+  if (select_parents == historical_sus) pop->select_two = historical_sus;
 
   return TRUE;
   }
@@ -393,7 +417,11 @@ int main( int argc, char **argv )
  */
   for (i=1; i<argc; i++)
     {
-    if (strcmp(argv[i], "--script") == 0)
+    if (strcmp(argv[i], "--legacy-sus") == 0)
+      {
+      select_parents = historical_sus;
+      }
+    else if (strcmp(argv[i], "--script") == 0)
       {
       /* Read S-Lang script from file */
       if (++i >= argc || !test_slang_interpret_file(argv[i])) return EXIT_FAILURE;

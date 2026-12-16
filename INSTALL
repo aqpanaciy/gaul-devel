@@ -116,12 +116,16 @@ CMake switches and requirements
 
     cmake -S . -B build/sl -G Ninja -DGAUL_SLANG=ON
     cmake --build build/sl --target test_slang
-    (cd tests && ../build/sl/test_slang --script test_slang.sl > ../build/sl/result.log)
-    diff -u tests/testout/test_slang.log build/sl/result.log
+    mkdir -p build/sl/current build/sl/legacy
+    cp tests/test_slang.sl build/sl/current/
+    cp tests/test_slang.sl build/sl/legacy/
+    (cd build/sl/current && ../test_slang --script test_slang.sl > result.log)
+    diff -u tests/testout/test_slang_fisher_yates.log build/sl/current/result.log
+    (cd build/sl/legacy && ../test_slang --legacy-sus --script test_slang.sl > result.log)
+    diff -u tests/testout/test_slang.log build/sl/legacy/result.log
 
-  The direct invocation writes test.pop in tests. Use a disposable copy
-  if that file already exists. The regular regression runner isolates
-  its files, requires the interpreter when enabled and checks all 14
+  Each run writes test.pop in its own directory. The regular regression
+  runner isolates its files, requires the interpreter when enabled and checks all 15
   results. The legacy configure option is --enable-slang=yes.
 
 Run gaul_diagnostics to inspect the actual feature flags. Missing

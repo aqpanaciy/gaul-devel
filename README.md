@@ -45,8 +45,9 @@ All 48 examples build. The default CMake configuration runs 39 on
 Windows and 43 on Linux. Four require MPI and forked island evolution
 is unfinished. Four more require POSIX threads or fork on Windows.
 MPI, OpenMP and S-Lang are disabled in the default configuration. The regression
-suite expects 13 passes and one S-Lang skip. Golden files are compared
-exactly after line-ending normalization.
+suite expects 13 passes and one S-Lang skip. With S-Lang enabled, all
+15 tests must pass, including the current and historical parent orders.
+Each run compares its own golden file exactly after line-ending normalization.
 
 ### Built-in generator snapshots
 

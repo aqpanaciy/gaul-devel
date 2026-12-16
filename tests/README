@@ -356,8 +356,27 @@ Use Clang ThreadSanitizer with LLVM Archer for OpenMP to account for
 runtime synchronization. The historical examples and reference tests
 use one OpenMP thread. The dedicated tests request one or two workers.
 
-test_slang.sl prints fitness with two decimal places. The scoring
-function uses increments of 1/50, and S-Lang 2.3.3 otherwise exposes
-floating-point rounding in string conversion. The original log remains
-unchanged. Pass --require-slang to run_tests.py to reject a disabled
-interpreter. CMake does this automatically when GAUL_SLANG is enabled.
+S-Lang trajectories (0.1851, step 8.7)
+--------------------------------------
+Pass --require-slang to run_tests.py to reject a disabled interpreter.
+CMake does this automatically when GAUL_SLANG is enabled. Both processes
+run the same test_slang.sl with seed 1, 100 entities and 2000 generations.
+Each writes, discards and reloads its own test.pop. The script prints
+fitness to two decimals because the scoring increment is 1/50.
+
+  test_slang         The public ga_select_two_sus uses Fisher-Yates.
+                     test_slang_fisher_yates.log records 858.92 before
+                     and after reload, captured from fe987d0 with GCC
+                     Release and checked against Clang on S-Lang 2.3.3.
+  test_slang_legacy  The --legacy-sus option replays the pre-8.2 shuffle
+                     against the original test_slang.log (869.88 twice).
+
+The change in 8e15f62 affected the order of the second parent. The old
+shuffle drew from [0, i) at each step, excluding the last available
+element. The new one includes that element and maps words using equal
+intervals with rejection. The same raw stream can therefore produce
+different parents, descendants and final scores. In an isolated rebuild
+of step 8.4, restoring only the old shuffle reproduced the original log.
+Both paths share the SUS traversal in src/ga_select_sus.h. The historical
+shuffle is compiled only into test_slang. No library flag selects it.
+Each comparison requires its own complete log. Only CRLF is normalized.

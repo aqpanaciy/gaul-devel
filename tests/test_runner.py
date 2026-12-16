@@ -26,7 +26,8 @@ class RunnerTest(unittest.TestCase):
         for test in run_tests.GOLDEN:
             (self.root / (test + ".out")).write_bytes(b"ok\n")
 
-    def suite(self, *, code=0, output=b"ok\r\n", error=None, require_slang=False):
+    def suite(self, *, code=0, output=b"ok\r\n", error=None, require_slang=False,
+              slang=False):
         def simulate(command, *, cwd, stdout, **kwargs):
             name = Path(command[0]).stem
             if name == "test_ga":
@@ -40,7 +41,12 @@ class RunnerTest(unittest.TestCase):
                 (cwd / command[-1]).write_bytes(b"population")
                 stdout.write(b"With score = 1.0\n")
             elif name == "test_slang":
-                stdout.write(b"Support for S-Lang was not compiled.\n")
+                if slang:
+                    self.assertFalse((cwd / "test.pop").exists())
+                    (cwd / "test.pop").write_bytes(b"population")
+                    stdout.write(b"legacy\n" if "--legacy-sus" in command else b"current\n")
+                else:
+                    stdout.write(b"Support for S-Lang was not compiled.\n")
             else:
                 stdout.write(b"ok\r\n")
             return subprocess.CompletedProcess(command, 0)
@@ -60,6 +66,18 @@ class RunnerTest(unittest.TestCase):
 
     def test_required_slang_cannot_skip(self):
         self.assertEqual(self.suite(require_slang=True), 1)
+
+    def test_slang_requires_both_exact_trajectories(self):
+        current = self.root / "test_slang_fisher_yates.log"
+        legacy = self.root / "test_slang.log"
+        current.write_bytes(b"current\n")
+        legacy.write_bytes(b"legacy\n")
+        self.assertEqual(self.suite(require_slang=True, slang=True), 0)
+        legacy.write_bytes(b"current\n")
+        self.assertEqual(self.suite(require_slang=True, slang=True), 1)
+        legacy.write_bytes(b"legacy\n")
+        current.write_bytes(b"legacy\n")
+        self.assertEqual(self.suite(require_slang=True, slang=True), 1)
 
     def test_changed_reference(self):
         (self.root / "test_ga.out").write_bytes(b"wrong\n")

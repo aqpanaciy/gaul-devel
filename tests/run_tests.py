@@ -112,9 +112,19 @@ def main():
         results.append(dict(name="test_io_reload", status="SKIP", reasons=["save failed"]))
     shutil.copyfile(HERE / "test_slang.sl", work / "test_slang.sl")
     results.append(run(args, work, "test_slang", "--script", "test_slang.sl",
-                       reference="test_slang.log"))
-    if args.require_slang and results[-1]["status"] == "SKIP":
-        results[-1]["status"] = "FAIL"
+                       reference="test_slang_fisher_yates.log"))
+    if results[-1]["status"] == "SKIP":
+        if args.require_slang:
+            results[-1]["status"] = "FAIL"
+    else:
+        # Keep separate test.pop files. Each script must load its own population.
+        legacy = work / "legacy"
+        legacy.mkdir()
+        shutil.copyfile(HERE / "test_slang.sl", legacy / "test_slang.sl")
+        results.append(run(args, legacy, "test_slang", "--legacy-sus", "--script",
+                           "test_slang.sl", label="test_slang_legacy", reference="test_slang.log"))
+        if results[-1]["status"] == "SKIP":
+            results[-1]["status"] = "FAIL"
     (work / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     for item in results:
         print(item["status"], item["name"], ", ".join(item["reasons"]))

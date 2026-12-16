@@ -49,7 +49,8 @@ def check_tests():
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
     allowed = [] if args.backend == "slang" else ["test_slang"]
-    if (sum(row["status"] == "PASS" for row in rows) != 14 - len(allowed) or
+    expected_passes = 15 if args.backend == "slang" else 13
+    if (sum(row["status"] == "PASS" for row in rows) != expected_passes or
             [row["name"] for row in rows if row["status"] == "SKIP"] != allowed):
         raise SystemExit("Unexpected regression coverage")
 
