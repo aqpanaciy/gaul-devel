@@ -19,6 +19,8 @@ These milestone requirements are subject to change ;)
             |  Particle swarm optimisation?
             |  Use native qsort() function -- need to incorporate a patch that has been provided.
             |  Callback for survival/elitism?
+            |  Add a Windows build with MinGW-w64, including CI tests
+            |  and a separate release package.
 ------------+--------------------------------------------------------
  0.1853     |  Boolean chromosome example from Mitchell book.
             |  More on-line/off-line statistics options.
