@@ -18,7 +18,7 @@ LIMITS = {"low_chi2": (160, 370), "high_chi2": (160, 370),
           "lag1": (-0.02, 0.02), "odd": (0.49, 0.51), "xor_match": (0.49, 0.51)}
 
 
-def summary(path):
+def measurements(path):
     with path.open(encoding="ascii", newline="") as file:
         rows = list(csv.DictReader(file))
     expected = {(g, n) for g in GENERATORS for n in range(30)}
@@ -40,12 +40,21 @@ def summary(path):
                 and min(r["low_chi2"], r["high_chi2"]) >= 0):
             raise ValueError(f"Invalid measurement for {r['generator']} seed {r['seed']}")
 
+    return rows
+
+
+def summary(path):
+    rows = measurements(path)
     lines = ["## PRNG pilot", "", "30 seeds, 256 evaluations per task. Flags are diagnostic.", ""]
     for g in GENERATORS:
         group = [r for r in rows if r["generator"] == g]
         unique = len({r["low_bits"] for r in group})
+        # OneMax resets the same stream and draws 64 bits with bound 2.
+        starts = [r["low_bits"][:64] for r in group]
         lines += [f"### {g}", "", f"Distinct low-bit sequences: {unique}/30"
                   + (" (repeats)" if unique < 30 else ""), "",
+                  f"Distinct OneMax starts: {len(set(starts))}/30",
+                  f"Median initial ones: {median(s.count('1') for s in starts):g}", "",
                   "| Metric | Min | Median | Max | Flags / 30 |",
                   "|---|---:|---:|---:|---:|"]
         for metric in (*LIMITS, "onemax", "sphere", "onemax_us", "sphere_us"):
