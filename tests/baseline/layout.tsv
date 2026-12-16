@@ -1,0 +1,210 @@
+item	msvc-x86	msvc-x64	mingw-x64	linux-x64
+AVLTree.root	0	0	0	0
+AVLTree.key_generate_func	4	8	8	8
+MEMORY_UNKNOWN	0	0	0	0
+MEMORY_MALLOC	1	1	1	1
+MEMORY_CALLOC	2	2	2	2
+MEMORY_REALLOC	3	3	3	3
+MEMORY_STRDUP	4	4	4	4
+MEMORY_STRNDUP	5	5	5	5
+DLList.next	0	0	0	0
+DLList.prev	4	8	8	8
+DLList.data	8	16	16	16
+SLList.next	0	0	0	0
+SLList.data	4	8	8	8
+LOG_NONE	0	0	0	0
+LOG_FATAL	1	1	1	1
+LOG_WARNING	2	2	2	2
+LOG_QUIET	3	3	3	3
+LOG_NORMAL	3	3	3	3
+LOG_VERBOSE	4	4	4	4
+LOG_FIXME	5	5	5	5
+LOG_DEBUG	6	6	6	6
+random_state.v	0	0	0	0
+random_state.j	228	228	228	228
+random_state.k	232	232	232	232
+random_state.x	236	236	236	236
+TableStruct.data	0	0	0	0
+TableStruct.unused	4	8	8	8
+TableStruct.size	8	16	16	16
+TableStruct.numfree	12	20	20	20
+TableStruct.next	16	24	24	24
+GA_SCHEME_DARWIN	0	0	0	0
+GA_SCHEME_LAMARCK_PARENTS	1	1	1	1
+GA_SCHEME_LAMARCK_CHILDREN	2	2	2	2
+GA_SCHEME_LAMARCK_ALL	3	3	3	3
+GA_SCHEME_BALDWIN_PARENTS	4	4	4	4
+GA_SCHEME_BALDWIN_CHILDREN	8	8	8	8
+GA_SCHEME_BALDWIN_ALL	12	12	12	12
+GA_ELITISM_UNKNOWN	0	0	0	0
+GA_ELITISM_NULL	0	0	0	0
+GA_ELITISM_PARENTS_SURVIVE	1	1	1	1
+GA_ELITISM_ONE_PARENT_SURVIVES	2	2	2	2
+GA_ELITISM_PARENTS_DIE	3	3	3	3
+GA_ELITISM_RESCORE_PARENTS	4	4	4	4
+GA_ELITISM_BEST_SET_SURVIVE	5	5	5	5
+GA_ELITISM_PARETO_SET_SURVIVE	6	6	6	6
+GA_DE_STRATEGY_UNKNOWN	0	0	0	0
+GA_DE_STRATEGY_BEST	1	1	1	1
+GA_DE_STRATEGY_RAND	2	2	2	2
+GA_DE_STRATEGY_RANDTOBEST	3	3	3	3
+GA_DE_CROSSOVER_UNKNOWN	0	0	0	0
+GA_DE_CROSSOVER_BINOMIAL	1	1	1	1
+GA_DE_CROSSOVER_EXPONENTIAL	2	2	2	2
+struct entity_t.fitness	0	0	0	0
+struct entity_t.chromosome	8	8	8	8
+struct entity_t.data	12	16	16	16
+struct entity_t.fitvector	16	24	24	24
+ga_tabu_t.list_length	0	0	0	0
+ga_tabu_t.search_count	4	4	4	4
+ga_tabu_t.tabu_accept	8	8	8	8
+ga_sa_t.initial_temp	0	0	0	0
+ga_sa_t.final_temp	8	8	8	8
+ga_sa_t.temp_step	16	16	16	16
+ga_sa_t.temp_freq	24	24	24	24
+ga_sa_t.temperature	32	32	32	32
+ga_sa_t.sa_accept	40	40	40	40
+ga_climbing_t.mutate_allele	0	0	0	0
+ga_simplex_t.dimensions	0	0	0	0
+ga_simplex_t.alpha	8	8	8	8
+ga_simplex_t.beta	16	16	16	16
+ga_simplex_t.gamma	24	24	24	24
+ga_simplex_t.step	32	32	32	32
+ga_simplex_t.to_double	40	40	40	40
+ga_simplex_t.from_double	44	48	48	48
+ga_dc_t.compare	0	0	0	0
+ga_de_t.strategy	0	0	0	0
+ga_de_t.crossover_method	4	4	4	4
+ga_de_t.num_perturbed	8	8	8	8
+ga_de_t.crossover_factor	16	16	16	16
+ga_de_t.weighting_min	24	24	24	24
+ga_de_t.weighting_max	32	32	32	32
+ga_gradient_t.dimensions	0	0	0	0
+ga_gradient_t.step_size	8	8	8	8
+ga_gradient_t.alpha	16	16	16	16
+ga_gradient_t.beta	24	24	24	24
+ga_gradient_t.to_double	32	32	32	32
+ga_gradient_t.from_double	36	40	40	40
+ga_gradient_t.gradient	40	48	48	48
+ga_search_t.scan_chromosome	0	0	0	0
+ga_search_t.chromosome_state	4	8	8	8
+ga_search_t.allele_state	8	12	12	12
+ga_sampling_t.num_states	0	0	0	0
+ga_selectdata_t.mean	0	0	0	0
+ga_selectdata_t.stddev	8	8	8	8
+ga_selectdata_t.sum	16	16	16	16
+ga_selectdata_t.current_expval	24	24	24	24
+ga_selectdata_t.minval	32	32	32	32
+ga_selectdata_t.step	40	40	40	40
+ga_selectdata_t.offset1	48	48	48	48
+ga_selectdata_t.offset2	56	56	56	56
+ga_selectdata_t.marker	64	64	64	64
+ga_selectdata_t.num_to_select	68	68	68	68
+ga_selectdata_t.current1	72	72	72	72
+ga_selectdata_t.current2	76	76	76	76
+ga_selectdata_t.permutation	80	80	80	80
+struct population_t.max_size	0	0	0	0
+struct population_t.stable_size	4	4	4	4
+struct population_t.size	8	8	8	8
+struct population_t.orig_size	12	12	12	12
+struct population_t.island	16	16	16	16
+struct population_t.free_index	20	20	20	20
+struct population_t.generation	24	24	24	24
+struct population_t.fitness_dimensions	28	28	28	28
+struct population_t.entity_chunk	32	32	32	32
+struct population_t.entity_array	36	40	40	40
+struct population_t.entity_iarray	40	48	48	48
+struct population_t.num_chromosomes	44	56	56	56
+struct population_t.len_chromosomes	48	60	60	60
+struct population_t.data	52	64	64	64
+struct population_t.select_state	56	72	72	72
+struct population_t.selectdata	64	80	80	80
+struct population_t.allele_min_integer	152	168	168	168
+struct population_t.allele_max_integer	156	172	172	172
+struct population_t.allele_min_double	160	176	176	176
+struct population_t.allele_max_double	168	184	184	184
+struct population_t.crossover_ratio	176	192	192	192
+struct population_t.mutation_ratio	184	200	200	200
+struct population_t.migration_ratio	192	208	208	208
+struct population_t.scheme	200	216	216	216
+struct population_t.elitism	204	220	220	220
+struct population_t.allele_mutation_prob	208	224	224	224
+struct population_t.tabu_params	216	232	232	232
+struct population_t.sa_params	220	240	240	240
+struct population_t.climbing_params	224	248	248	248
+struct population_t.simplex_params	228	256	256	256
+struct population_t.dc_params	232	264	264	264
+struct population_t.de_params	236	272	272	272
+struct population_t.gradient_params	240	280	280	280
+struct population_t.search_params	244	288	288	288
+struct population_t.sampling_params	248	296	296	296
+struct population_t.generation_hook	252	304	304	304
+struct population_t.iteration_hook	256	312	312	312
+struct population_t.data_destructor	260	320	320	320
+struct population_t.data_ref_incrementor	264	328	328	328
+struct population_t.population_data_destructor	268	336	336	336
+struct population_t.population_data_copy	272	344	344	344
+struct population_t.chromosome_constructor	276	352	352	352
+struct population_t.chromosome_destructor	280	360	360	360
+struct population_t.chromosome_replicate	284	368	368	368
+struct population_t.chromosome_to_bytes	288	376	376	376
+struct population_t.chromosome_from_bytes	292	384	384	384
+struct population_t.chromosome_to_string	296	392	392	392
+struct population_t.evaluate	300	400	400	400
+struct population_t.seed	304	408	408	408
+struct population_t.adapt	308	416	416	416
+struct population_t.select_one	312	424	424	424
+struct population_t.select_two	316	432	432	432
+struct population_t.mutate	320	440	440	440
+struct population_t.crossover	324	448	448	448
+struct population_t.replace	328	456	456	456
+struct population_t.rank	332	464	464	464
+struct population_t.lock	336	472	-	472
+layer_t.neurons	0	0	0	0
+layer_t.output	4	8	8	8
+layer_t.error	8	16	16	16
+layer_t.weight	12	24	24	24
+layer_t.weight_save	16	32	32	32
+layer_t.weight_change	20	40	40	40
+network_t.momentum	0	0	0	0
+network_t.rate	4	4	4	4
+network_t.gain	8	8	8	8
+network_t.bias	12	12	12	12
+network_t.decay	16	16	16	16
+network_t.error	20	20	20	20
+network_t.layer	24	24	24	24
+network_t.num_layers	28	32	32	32
+chrono_t.begin_clock	0	0	0	0
+chrono_t.save_clock	4	4	4	8
+chrono_t.begin_time	8	8	8	16
+chrono_t.save_time	16	16	16	24
+void *	4	8	8	8
+long	4	4	4	8
+size_t	4	8	8	8
+boolean	1	1	1	1
+AVLTree	8	16	16	16
+memory_alloc_type	4	4	4	4
+DLList	12	24	24	24
+SLList	8	16	16	16
+enum log_level_type	4	4	4	4
+random_state	240	240	240	240
+TableStruct	20	32	32	32
+ga_scheme_type	4	4	4	4
+ga_elitism_type	4	4	4	4
+ga_de_strategy_type	4	4	4	4
+ga_de_crossover_type	4	4	4	4
+struct entity_t	24	32	32	32
+ga_tabu_t	12	16	16	16
+ga_sa_t	48	48	48	48
+ga_climbing_t	4	8	8	8
+ga_simplex_t	48	56	56	56
+ga_dc_t	4	8	8	8
+ga_de_t	40	40	40	40
+ga_gradient_t	48	56	56	56
+ga_search_t	12	16	16	16
+ga_sampling_t	4	8	8	8
+ga_selectdata_t	88	88	88	88
+struct population_t	344	480	472	512
+layer_t	24	48	48	48
+network_t	32	40	40	40
+chrono_t	24	24	24	32

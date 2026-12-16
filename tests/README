@@ -1,6 +1,9 @@
 GAUL regression tests
 =====================
 
+For the 0.1852 compatibility checks against 0.1851-0, including native
+layout probes and saved population replay, see docs/baseline-0.1851.md.
+
 For CMake and CTest see INSTALL. To test the legacy solution, run
 these commands from the repository root in an x86 Native Tools Command
 Prompt for VS 2026. Python 3.9+ is required, with no external packages.
