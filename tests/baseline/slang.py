@@ -20,6 +20,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--sort-study", action="store_true",
+                        help="run the guarded qsort experiment in the isolated copy")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True)
@@ -29,7 +31,9 @@ def main():
     data = test.read_text().replace("int test_slang_genesis(", HOOK + "int test_slang_genesis(")
     write(test, data.replace("NULL, NULL, NULL, NULL, struggle_score",
                              "observe, NULL, NULL, NULL, struggle_score"))
-    run("cmake", "-S", src, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+    project = src / "tests/sort" if args.sort_study else src
+    programs = build / "library" if args.sort_study else build
+    run("cmake", "-S", project, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
         "-DGAUL_SLANG=ON")
     run("cmake", "--build", build, "--target", "test_slang", "-j", "5")
     for mode, flags, reference in [("current", [], "test_slang_fisher_yates.log"),
@@ -37,7 +41,7 @@ def main():
         expected = (src / "tests/testout" / reference).read_text()
         path = out / (mode + ".txt")
         for attempt in range(2):
-            proc = subprocess.run([build / "test_slang", *flags, "--script", "test_slang.sl"],
+            proc = subprocess.run([programs / "test_slang", *flags, "--script", "test_slang.sl"],
                                   cwd=src / "tests", text=True, capture_output=True,
                                   timeout=180, check=True)
             if proc.stdout != expected:

@@ -1,0 +1,311 @@
+/* Release-mode correctness checks and paired measurements. */
+#include "study.h"
+#include <algorithm>
+#include <chrono>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+#define CHECK(x) do { if (!(x)) { \
+  std::fprintf(stderr, "line %d: %s\n", __LINE__, #x); std::abort(); \
+} } while (0)
+
+using Clock = std::chrono::steady_clock;
+using Order = std::vector<entity *>;
+
+static int rank3(population *, entity *a, population *, entity *b)
+{
+  return (a->fitness > b->fitness) - (a->fitness < b->fitness);
+}
+
+static int low_first(population *a, entity *x, population *b, entity *y)
+{
+  CHECK(a == b);
+  return x->fitness < y->fitness ? INT_MAX : x->fitness > y->fitness ? INT_MIN : 0;
+}
+
+struct Fixture {
+  population pop{};
+  std::vector<entity> items;
+  Order ids, order;
+
+  Fixture(int n, int keep, GArank rank) : items(n), ids(n), order(n) {
+    pop.size = n;
+    pop.stable_size = keep;
+    pop.max_size = n;
+    pop.rank = rank;
+    pop.entity_array = ids.data();
+    pop.entity_iarray = order.data();
+    uint32_t state = 12345678;
+    for (int i = 0; i < n; ++i) {
+      state = state * 1664525u + 1013904223u;
+      items[i].fitness = (state >> 16) % 65;
+      order[i] = ids[i] = &items[i];
+    }
+  }
+
+  Order sorted(study_mode mode) {
+    std::copy(ids.begin(), ids.end(), order.begin());
+    study_reset(mode);
+    CHECK(ga_population_sort(&pop));
+    CHECK(pop.size == int(ids.size()) && pop.entity_iarray == order.data());
+    for (int i = 0; i < pop.size; ++i) CHECK(pop.entity_array[i] == &items[i]);
+    return order;
+  }
+};
+
+static study_stats counters()
+{
+  study_stats out;
+  study_stats_read(&out);
+  return out;
+}
+
+static int nested(population *a, entity *x, population *b, entity *y)
+{
+  population *inner = static_cast<population *>(a->data);
+  /* Wait until qsort is active, past the ordered-input preflight. */
+  if (inner && counters().allocations) {
+    a->data = nullptr;
+    CHECK(ga_population_sort(inner));
+  }
+  return rank3(a, x, b, y);
+}
+
+static void concurrent(GArank rank)
+{
+  Fixture f(500, 500, rank);
+  Order expected = f.sorted(SHUFFLE);
+  for (int i = 0; i < 50; ++i) CHECK(f.sorted(GUARDED) == expected);
+}
+
+static void contract()
+{
+  for (GArank rank : {GArank(ga_rank_fitness), GArank(rank3), GArank(low_first)}) {
+    for (int n = 0; n <= 40; ++n) {
+      for (int k = 0; k <= n; ++k) {
+        Fixture f(n, k, rank);
+        for (int kind = 0; kind < 6; ++kind) {
+          for (int i = 0; i < n; ++i) {
+            double scores[] = {double(i), double(n-i), 7., double((i*7)%4),
+                               i%2 ? -0. : 0., double((i*13 + k*3)%17)};
+            f.items[i].fitness = scores[kind];
+          }
+          Order expected = f.sorted(SHUFFLE);
+          CHECK(f.sorted(GUARDED) == expected);
+          if (k == n) {
+            Order stable = f.ids;
+            std::stable_sort(stable.begin(), stable.end(), [&](entity *a, entity *b) {
+              return rank(&f.pop, a, &f.pop, b) > 0;
+            });
+            CHECK(expected == stable);
+          }
+        }
+      }
+    }
+    Fixture f(16, 4, rank);
+    for (int i = 0; i < 16; ++i) f.items[i].fitness = rank == low_first ? -i : i;
+    Order old = f.sorted(SHUFFLE);
+    Order full = f.sorted(FORCE_FULL);
+    CHECK(full != old && std::equal(full.begin(), full.begin()+4, old.begin()));
+    CHECK(f.sorted(GUARDED) == old && counters().fallbacks == 1);
+    f.pop.stable_size = 16;
+    old = f.sorted(SHUFFLE);
+    CHECK(f.sorted(FAIL_ALLOC) == old && counters().fallbacks == 1);
+    for (double bad : {std::numeric_limits<double>::quiet_NaN(), HUGE_VAL, -HUGE_VAL}) {
+      f.items[5].fitness = bad;
+      old = f.sorted(SHUFFLE);
+      CHECK(f.sorted(GUARDED) == old && counters().fallbacks == 1);
+    }
+  }
+  Fixture outer(80, 80, nested), inner(40, 40, low_first);
+  Order expected = outer.sorted(SHUFFLE);
+  CHECK(outer.sorted(GUARDED) == expected);
+  size_t outer_bytes = counters().peak;
+  Order inside = inner.sorted(SHUFFLE);
+  CHECK(inner.sorted(GUARDED) == inside);
+  size_t inner_bytes = counters().peak;
+  std::copy(inner.ids.begin(), inner.ids.end(), inner.order.begin());
+  outer.pop.data = &inner.pop;
+  CHECK(outer.sorted(GUARDED) == expected && inner.order == inside);
+  CHECK(counters().allocations == 2);
+  CHECK(counters().peak == outer_bytes + inner_bytes);
+  std::thread a(concurrent, rank3), b(concurrent, low_first);
+  a.join();
+  b.join();
+}
+
+struct Trace {
+  std::vector<uint64_t> events;
+  uint64_t comparisons = 0;
+};
+
+static Trace *trace(population *pop) { return static_cast<Trace *>(pop->data); }
+
+static int counted(population *p, entity *a, population *q, entity *b)
+{
+  ++trace(p)->comparisons;
+  return rank3(p, a, q, b);
+}
+
+static uint64_t bits(entity *item)
+{
+  uint64_t word;
+  std::memcpy(&word, item->chromosome[0], sizeof(word));
+  return word;
+}
+
+static boolean generation(int g, population *p)
+{
+  auto &events = trace(p)->events;
+  events.push_back(g);
+  std::unordered_map<entity *, int> ids;
+  for (int i = 0; i < p->max_size; ++i)
+    if (p->entity_array[i]) ids[p->entity_array[i]] = i;
+  for (int i = 0; i < p->size; ++i) {
+    entity *item = p->entity_iarray[i];
+    events.push_back(ids.at(item));
+    events.push_back(static_cast<uint64_t>(item->fitness));
+    events.push_back(bits(item));
+  }
+  return TRUE;
+}
+
+static boolean score(population *p, entity *item)
+{
+  int total = 0;
+  for (int i = 0; i < 64; ++i)
+    total += ga_bit_get(static_cast<gaulbyte *>(item->chromosome[0]), i) ? 1 : 0;
+  item->fitness = total;
+  if (p->data) trace(p)->events.push_back('E');
+  return TRUE;
+}
+
+static boolean one(population *p, entity **a)
+{
+  trace(p)->events.push_back('1');
+  return ga_select_one_bestof2(p, a);
+}
+
+static boolean two(population *p, entity **a, entity **b)
+{
+  trace(p)->events.push_back('2');
+  return ga_select_two_bestof2(p, a, b);
+}
+
+static void mutation(population *p, entity *a, entity *b)
+{
+  trace(p)->events.push_back('M');
+  trace(p)->events.push_back(bits(a));
+  ga_mutate_bitstring_singlepoint(p, a, b);
+}
+
+static void crossover(population *p, entity *a, entity *b, entity *c, entity *d)
+{
+  trace(p)->events.push_back('C');
+  trace(p)->events.push_back(bits(a));
+  trace(p)->events.push_back(bits(b));
+  ga_crossover_bitstring_doublepoints(p, a, b, c, d);
+}
+
+static uint64_t evolve(int n, int generations, GArank rank, Trace *log)
+{
+  random_seed(12345678);
+  population *p = ga_genesis_bitstring(n, 1, 64, log ? generation : nullptr,
+      nullptr, nullptr, nullptr, score, ga_seed_bitstring_random, nullptr,
+      log ? one : ga_select_one_bestof2, log ? two : ga_select_two_bestof2,
+      log ? mutation : ga_mutate_bitstring_singlepoint,
+      log ? crossover : ga_crossover_bitstring_doublepoints, nullptr, log);
+  CHECK(p);
+  p->rank = rank;
+  ga_population_set_parameters(p, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE, 0.9, 0.1, 0.0);
+  CHECK(ga_evolution(p, generations) == generations);
+  uint64_t best = bits(p->entity_iarray[0]);
+  ga_extinction(p);
+  return best;
+}
+
+static void measure(int n, int gens, bool custom)
+{
+  const bool evolution = gens > 0;
+  const int repeat = evolution ? 1 : n == 16 ? 1000 : n == 100 ? 100 : 1;
+  GArank rank = custom ? rank3 : ga_rank_fitness;
+  Fixture f(n, n, counted);
+  Trace logs[2];
+  study_stats stats[2];
+  Order order[2];
+  uint64_t best[2] = {};
+  for (int i = 0; i < 2; ++i) {
+    study_reset(study_mode(i));
+    if (evolution) best[i] = evolve(n, gens, counted, &logs[i]);
+    else {
+      f.pop.data = &logs[i];
+      order[i] = f.sorted(study_mode(i));
+    }
+    stats[i] = counters();
+  }
+  CHECK(logs[0].events == logs[1].events && best[0] == best[1] && order[0] == order[1]);
+  CHECK(stats[0].sorts == stats[1].sorts);
+  f.pop.rank = rank;
+  f.pop.data = nullptr;
+  for (int pair = -1; pair < 30; ++pair) {
+    double ns[2];
+    for (int pass = 0; pass < 2; ++pass) {
+      int i = (pass + pair + 2) % 2;
+      study_reset(study_mode(i));
+      auto start = Clock::now();
+      if (evolution) {
+        uint64_t actual = evolve(n, gens, rank, nullptr);
+        ns[i] = std::chrono::duration<double, std::nano>(Clock::now()-start).count();
+        CHECK(actual == best[i]);
+      } else {
+        for (int j = 0; j < repeat; ++j) {
+          std::copy(f.ids.begin(), f.ids.end(), f.order.begin());
+          ga_population_sort(&f.pop);
+        }
+        ns[i] = std::chrono::duration<double, std::nano>(Clock::now()-start).count()/repeat;
+        CHECK(f.order == order[i]);
+      }
+      CHECK(counters().sorts == stats[i].sorts * repeat);
+      CHECK(counters().allocations == stats[i].allocations * repeat);
+    }
+    if (pair < 0) continue;
+    std::printf("%s,%s,%d,%d,%d,%.3f,%.3f,%llu,%llu,%zu,%u,%u,%u\n",
+        evolution ? "evolution" : "sort", custom ? "custom" : "default",
+        n, gens, pair, ns[0], ns[1],
+        (unsigned long long)logs[0].comparisons, (unsigned long long)logs[1].comparisons,
+        stats[1].peak, stats[1].sorts, stats[1].allocations, stats[1].fallbacks);
+    std::fflush(stdout);
+  }
+}
+
+int main(int argc, char **argv)
+{
+  contract();
+  if (argc == 1) {
+    Trace a, b;
+    study_reset(SHUFFLE);
+    evolve(100, 100, ga_rank_fitness, &a);
+    study_reset(GUARDED);
+    evolve(100, 100, ga_rank_fitness, &b);
+    CHECK(a.events == b.events);
+    return 0;
+  }
+  CHECK(argc == 2 && (!std::strcmp(argv[1], "--bench") || !std::strcmp(argv[1], "--small")));
+  std::puts("case,rank,n,generations,pair,shuffle_ns,guarded_ns,shuffle_comparisons,"
+            "guarded_comparisons,peak_bytes,sorts,allocations,fallbacks");
+  if (!std::strcmp(argv[1], "--small")) {
+    for (bool custom : {false, true}) measure(16, 100, custom);
+  } else {
+    for (int n : {16, 100, 1000, 10000})
+      for (int gens : {0, n == 100 ? 100 : 3})
+        for (bool custom : {false, true}) measure(n, gens, custom);
+  }
+}

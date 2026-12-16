@@ -1,0 +1,101 @@
+/* Independent qsort experiment. Compiled only by tests/sort/CMakeLists.txt. */
+#include "study.h"
+#include "gaul/ga_qsort.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+void shuffle_population(population *pop);
+
+typedef struct {
+  entity *item;
+  population *owner;
+  int index;
+} entry;
+
+/* Controls and measurements are per test thread. The comparator needs
+ * neither the controls nor any static pointer to the current population. */
+#ifdef _MSC_VER
+#define LOCAL __declspec(thread)
+#else
+#define LOCAL __thread
+#endif
+static LOCAL enum study_mode mode = GUARDED;
+static LOCAL study_stats stats;
+static LOCAL size_t live_bytes;
+
+GAULFUNC void study_reset(enum study_mode next)
+{
+  study_stats zero = {0};
+  stats = zero;
+  mode = next;
+}
+
+GAULFUNC void study_stats_read(study_stats *out)
+{
+  *out = stats;
+}
+
+static int rank_sign(population *pop, entity *a, entity *b)
+{
+  if (pop->rank == ga_rank_fitness)
+    return (a->fitness > b->fitness) - (a->fitness < b->fitness);
+  return pop->rank(pop, a, pop, b);
+}
+
+static int compare_entries(const void *left, const void *right)
+{
+  const entry *a = left, *b = right;
+  int sign = rank_sign(a->owner, a->item, b->item);
+  if (sign) return sign > 0 ? -1 : 1; /* GArank can return INT_MIN. */
+  return (a->index > b->index) - (a->index < b->index);
+}
+
+void sort_population(population *pop)
+{
+  int i, ordered = 1, n = pop->size;
+  entry *items;
+  size_t bytes;
+  ++stats.sorts;
+  if (mode == SHUFFLE) {
+    shuffle_population(pop);
+    return;
+  }
+  if (n < 2) return;
+
+  /* One initial pass fixes the first entry. Each further round closes
+   * the remaining interval by two. An earlier cutoff can expose a
+   * partially ordered tail, even when every survivor is correct. */
+  if ((mode != FORCE_FULL && pop->stable_size < (n - 1) / 2) ||
+      (size_t)n > SIZE_MAX / sizeof(entry))
+    goto fallback;
+  for (i = 0; i < n; ++i)
+    if (!isfinite(pop->entity_iarray[i]->fitness)) goto fallback;
+  for (i = 1; i < n; ++i)
+    if (rank_sign(pop, pop->entity_iarray[i], pop->entity_iarray[i-1]) > 0) {
+      ordered = 0;
+      break;
+    }
+  if (ordered) return;
+
+  bytes = (size_t)n * sizeof(entry);
+  items = mode == FAIL_ALLOC ? NULL : malloc(bytes);
+  if (!items) goto fallback;
+  ++stats.allocations;
+  live_bytes += bytes;
+  if (live_bytes > stats.peak) stats.peak = live_bytes;
+  for (i = 0; i < n; ++i) {
+    items[i].item = pop->entity_iarray[i];
+    items[i].owner = pop;
+    items[i].index = i;
+  }
+  qsort(items, (size_t)n, sizeof(entry), compare_entries);
+  for (i = 0; i < n; ++i) pop->entity_iarray[i] = items[i].item;
+  free(items);
+  live_bytes -= bytes;
+  return;
+
+fallback:
+  ++stats.fallbacks;
+  shuffle_population(pop);
+}
