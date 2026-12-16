@@ -354,7 +354,8 @@ GAULFUNC boolean random_boolean(void)
 
 GAULFUNC boolean random_boolean_prob(const double prob)
   {
-  return (boolean)(random_rand() <= (unsigned int)(prob*(double)RANDOM_RAND_MAX));
+  /* Consume one word even for probabilities zero and one. */
+  return (boolean)(random_rand() < prob * ((double)RANDOM_RAND_MAX + 1.0));
   }
 
 
@@ -459,8 +460,9 @@ GAULFUNC double random_double_1(void)
 
 GAULFUNC float random_float_full(void)
   {
-  return (float)( (random_rand()/RANDOM_RAND_MAX)*
-                (DBL_MAX-DBL_MIN)+DBL_MIN );
+  /* Match the positive range of random_double_full at float precision. */
+  double unit = (double)random_rand() / RANDOM_RAND_MAX;
+  return (float)(unit * ((double)FLT_MAX - FLT_MIN) + FLT_MIN);
   }
 
 
@@ -509,7 +511,7 @@ GAULFUNC float random_float_1(void)
 /**********************************************************************
   random_float_unit_uniform()
   synopsis:	Return a pseudo-random number with a uniform
-		distribution in the range 0.0=>r>1.0
+		distribution in the range [0, 1).
   parameters:
   return:
   last updated:	4 Dec 2001
@@ -517,14 +519,15 @@ GAULFUNC float random_float_1(void)
 
 GAULFUNC float random_float_unit_uniform(void)
   {
-  return ( (((float)random_rand())/(float)RANDOM_RAND_MAX) );
+  /* All 24-bit fractions are exactly representable in binary32. */
+  return (random_rand() >> 8) * (1.0f / 16777216.0f);
   }
 
 
 /**********************************************************************
   random_unit_uniform()
   synopsis:	Return a pseudo-random number with a uniform
-		distribution in the range 0.0=>r>1.0
+		distribution in the range [0, 1).
   parameters:
   return:
   last updated:	11/01/01
@@ -532,7 +535,10 @@ GAULFUNC float random_float_unit_uniform(void)
 
 GAULFUNC double random_unit_uniform(void)
   {
-  return ( (((double)random_rand())/(double)RANDOM_RAND_MAX) );
+  unsigned int word = random_rand();
+  /* Preserve the interior values used by historical GA mutation runs. */
+  if (word == RANDOM_RAND_MAX) return 1.0 - DBL_EPSILON / 2.0;
+  return (double)word / RANDOM_RAND_MAX;
   }
 
 
@@ -554,7 +560,7 @@ GAULFUNC float random_float_gaussian(const float mean, const float stddev)
  */
   do
     {
-    u = 1.0f-random_float_unit_uniform();	/* in range 0.0>u>=1.0 */
+    u = 1.0f-random_float_unit_uniform();	/* 0 < u <= 1 */
     v = 1.7156f * (0.5f - random_float_unit_uniform());	/* in range 0.8578>v>=0.8578 */
 
 /* Evaluate the quadratic form. */
@@ -569,7 +575,7 @@ GAULFUNC float random_float_gaussian(const float mean, const float stddev)
     } while ((q >= 0.27597) && ((q > 0.27846) || (v * v > -4.0 * log(u) * u * u)));
 
 /* Return ratio of P's coordinates as the normal deviate. */
-  return (float)(mean + 2.0 * stddev * v / u);	/* I'm not entirely sure why this *2.0 factor is needed! */
+  return (float)(mean + (double)stddev * v / u);
   }
 
 
@@ -585,44 +591,18 @@ GAULFUNC float random_float_gaussian(const float mean, const float stddev)
 GAULFUNC float random_float_unit_gaussian(void)
   {
   float			r, u, v, fac;
-  static boolean	set = FALSE;
-  static float		dset;
-
-  if (set)
-    {
-    set = FALSE;
-    return dset;
-    }
 
   do
     {
     u = 2.0f * random_float_unit_uniform() - 1.0f;
     v = 2.0f * random_float_unit_uniform() - 1.0f;
     r = u*u + v*v;
-    } while (r >= 1.0);
+    } while (r == 0.0 || r >= 1.0);
 
   fac = (float)sqrt(-2.0 * log(r) / r);
-  dset = v*fac;
 
   return u*fac;
   }
-
-/* The original (thread-safe) version was this: */
-#if 0
-float random_float_unit_gaussian(void)
-  {
-  float	r, u, v;
-
-  do
-    {
-    u = 2.0 * random_float_unit_uniform() - 1.0;
-    v = 2.0 * random_float_unit_uniform() - 1.0;
-    r = u*u + v*v;
-    } while (r >= 1.0);
-
-  return u*sqrt(-2.0 * log(r) / r);
-  }
-#endif
 
 
 /**********************************************************************
@@ -650,7 +630,7 @@ GAULFUNC float random_float_cauchy(void)
 
 GAULFUNC float random_float_exponential(void)
   {
-  return (float) -log(random_float_unit_uniform());
+  return (float)-log(1.0 - random_float_unit_uniform());
   }
 
 
@@ -681,7 +661,7 @@ GAULFUNC double random_gaussian(const double mean, const double stddev)
  */
   do
     {
-    u = 1.0-random_unit_uniform();	/* in range 0.0>u>=1.0 */
+    u = 1.0-random_unit_uniform();	/* 0 < u <= 1 */
     v = 1.7156 * (0.5 - random_unit_uniform());	/* in range 0.8578>v>=0.8578 */
 
 /* Evaluate the quadratic form. */
@@ -696,41 +676,8 @@ GAULFUNC double random_gaussian(const double mean, const double stddev)
     } while ((q >= 0.27597) && ((q > 0.27846) || (v * v > -4.0 * log(u) * u * u)));
 
 /* Return ratio of P's coordinates as the normal deviate. */
-  return (mean + 2.0 * stddev * v / u);	/* I'm not entirely sure why this *2.0 factor is needed! */
+  return mean + stddev * v / u;
   }
-
-
-#if 0
-/* Random number with normal distribution, average 0, deviation 1.
-   From Numerical Recipes. */
-double random_unit_gaussian(void)
-  {
-  static boolean	set = FALSE;
-  static double		dset;
-  double		fac, r, u, v;
-
-  if (!set)
-    {
-    do
-      {
-      u = 2.0 * random_unit_uniform() - 1.0;
-      v = 2.0 * random_unit_uniform() - 1.0;
-      r = u*u + v*v;
-      } while (r >= 1.0);
-
-    fac = sqrt(-2.0 * log(r) / r);
-    dset = u * fac;
-    set = TRUE;
-
-    return v * fac;
-    }
-  else
-    {
-    set = FALSE;
-    return dset;
-    }
-  }
-#endif
 
 
 /**********************************************************************
@@ -745,44 +692,18 @@ double random_unit_gaussian(void)
 GAULFUNC double random_unit_gaussian(void)
   {
   double		r, u, v, fac;
-  static boolean	set = FALSE;
-  static double		dset;
-
-  if (set)
-    {
-    set = FALSE;
-    return dset;
-    }
 
   do
     {
     u = 2.0 * random_unit_uniform() - 1.0;
     v = 2.0 * random_unit_uniform() - 1.0;
     r = u*u + v*v;
-    } while (r >= 1.0);
+    } while (r == 0.0 || r >= 1.0);
 
   fac = sqrt(-2.0 * log(r) / r);
-  dset = v*fac;
 
   return u*fac;
   }
-
-/* The original (thread-safe) version was this: */
-#if 0
-double random_unit_gaussian(void)
-  {
-  double	r, u, v;
-
-  do
-    {
-    u = 2.0 * random_unit_uniform() - 1.0;
-    v = 2.0 * random_unit_uniform() - 1.0;
-    r = u*u + v*v;
-    } while (r >= 1.0);
-
-  return u*sqrt(-2.0 * log(r) / r);
-  }
-#endif
 
 
 /**********************************************************************
@@ -810,7 +731,7 @@ GAULFUNC double random_cauchy(void)
 
 GAULFUNC double random_exponential(void)
   {
-  return -log(random_unit_uniform());
+  return -log(1.0 - random_unit_uniform());
   }
 
 
@@ -955,7 +876,7 @@ GAULFUNC boolean random_test(void)
       }
     }
   printf("Mean = %f\n", sum / NUM_SAMPLES);
-  printf("Standard deviation = %f\n", (sumsq - sum*sum/NUM_SAMPLES)/NUM_SAMPLES);
+  printf("Standard deviation = %f\n", sqrt((sumsq - sum*sum/NUM_SAMPLES)/NUM_SAMPLES));
 
   for (i=0;i<NUM_BINS;i++)
     printf("%5.3f %ld\n", i/(double)NUM_BINS, bins[i]);
@@ -985,7 +906,7 @@ GAULFUNC boolean random_test(void)
       }
     }
   printf("Mean = %f\n", sum / NUM_SAMPLES);
-  printf("Standard deviation = %f\n", (sumsq - sum*sum/NUM_SAMPLES)/NUM_SAMPLES);
+  printf("Standard deviation = %f\n", sqrt((sumsq - sum*sum/NUM_SAMPLES)/NUM_SAMPLES));
 
   for (i=0;i<NUM_BINS;i++)
     printf("%5.3f %ld\n", i/(double)NUM_BINS, bins[i]);
@@ -1015,7 +936,7 @@ GAULFUNC boolean random_test(void)
       }
     }
   printf("Mean = %f\n", sum / NUM_SAMPLES);
-  printf("Standard deviation = %f\n", (sumsq - sum*sum/NUM_SAMPLES)/NUM_SAMPLES);
+  printf("Standard deviation = %f\n", sqrt((sumsq - sum*sum/NUM_SAMPLES)/NUM_SAMPLES));
 
   for (i=0;i<NUM_BINS;i++)
     printf("%5.3f %ld\n", -5.0+10*i/(double)NUM_BINS, bins[i]);

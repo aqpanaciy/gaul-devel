@@ -1157,6 +1157,13 @@ GAULFUNC boolean ga_select_two_best(population *pop, entity **mother, entity **f
   }
 
 
+/* A zero draw maps to size, just beyond the last active parent. */
+static int linear_rank_index(int size)
+  {
+  int rank = (int)((1.0 - sqrt(random_unit_uniform())) * size);
+  return rank < size ? rank : size - 1;
+  }
+
 /**********************************************************************
   ga_select_one_linearrank()
   synopsis:	Select an entity based on linear probability
@@ -1170,10 +1177,15 @@ GAULFUNC boolean ga_select_one_linearrank(population *pop, entity **mother)
   {
 
   if (!pop) die("Null pointer to population structure passed.");
+  if (pop->orig_size < 1)
+    {
+    *mother = NULL;
+    return TRUE;
+    }
 
   pop->select_state++;
 
-  *mother = pop->entity_iarray[(int)((1.0-sqrt(random_unit_uniform()))*pop->orig_size)];
+  *mother = pop->entity_iarray[linear_rank_index(pop->orig_size)];
 
   return pop->select_state>(pop->orig_size*pop->mutation_ratio);
   }
@@ -1192,13 +1204,18 @@ GAULFUNC boolean ga_select_two_linearrank(population *pop, entity **mother, enti
   {
 
   if (!pop) die("Null pointer to population structure passed.");
+  if (pop->orig_size < 2)
+    {
+    *mother = *father = NULL;
+    return TRUE;
+    }
 
   pop->select_state++;
 
-  *mother = pop->entity_iarray[(int)((1.0-sqrt(random_unit_uniform()))*pop->orig_size)];
+  *mother = pop->entity_iarray[linear_rank_index(pop->orig_size)];
   do
     {
-    *father = pop->entity_iarray[(int)((1.0-sqrt(random_unit_uniform()))*pop->orig_size)];
+    *father = pop->entity_iarray[linear_rank_index(pop->orig_size)];
     } while (*mother == *father);
 
   return pop->select_state>(pop->orig_size*pop->crossover_ratio);

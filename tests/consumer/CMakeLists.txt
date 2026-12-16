@@ -33,11 +33,11 @@ add_test(NAME consumer COMMAND consumer)
 add_test(NAME consumer_cpp COMMAND consumer_cpp)
 add_test(NAME prng_baseline COMMAND prng_baseline)
 option(GAUL_PRNG_REGRESSIONS "Run unresolved built-in PRNG regressions" OFF)
-set(prng_cases endpoints replay empty pair reuse shuffle crowding sus sussq)
+set(prng_cases endpoints replay empty pair reuse shuffle crowding sus sussq
+    probability uniform uniform_float exponential exponential_float full full_max
+    gaussian gaussian_float polar_zero rank_one rank_mother rank_father rank_small)
 if(GAUL_PRNG_REGRESSIONS)
-  list(APPEND prng_cases probability uniform uniform_float
-       exponential exponential_float full full_max gaussian gaussian_float
-       rank_one rank_mother rank_father wide_range state state_binary)
+  list(APPEND prng_cases wide_range state state_binary)
 endif()
 foreach(case IN LISTS prng_cases)
   add_test(NAME prng_${case} COMMAND prng_regression ${case})

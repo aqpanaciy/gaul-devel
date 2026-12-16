@@ -214,6 +214,41 @@ static void linear_rank(const char *test)
     CHECK(father && father != slots[100] && father != mother);
   }
   CHECK(mother && mother != slots[100]);
+  if (strcmp(test, "rank_father") == 0) CHECK(father == slots[99]);
+  else CHECK(mother == slots[99]);
+}
+
+static void small_groups(void)
+{
+  population pop = {0};
+  entity only = {0}, *slots[] = {&only}, *mother = &only, *father = &only;
+  CHECK(ga_select_one_linearrank(&pop, &mother) && !mother);
+  CHECK(ga_select_two_linearrank(&pop, &mother, &father) && !mother && !father);
+  pop.orig_size = pop.size = 1;
+  pop.entity_iarray = slots;
+  pop.mutation_ratio = 1.0;
+  CHECK(!ga_select_one_linearrank(&pop, &mother) && mother == &only);
+  CHECK(ga_select_two_linearrank(&pop, &mother, &father) && !mother && !father);
+}
+
+static void polar_zero(void)
+{
+  /* Force the first float pair to (0.5, 0.5). The polar transform
+     must discard this pair before taking the logarithm. */
+  random_state state = random_get_state();
+  float result;
+  int i;
+  for (i = 0; i < 2; ++i) {
+    state.v[(state.j + i) % RANDOM_NUM_STATE_VALS] = 0x80000000u;
+    state.v[(state.k + i) % RANDOM_NUM_STATE_VALS] = 0;
+  }
+  random_set_state(state);
+  CHECK(random_float_unit_uniform() == 0.5f);
+  CHECK(random_float_unit_uniform() == 0.5f);
+  result = random_float_unit_gaussian();
+  CHECK(result >= -FLT_MAX && result <= FLT_MAX);
+  random_set_state(state);
+  CHECK(random_float_unit_gaussian() == result);
 }
 
 static void gaussian(int single)
@@ -230,6 +265,8 @@ static void gaussian(int single)
   fprintf(stderr, "seed 1: mean %.8g, variance %.8g\n", mean, variance);
   CHECK(mean > -0.05 && mean < 0.05);
   CHECK(variance > 0.9 && variance < 1.1);
+  before_word(RANDOM_RAND_MAX, 0);
+  CHECK((single ? random_float_gaussian(3, 0) : random_gaussian(3, 0)) == 3);
 }
 
 #define CASE(name) (strcmp(argv[1], #name) == 0)
@@ -258,6 +295,8 @@ int main(int argc, char **argv)
   else if (CASE(shuffle)) shuffle();
   else if (CASE(sus) || CASE(sussq)) weighted_parents(CASE(sussq));
   else if (CASE(crowding)) crowding();
+  else if (CASE(rank_small)) small_groups();
+  else if (CASE(polar_zero)) polar_zero();
   else if (CASE(state) || CASE(state_binary)) invalid_state(CASE(state_binary));
   else if (CASE(rank_one) || CASE(rank_mother) || CASE(rank_father)) linear_rank(argv[1]);
   else if (CASE(gaussian) || CASE(gaussian_float)) gaussian(CASE(gaussian_float));
@@ -267,18 +306,18 @@ int main(int argc, char **argv)
   } else if (CASE(full)) {
     float first = random_float_full();
     int varied = 0;
-    CHECK(first >= -FLT_MAX && first <= FLT_MAX);
+    CHECK(first >= FLT_MIN && first <= FLT_MAX);
     for (i = 0; i < 1024; ++i) {
       float f = random_float_full();
-      CHECK(f >= -FLT_MAX && f <= FLT_MAX);
+      CHECK(f >= FLT_MIN && f <= FLT_MAX);
       if (f != first) varied = 1;
     }
     CHECK(varied);
   } else if (CASE(full_max)) {
-    float f;
+    before_word(0, 0);
+    CHECK(random_float_full() == FLT_MIN);
     before_word(RANDOM_RAND_MAX, 0);
-    f = random_float_full();
-    CHECK(f >= -FLT_MAX && f <= FLT_MAX);
+    CHECK(random_float_full() == FLT_MAX);
   } else if (CASE(probability)) {
     before_word(RANDOM_RAND_MAX, 0);
     CHECK(random_boolean_prob(1.0));
@@ -286,14 +325,19 @@ int main(int argc, char **argv)
     CHECK(!random_boolean_prob(0.0));
   } else if (CASE(uniform) || CASE(uniform_float)) {
     double x;
+    before_word(0, 0);
+    x = CASE(uniform) ? random_unit_uniform() : random_float_unit_uniform();
+    CHECK(x == 0);
     before_word(RANDOM_RAND_MAX, 0);
     x = CASE(uniform) ? random_unit_uniform() : random_float_unit_uniform();
-    CHECK(x >= 0 && x < 1);
+    CHECK(x > 0.999 && x < 1);
   } else if (CASE(exponential) || CASE(exponential_float)) {
-    double x;
-    before_word(0, 0);
-    x = CASE(exponential) ? random_exponential() : random_float_exponential();
-    CHECK(x >= 0 && x <= DBL_MAX);
+    for (i = 0; i < 2; ++i) {
+      double x;
+      before_word(i ? RANDOM_RAND_MAX : 0, 0);
+      x = CASE(exponential) ? random_exponential() : random_float_exponential();
+      CHECK(x >= 0 && x <= DBL_MAX);
+    }
   } else return EXIT_FAILURE;
   return EXIT_SUCCESS;
 }

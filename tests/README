@@ -170,8 +170,8 @@ Copy all 240 bytes immediately into an aligned random_state. The layout
 is native and does not define a portable file format.
 
 The test checks integer and floating-point bounds and replays both unit
-Gaussian functions after an odd call count. Each computes a spare value
-but never sets its cache flag in the active implementation. Compare
+Gaussian functions after an odd call count. Neither function caches a
+second sample outside the saved generator state. Compare
 Gaussian results within one build to allow for different math libraries.
 The S-Lang script checks the seed, first word and state length. Its string
 binding cannot safely round-trip a binary snapshot with embedded zeros.
@@ -199,7 +199,7 @@ and non-recovering UBSan. Reuse the flags from ci/verify.py on Linux.
     cmake --build build/prng-san/client
     ctest --test-dir build/prng-san/client -L builtin_prng --output-on-failure
 
-The strict suite has 24 cases including nine mandatory checks. Use UBSan
+The strict suite has 26 cases including 23 mandatory checks. Use UBSan
 for prng_wide_range, which can return plausible values despite overflow.
 
   8.2  Mandatory cases empty, pair, reuse and shuffle check the input is
@@ -210,14 +210,26 @@ for prng_wide_range, which can return plausible values despite overflow.
        This reduced struggle_dc uses constant fitness and seed 0.
        sus and sussq give just one parent a positive fitness and check
        that the weight follows its rank through the shuffle.
-  8.3  probability, uniform and exponential endpoints, full float range,
-       Gaussian scale and linear rank selection. The rank tests allocate
-       one extra slot outside the active group to detect index N safely.
+  8.3  Mandatory cases cover probability, uniform and exponential endpoints,
+       the positive float range [FLT_MIN, FLT_MAX], Gaussian scale and
+       linear rank selection. The rank tests allocate one extra slot
+       outside the active group to detect index N safely. rank_small also
+       checks selection with zero or one available parent.
+       polar_zero forces two exact float midpoints and checks that the
+       polar transform discards the zero radius before evaluating log.
        Gaussian tests use seed 1 and 65536 draws. The broad bounds on
        mean and variance detect a scale error across math libraries.
   8.4  wide_range calls random_int_range(INT_MIN, INT_MAX) under UBSan.
   8.5  state and state_binary require invalid indices to leave the entire
        stream unchanged. No draw is made with an invalid index.
+
+The raw stream is unchanged. Both unit uniform functions return values
+in [0, 1). The double version keeps historical interior values and maps
+the largest word to the representable double immediately below 1.
+The float version uses the high 24 bits. Each probability test consumes
+one word even at probability 0 or 1. Exponential samples use -log(1-U).
+Corrected distributions can change derived samples for the same seed.
+test_prng now reports the square root of the variance as standard deviation.
 
 OneMax trace
 ------------

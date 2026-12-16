@@ -93,11 +93,14 @@ GAULFUNC random_state	random_get_state(void);
 GAULFUNC void	random_set_state(random_state state);
 
 GAULFUNC boolean	random_boolean(void);
+/* Consume one word. Probabilities 0 and 1 are exact. */
 GAULFUNC boolean	random_boolean_prob(const double prob);
 
 GAULFUNC unsigned int	random_int(const unsigned int max);
 GAULFUNC int	random_int_range(const int min, const int max);
 
+/* Both precisions use [0, 1) for unit_uniform and positive normalized
+   limits for *_full. The Gaussian scale parameter is standard deviation. */
 GAULFUNC double	random_double_full(void);
 GAULFUNC double	random_double(const double max);
 GAULFUNC double	random_double_range(const double min, const double max);

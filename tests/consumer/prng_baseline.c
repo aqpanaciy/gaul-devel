@@ -51,9 +51,9 @@ static void check_ranges(unsigned int seed)
     n = random_int_range(-11, 7);
     CHECK(n >= -11 && n < 7);
     d = random_unit_uniform();
-    CHECK(d >= 0.0 && d <= 1.0);
+    CHECK(d >= 0.0 && d < 1.0);
     f = random_float_unit_uniform();
-    CHECK(f >= 0.0f && f <= 1.0f);
+    CHECK(f >= 0.0f && f < 1.0f);
     d = random_double_range(-4.0, 3.0);
     CHECK(d >= -4.0 && d <= 3.0);
     f = random_float_range(-4.0f, 3.0f);
