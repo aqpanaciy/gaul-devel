@@ -32,53 +32,7 @@
 #ifndef GA_SIMILARITY_H_INCLUDED
 #define GA_SIMILARITY_H_INCLUDED
 
-/*
- * Includes
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
-
-/*
- * Deprecated Prototypes
- */
-boolean	ga_compare_genome(population *pop, entity *alpha, entity *beta);
-double	ga_genome_euclidean_similarity(population *pop, entity *alpha, entity *beta);
-int	ga_count_match_alleles(const int length, const int *alpha, const int *beta);
-double	ga_genome_hamming_similarity(population *pop, entity *alpha, entity *beta);
-
-/*
- * Prototypes.
- */
-GAULFUNC double	ga_similarity_bitstring_tanimoto(const population *pop,
-                                  const entity *alpha, const entity *beta);
-GAULFUNC double	ga_similarity_bitstring_dice(const population *pop,
-                                  const entity *alpha, const entity *beta);
-GAULFUNC double	ga_similarity_bitstring_hamming(const population *pop,
-                                  const entity *alpha, const entity *beta);
-GAULFUNC double	ga_similarity_bitstring_euclidean(const population *pop,
-                                  const entity *alpha, const entity *beta);
-GAULFUNC double	ga_similarity_bitstring_cosine(const population *pop,
-                                  const entity *alpha, const entity *beta);
-
-GAULFUNC int ga_similarity_bitstring_count_1_alleles( const population *pop,
-                                      const entity *alpha, const int chromosomeid );
-GAULFUNC int ga_similarity_bitstring_count_match_alleles( const population *pop,
-                                      const entity *alpha, const entity *beta,
-                                      const int chromosomeid );
-GAULFUNC int ga_similarity_bitstring_count_and_alleles( const population *pop,
-                                      const entity *alpha, const entity *beta,
-                                      const int chromosomeid );
-GAULFUNC int ga_similarity_integer_count_match_alleles( const population *pop,
-                                      const entity *alpha, const entity *beta,
-                                      const int chromosomeid );
-
-GAULFUNC double	ga_similarity_double_tanimoto(const population *pop,
-                                  const entity *alpha, const entity *beta);
-GAULFUNC double	ga_similarity_double_dice(const population *pop,
-                                      const entity *alpha, const entity *beta);
-GAULFUNC double	ga_similarity_double_cosine(const population *pop,
-                                      const entity *alpha, const entity *beta);
-GAULFUNC int ga_similarity_double_count_match_alleles( const population *pop,
-                                      const entity *alpha, const entity *beta,
-                                      const int chromosomeid );
 
 #endif	/* GA_SIMILARITY_H_INCLUDED */

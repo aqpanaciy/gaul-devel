@@ -66,6 +66,7 @@
  **********************************************************************/
 
 #include "gaul/avltree.h"
+#include "gaul/memory_chunks.h"
 #include <inttypes.h>
 
 /*

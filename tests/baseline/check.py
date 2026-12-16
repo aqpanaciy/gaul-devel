@@ -1,6 +1,8 @@
 """Compare a captured directory to the named 0.1851-0 baseline."""
 import argparse
 import hashlib
+import re
+from collections import Counter
 from pathlib import Path
 
 
@@ -35,10 +37,35 @@ def fingerprints(folder):
     return result
 
 
+def compare_headers(target, reference, candidate, expected, actual):
+    """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
+    for key in ("headers.txt", "layout.txt", "declarations.txt"):
+        data = (reference / key).read_bytes()
+        if sha(data) != expected[key]:
+            raise SystemExit("Incorrect 0.1851 reference for " + key)
+        lines = data.decode().splitlines()
+        if key == "headers.txt" and target == "autotools":
+            lines.append("gaul/ga_search.h")
+        if key == "declarations.txt":
+            # The baseline captures use non-MPI builds.
+            mpi = re.compile(r"\bga_population_(send_by_mask|send_every|append_receive|"
+                             r"new_receive|receive|send|send_all)\(")
+            lines = [line for line in lines if not mpi.search(line)]
+            if target.startswith("msvc-"):
+                lines = [line.replace("__declspec (dllimport) typedef void (*log_func)",
+                                      "typedef void (*log_func)") for line in lines]
+        # Moving prototypes and types changes their order. Keep multiplicity,
+        # complete signatures, and every named field offset and enum value.
+        expected[key] = Counter(lines)
+        actual[key] = Counter((candidate / key).read_text().splitlines())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target")
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--reference", type=Path,
+                        help="compare 0.1852 headers against this original 0.1851 capture")
     args = parser.parse_args()
     expected = {}
     for line in Path(__file__).with_name("expected.tsv").read_text().splitlines():
@@ -48,10 +75,18 @@ def main():
     if not expected:
         parser.error("Unknown target " + args.target)
     actual = fingerprints(args.folder)
+    if args.reference:
+        if args.target == "slang":
+            parser.error("S-Lang trajectories have no header inventory")
+        compare_headers(args.target, args.reference, args.folder, expected, actual)
     failures = 0
     for key in sorted(expected.keys() | actual.keys()):
         if expected.get(key) != actual.get(key):
-            print(key, "expected", expected.get(key), "got", actual.get(key))
+            if isinstance(expected.get(key), Counter):
+                print(key, "missing", expected[key] - actual[key],
+                      "added", actual[key] - expected[key])
+            else:
+                print(key, "expected", expected.get(key), "got", actual.get(key))
             failures += 1
     if failures:
         raise SystemExit(1)

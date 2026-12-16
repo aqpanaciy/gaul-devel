@@ -32,15 +32,7 @@
 #ifndef GA_RANDOMSEARCH_H_INCLUDED
 #define GA_RANDOMSEARCH_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-GAULFUNC int ga_random_search(population *pop, entity *initial, const int max_iterations);
-
 #endif	/* GA_RANDOMSEARCH_H_INCLUDED */
-

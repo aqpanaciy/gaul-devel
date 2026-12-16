@@ -49,7 +49,9 @@
 /*
  * Private prototypes.
  */
+GAUL_BEGIN_DECLS
 void	sort_population(population *pop);
 boolean	ga_qsort_test(void);
+GAUL_END_DECLS
 
 #endif	/* GA_QSORT_H_INCLUDED */

@@ -23,7 +23,9 @@ static int local_gaul_dll(void)
 int main(void)
 {
   gaulbyte data[16] = {0};
-  uint32_t word;
+  uint32_t word, repeated;
+  double unit;
+  unsigned char snapshot[2512];
   ga_mt19937 *rng;
 #ifdef _WIN32
   if (!local_gaul_dll()) {
@@ -34,7 +36,14 @@ int main(void)
   random_init();
   rng = ga_mt19937_create(5489u);
   if (!rng) return 1;
-  if (!ga_mt19937_next(rng, &word) || word != 3499211612u) {
+  if (!ga_mt19937_next(rng, &word) || word != 3499211612u ||
+      !ga_mt19937_seed(rng, 5489u) ||
+      ga_mt19937_state_size() != sizeof snapshot ||
+      !ga_mt19937_export(rng, snapshot, sizeof snapshot) ||
+      !ga_mt19937_bounded(rng, 17, &word) || word >= 17 ||
+      !ga_mt19937_uniform(rng, &unit) || !(unit >= 0.0 && unit < 1.0) ||
+      !ga_mt19937_import(rng, snapshot, sizeof snapshot) ||
+      !ga_mt19937_bounded(rng, 17, &repeated) || repeated != word) {
     ga_mt19937_destroy(rng);
     return 1;
   }

@@ -32,25 +32,7 @@
 #ifndef GA_SIMPLEX_H_INCLUDED
 #define GA_SIMPLEX_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-GAULFUNC void ga_population_set_simplex_parameters( population		*pop,
-					const int		dimensions,
-					const double		step,
-                                        const GAto_double	to_double,
-                                        const GAfrom_double	from_double);
-GAULFUNC int ga_simplex( population              *pop,
-		entity                  *initial,
-	        const int               max_iterations );
-GAULFUNC int ga_simplex_double( population              *pop,
-		entity                  *initial,
-	        const int               max_iterations );
-
 #endif	/* GA_SIMPLEX_H_INCLUDED */
-

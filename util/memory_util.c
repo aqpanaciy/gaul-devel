@@ -99,6 +99,8 @@
  **********************************************************************/
 
 #include "gaul/memory_util.h"
+#include "gaul/avltree.h"
+#include "gaul/memory_chunks.h"
 
 /*
  * The memory table structure.

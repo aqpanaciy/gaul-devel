@@ -47,6 +47,7 @@
  **********************************************************************/
 
 #include "gaul/linkedlist.h"
+#include "gaul/memory_chunks.h"
 
 #ifdef LINKEDLIST_COMPILE_MAIN
 #include <stdio.h>

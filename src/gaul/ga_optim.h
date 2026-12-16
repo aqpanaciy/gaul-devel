@@ -33,52 +33,7 @@
 #ifndef GA_OPTIM_H_INCLUDED
 #define GA_OPTIM_H_INCLUDED
 
-/*
- * Includes
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-#ifdef HAVE_MPI
-#include <mpi.h>
-#endif
-
-/*
- * Callback function prototype.
- */
-typedef void    (*GAspecificmutate)(int chromo, int point, int *data);
-
-/*
- * Prototypes
- */
-GAULFUNC void	 ga_attach_mpi_slave( population *pop );
-GAULFUNC void	 ga_detach_mpi_slaves(void);
-
-GAULFUNC int	ga_evolution(	population		*pop,
-			const int		max_generations );
-GAULFUNC int	ga_evolution_mp(	population		*pop,
-			const int		max_generations );
-GAULFUNC int	ga_evolution_mpi(	population		*pop,
-			const int		max_generations );
-GAULFUNC int	ga_evolution_forked(	population		*pop,
-			const int		max_generations );
-GAULFUNC int	ga_evolution_threaded(	population		*pop,
-			const int		max_generations );
-GAULFUNC int	ga_evolution_steady_state(	population		*pop,
-			const int		max_iterations );
-GAULFUNC int	ga_evolution_archipelago( const int num_pops,
-                        population              **pops,
-                        const int               max_generations );
-GAULFUNC int	ga_evolution_archipelago_forked( const int num_pops,
-                        population              **pops,
-                        const int               max_generations );
-GAULFUNC int	ga_evolution_archipelago_threaded( const int num_pops,
-                        population              **pops,
-                        const int               max_generations );
-GAULFUNC int	ga_evolution_archipelago_mp( const int num_pops,
-                        population              **pops,
-                        const int               max_generations );
-GAULFUNC int	ga_evolution_archipelago_mpi( const int num_pops,
-                        population              **pops,
-                        const int               max_generations );
-
-#endif	/* GA_OPTIM_H */
+#endif	/* GA_OPTIM_H_INCLUDED */

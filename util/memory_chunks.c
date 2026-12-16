@@ -55,6 +55,7 @@
  **********************************************************************/
 
 #include "gaul/memory_chunks.h"
+#include "gaul/avltree.h"
 
 /* MEMORY_ALIGN_SIZE should be set in gaul_config.h */
 

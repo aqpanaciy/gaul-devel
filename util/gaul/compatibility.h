@@ -68,6 +68,8 @@
 
 #include "gaul/memory_util.h"
 
+GAUL_BEGIN_DECLS
+
 /*
  * Debugging
  */
@@ -188,6 +190,8 @@ GAULFUNC void sincos( double radians, double *s, double *c );
 #if !defined(HAVE_GETHOSTNAME)
 GAULFUNC int gethostname(char *name, size_t len);
 #endif
+
+GAUL_END_DECLS
 
 #endif /* COMPATIBILITY_H_INCLUDED */
 

@@ -32,26 +32,7 @@
 #ifndef GA_GRADIENT_H_INCLUDED
 #define GA_GRADIENT_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-GAULFUNC void ga_population_set_gradient_parameters( population		*pop,
-                                        const GAto_double	to_double,
-                                        const GAfrom_double	from_double,
-                                        const GAgradient	gradient,
-					const int		dimensions,
-					const double		step_size);
-GAULFUNC int ga_steepestascent(    population              *pop,
-		entity                  *initial,
-	        const int               max_iterations );
-GAULFUNC int ga_steepestascent_double(    population              *pop,
-		entity                  *initial,
-	        const int               max_iterations );
-
 #endif	/* GA_GRADIENT_H_INCLUDED */
-

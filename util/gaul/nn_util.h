@@ -55,6 +55,8 @@
 #include "gaul/memory_util.h"
 #include "gaul/random_util.h"
 
+GAUL_BEGIN_DECLS
+
 /*
  * The NN layer data structure.  This is used to represent a single
  * layer of neurons.
@@ -174,6 +176,8 @@ GAULFUNC void	NN_define_predict_data(int ndata, float **data);
 GAULFUNC int	NN_read_fingerprint_binary_header(FILE *fp);
 GAULFUNC int	NN_read_data(char *fname, float ***data, char ***labels, int *num_data, int *max_data);
 GAULFUNC void	NN_read_prop(char *fname, float ***data, char ***labels, int *num_prop, int *num_data, int *dimensions);
+
+GAUL_END_DECLS
 
 #endif /* NN_UTIL_H_INCLUDED */
 

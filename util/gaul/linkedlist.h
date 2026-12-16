@@ -36,6 +36,8 @@
 
 #include "gaul/memory_util.h"
 
+GAUL_BEGIN_DECLS
+
 /*
  * Type definitions.
  */
@@ -176,6 +178,8 @@ GAULFUNC boolean linkedlist_test(void);
 #define g_slist_next(X)			((X)?(((SLList *)(X))->next):NULL)
 
 #endif
+
+GAUL_END_DECLS
 
 #endif /* LINKEDLIST_H_INCLUDED */
 

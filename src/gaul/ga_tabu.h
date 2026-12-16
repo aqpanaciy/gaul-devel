@@ -32,36 +32,7 @@
 #ifndef GA_TABU_H_INCLUDED
 #define GA_TABU_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-GAULFUNC boolean ga_tabu_check_integer(  population      *pop,
-                  entity          *putative,
-                  entity          *tabu);
-GAULFUNC boolean ga_tabu_check_boolean(  population      *pop,
-                  entity          *putative,
-                  entity          *tabu);
-GAULFUNC boolean ga_tabu_check_char(  population      *pop,
-                  entity          *putative,
-                  entity          *tabu);
-GAULFUNC boolean ga_tabu_check_double(  population      *pop,
-                  entity          *putative,
-                  entity          *tabu);
-GAULFUNC boolean ga_tabu_check_bitstring(  population      *pop,
-                  entity          *putative,
-                  entity          *tabu);
-GAULFUNC void ga_population_set_tabu_parameters( population              *pop,
-                      GAtabu_accept           tabu_accept,
-                      const int               list_length,
-                      const int               search_count);
-GAULFUNC int ga_tabu(    population              *pop,
-		entity                  *initial,
-	        const int               max_iterations );
-
 #endif	/* GA_TABU_H_INCLUDED */
-

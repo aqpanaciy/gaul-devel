@@ -45,6 +45,7 @@
  **********************************************************************/
 
 #include "gaul/ga_optim.h"
+#include "gaul/ga_core.h"
 
 /*
  * Here is a kludge.

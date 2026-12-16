@@ -45,6 +45,8 @@
 #include <mpi.h>
 #endif
 
+GAUL_BEGIN_DECLS
+
 /*
  * Constants
  */
@@ -113,6 +115,8 @@ GAULFUNC void plog( const enum log_level_type level, const char *format, ... );
 #ifdef HAVE_SLANG
 GAULFUNC void	log_wrapper(int *level, char *message);
 #endif
+
+GAUL_END_DECLS
 
 #endif /* LOG_UTIL_H_INCLUDED */
 

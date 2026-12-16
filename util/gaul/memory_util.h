@@ -41,8 +41,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "gaul/memory_chunks.h"
-#include "gaul/avltree.h"
+GAUL_BEGIN_DECLS
 
 /*
  * Debugging.
@@ -216,6 +215,8 @@ GAULFUNC void	*s_realloc_safe(void*, size_t, const char*, const char*, const int
 GAULFUNC char	*s_strdup_safe(const char*, const char*, const char*, const int);
 GAULFUNC char	*s_strndup_safe(const char*, size_t, const char*, const char*, const int);
 GAULFUNC void	s_free_safe(void*, const char*, const char*, const int);
+
+GAUL_END_DECLS
 
 #endif
 

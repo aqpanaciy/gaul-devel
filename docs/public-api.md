@@ -1,0 +1,101 @@
+# Public headers for GAUL 0.1852
+
+Include `<gaul.h>` from C or C++. With the CMake installation, link to
+`GAUL::gaul`. This supplies the platform configuration, DLL import settings
+and libraries for enabled features. With Autotools, link the libraries shown
+in the [function inventory](../tests/consumer/api.tsv). Neural networks use
+libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
+
+## Header ownership
+
+* `src/gaul.h` declares the callbacks, open structures and evolutionary API,
+  including evolution drivers, chromosomes, bit strings, searches, similarity
+  and S-Lang registration. Previous algorithm headers include this header.
+  Each function has one declaration. The old `gaul/ga_search.h` supplies
+  historical macros such as ALPHA and BETA only. Include it explicitly to
+  avoid exposing those macros to every client.
+* The utility headers under `gaul/` own their declarations and support
+  direct inclusion with C linkage. The umbrella includes those headers,
+  including `nn_util.h`, `timer_util.h` and `mt19937.h`. Use the narrow
+  headers when only one utility is needed.
+* `gaul/ga_core.h` and `gaul/ga_qsort.h` still declare library helpers.
+  Code relying on accidental visibility of `gaul_population_fill`,
+  `sort_population` or `ga_qsort_test` must explicitly include their header.
+  These helpers have no Windows DLL exports. Use `ga_population_sort`
+  for public sorting.
+* The generated configuration and Windows configuration select the ABI.
+  Keep clients within a single toolchain, architecture and feature set.
+  In particular MSVC x64 and MinGW-w64 x64 have different population sizes.
+
+## Reading the inventory
+
+The 597 rows cover functions declared by GAUL's installed headers, including
+platform substitutes. The header column is relative to include/gaul except
+for gaul.h itself. Source names refer to src/ or util/. The last four
+columns record **default** dynamic exports. A dash means no export in that
+configuration. The Autotools column identifies the exporting library.
+The inventory excludes macros, callback typedefs and private static functions.
+
+| Status | Count | Contract |
+|---|---:|---|
+| public | 515 | Common API available in all five reference installations |
+| mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
+| mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
+| openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
+| platform | 24 | Platform or compiler substitutes, including functions that may instead be macros or supplied by libc |
+| internal | 12 | Implementation helpers, including the functions behind memory and logging macros |
+| obsolete | 10 | Historical declarations with no active definition in the checked builds |
+
+The obsolete entries cover four genome comparisons, four list sorting
+functions, `mem_chunk_check_all_bounds_mimic` and `memory_set_pnt_label`.
+They remain declared for source compatibility. Avoid calling them.
+The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLED.
+The S-Lang wrappers cover logging, timers and random numbers.
+`ga_intrinsic_sladd` has a stub when S-Lang is disabled.
+
+MSVC exports 546 names and MinGW-w64 exports 543. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 547
+names by default, 554 with MPI alone and 560 with S-Lang alone. The three
+default Autotools libraries export 307, 191 and 49 names respectively.
+Use the same MPI compiler wrapper and launcher for both library and client,
+as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
+automatic discovery can load both implementations into one process.
+
+## Reproducing the checks
+
+The installed consumer project compiles each of 30 API and compatibility
+headers twice in a single C translation unit and again in C++. It also
+compiles aggregate orders in both languages and links C++ references from
+the inventory through the umbrella and both header orders. The C consumer
+calls all nine MT19937 functions. Run `ci/verify.py` as described in INSTALL.
+
+For the binary comparison, follow the [baseline setup](baseline-0.1851.md).
+Use the current probe scripts with the same extracted 0.1851-0 source tree
+for both captures. Set OLD and NEW to the installed reference and candidate
+prefixes. D must be a fresh scratch directory. For Linux CMake run the following commands.
+
+```sh
+python3 -B tests/baseline/capture.py --source "$SRC" --prefix "$OLD" --out "$D/old"
+python3 -B tests/baseline/capture.py --source "$SRC" --prefix "$NEW" --out "$D/new"
+python3 -B tests/baseline/check.py cmake "$D/old"
+python3 -B tests/baseline/check.py cmake "$D/new" --reference "$D/old"
+python3 -B tests/baseline/replay.py "$D/old/build" "$OLD" "$NEW" "$D/replay"
+```
+
+For Autotools pass `--autotools` to both captures and use target `autotools`.
+For Windows use `msvc-x86`, `msvc-x64` or `mingw-x64` and the corresponding
+capture flags. Use the separate MinGW reference from the baseline report.
+
+The strict baseline remains unchanged. The optional comparison authenticates
+the reference files against their recorded hashes, then compares declarations
+and layout entries with multiplicity independent of order. It accounts for
+the MPI guard, the removal of the DLL attribute from the MSVC log_func
+typedef since the tag, and the addition of ga_search.h to Autotools.
+The historical Autotools installation of gaul_config_win.h is retained.
+All export and trajectory hashes, offsets, enum values and signature text
+outside these changes must match.
+
+Replay copies the original executables into a new directory. It writes
+POPULATION 004, ENTITY 001, native random_state and portable MT19937
+snapshots with the old library and reads them with both installations
+without recompiling. Native records are only tested within one ABI.

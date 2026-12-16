@@ -39,6 +39,7 @@
  **********************************************************************/
 
 #include "gaul/ga_de.h"
+#include "gaul/ga_core.h"
 
 /**********************************************************************
   ga_population_set_differentialevolution_parameters()

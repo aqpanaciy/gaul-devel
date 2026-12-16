@@ -33,61 +33,7 @@
 #ifndef GA_CHROMO_H_INCLUDED
 #define GA_CHROMO_H_INCLUDED
 
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-GAULFUNC boolean ga_chromosome_integer_allocate(population *pop, entity *embryo);
-GAULFUNC void ga_chromosome_integer_deallocate(population *pop, entity *corpse);
-GAULFUNC void ga_chromosome_integer_replicate( const population *pop,
-                                      entity *parent, entity *child,
-                                      const int chromosomeid );
-GAULFUNC unsigned int ga_chromosome_integer_to_bytes(const population *pop, entity *joe,
-                                     gaulbyte **bytes, unsigned int *max_bytes);
-GAULFUNC void ga_chromosome_integer_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
-GAULFUNC char *ga_chromosome_integer_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
-
-GAULFUNC boolean ga_chromosome_boolean_allocate(population *pop, entity *embryo);
-GAULFUNC void ga_chromosome_boolean_deallocate(population *pop, entity *corpse);
-GAULFUNC void ga_chromosome_boolean_replicate( const population *pop,
-                                      entity *parent, entity *child,
-                                      const int chromosomeid );
-GAULFUNC unsigned int ga_chromosome_boolean_to_bytes(const population *pop, entity *joe,
-                                    gaulbyte **bytes, unsigned int *max_bytes);
-GAULFUNC void ga_chromosome_boolean_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
-GAULFUNC char *ga_chromosome_boolean_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
-
-GAULFUNC boolean ga_chromosome_double_allocate(population *pop, entity *embryo);
-GAULFUNC void ga_chromosome_double_deallocate(population *pop, entity *corpse);
-GAULFUNC void ga_chromosome_double_replicate( const population *pop,
-                                      entity *parent, entity *child,
-                                      const int chromosomeid );
-GAULFUNC unsigned int ga_chromosome_double_to_bytes(const population *pop, entity *joe,
-                                    gaulbyte **bytes, unsigned int *max_bytes);
-GAULFUNC void ga_chromosome_double_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
-GAULFUNC char *ga_chromosome_double_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
-
-GAULFUNC boolean ga_chromosome_char_allocate(population *pop, entity *embryo);
-GAULFUNC void ga_chromosome_char_deallocate(population *pop, entity *corpse);
-GAULFUNC void ga_chromosome_char_replicate( const population *pop,
-                                      entity *parent, entity *child,
-                                      const int chromosomeid );
-GAULFUNC unsigned int ga_chromosome_char_to_bytes(const population *pop, entity *joe,
-                                    gaulbyte **bytes, unsigned int *max_bytes);
-GAULFUNC void ga_chromosome_char_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
-GAULFUNC char *ga_chromosome_char_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
-
-GAULFUNC boolean ga_chromosome_bitstring_allocate(population *pop, entity *embryo);
-GAULFUNC void ga_chromosome_bitstring_deallocate(population *pop, entity *corpse);
-GAULFUNC void ga_chromosome_bitstring_replicate( const population *pop, entity *parent, entity *child, const int chromosomeid );
-GAULFUNC unsigned int ga_chromosome_bitstring_to_bytes(const population *pop, entity *joe, gaulbyte **bytes, unsigned int *max_bytes);
-GAULFUNC void ga_chromosome_bitstring_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
-GAULFUNC char *ga_chromosome_bitstring_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
-
-GAULFUNC boolean ga_chromosome_list_allocate(population *pop, entity *embryo);
-GAULFUNC void ga_chromosome_list_deallocate(population *pop, entity *corpse);
-GAULFUNC void ga_chromosome_list_replicate( const population *pop, entity *parent, entity *child, const int chromosomeid );
-GAULFUNC unsigned int ga_chromosome_list_to_bytes(const population *pop, entity *joe, gaulbyte **bytes, unsigned int *max_bytes);
-GAULFUNC void ga_chromosome_list_from_bytes( const population *pop, entity *joe, gaulbyte *bytes );
-GAULFUNC char *ga_chromosome_list_to_string( const population *pop, const entity *joe, char *text, size_t *textlen);
-
 #endif /* GA_CHROMO_H_INCLUDED */
-

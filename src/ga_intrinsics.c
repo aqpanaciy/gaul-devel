@@ -43,6 +43,7 @@
  **********************************************************************/
 
 #include "gaul/ga_intrinsics.h"
+#include "gaul/ga_core.h"
 
 #ifdef HAVE_SLANG
 

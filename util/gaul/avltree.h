@@ -40,6 +40,8 @@
 #include "gaul/compatibility.h"
 #include "gaul/memory_util.h"
 
+GAUL_BEGIN_DECLS
+
 /*
  * Define datatype for AVL keys.
  */
@@ -89,5 +91,7 @@ GAULFUNC void		avltree_diagnostics(void);
 #ifndef AVLTREE_COMPILE_MAIN
 GAULFUNC boolean		avltree_test(void);
 #endif
+
+GAUL_END_DECLS
 
 #endif /* AVLTREE_H_INCLUDED */

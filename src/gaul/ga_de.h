@@ -32,24 +32,7 @@
 #ifndef GA_DE_H_INCLUDED
 #define GA_DE_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-
-GAULFUNC void ga_population_set_differentialevolution_parameters( population *pop,
-                                                         const ga_de_strategy_type strategy,
-                                                         const ga_de_crossover_type crossover,
-                                                         const int num_perturbed,
-                                                         const double weighting_min,
-                                                         const double weighting_max,
-                                                         const double crossover_factor );
-GAULFUNC int ga_differentialevolution(    population              *pop,
-	        const int               max_generations );
-
 #endif	/* GA_DE_H_INCLUDED */
-

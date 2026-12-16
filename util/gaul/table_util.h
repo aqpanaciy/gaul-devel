@@ -40,6 +40,8 @@
 
 #include "gaul/memory_util.h"
 
+GAUL_BEGIN_DECLS
+
 typedef struct TableStruct_t
   {
   vpointer              *data;
@@ -84,6 +86,8 @@ GAULFUNC void		table_diagnostics(void);
 #ifndef TABLE_COMPILE_MAIN
 GAULFUNC boolean	table_test(void);
 #endif
+
+GAUL_END_DECLS
 
 #endif /* TABLE_UTIL_H_INCLUDED */
 

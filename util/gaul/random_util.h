@@ -44,6 +44,8 @@
 #include <string.h>
 #include <time.h>
 
+GAUL_BEGIN_DECLS
+
 /*
  * Debugging.
  */
@@ -156,6 +158,8 @@ GAULFUNC double	random_double_range_wrapper(double *min, double *max);
 GAULFUNC double	random_gaussian_wrapper(double *mean, double *stddev);
 
 #endif	/* HAVE_SLANG */
+
+GAUL_END_DECLS
 
 #endif	/* RANDOM_UTIL_H_INCLUDED */
 

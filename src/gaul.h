@@ -44,10 +44,6 @@
 				   This also includes a platform-
 				   specific configuration file. */
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 /*
  * Portable programming utilities.
  */
@@ -58,11 +54,28 @@ extern "C" {
 #include "gaul/random_util.h"        /* For PRNGs. */
 #include "gaul/mt19937.h"
 #include "gaul/table_util.h"         /* Handling unique integer ids. */
+#include "gaul/avltree.h"
+#include "gaul/memory_chunks.h"
+#include "gaul/nn_util.h"
+#include "gaul/timer_util.h"
 
+#ifdef HAVE_LIMITS_H
+#include <limits.h>
+#endif
+#include <math.h>
+#include <sys/types.h>
+#ifdef HAVE_SYS_WAIT_H
+#include <sys/wait.h>
+#endif
+#ifdef HAVE_SLANG
+#include <slang.h>
+#endif
+
+GAUL_BEGIN_DECLS
 
 /**********************************************************************
  * Forward declarations.
- * (These datatypes are actually declared in src/gaul/ga_core.h)
+ * The public layouts follow the callback types below.
  **********************************************************************/
 
 /* The entity datatype stores single individuals. */
@@ -212,6 +225,346 @@ typedef double	(*GAgradient)(population *pop, entity *entity, double *darray, do
 typedef boolean	(*GAscan_chromosome)(population *pop, entity *entity, int enumeration_num);
 typedef double	(*GAcompare)(population *pop, entity *alpha, entity *beta);
 
+typedef void (*GAspecificmutate)(int chromo, int point, int *data);
+
+/*
+ * Debugging
+ */
+#ifndef GA_DEBUG
+# ifdef DEBUG
+#  define GA_DEBUG	DEBUG
+# else
+#  define GA_DEBUG	0
+# endif
+#endif
+
+/*
+ * Specification of number of processes used in
+ * multiprocess functions.
+ */
+#ifndef GA_NUM_PROCESSES_ENVVAR_STRING
+#define GA_NUM_PROCESSES_ENVVAR_STRING  "GAUL_NUM_PROCESSES"
+#endif
+
+#ifndef GA_DEFAULT_NUM_PROCESSES
+#define GA_DEFAULT_NUM_PROCESSES        8
+#endif
+
+/*
+ * Specification of number of threads used in
+ * multithreaded functions.
+ */
+#ifndef GA_NUM_THREADS_ENVVAR_STRING
+#define GA_NUM_THREADS_ENVVAR_STRING	"GAUL_NUM_THREADS"
+#endif
+
+#ifndef GA_DEFAULT_NUM_THREADS
+#define GA_DEFAULT_NUM_THREADS		4
+#endif
+
+/*
+ * Whether simple statistics should be dumped to disk.
+ */
+#ifndef GA_WRITE_STATS
+# if GA_DEBUG > 1
+#  define GA_WRITE_STATS	TRUE
+# else
+#  define GA_WRITE_STATS	FALSE
+# endif
+#endif
+
+/*
+ * Compilation constants.
+ */
+#define GA_BOLTZMANN_FACTOR	(1.38066e-23)
+#define GA_TINY_DOUBLE		(1.0e-9)
+
+/*
+ * MPI message tags.
+ */
+#define GA_TAG_NULL			0
+
+#define GA_TAG_NUMENTITIES		101
+#define GA_TAG_ENTITYLEN		102
+#define GA_TAG_ENTITYFITNESS		103
+#define GA_TAG_ENTITYCHROMOSOME		104
+
+#define GA_TAG_POPSTABLESIZE		201
+#define GA_TAG_POPCROSSOVER		202
+#define GA_TAG_POPMUTATION		203
+#define GA_TAG_POPMIGRATION		204
+#define GA_TAG_POPALLELEMUTPROB		205
+#define GA_TAG_POPALLELEMININT		206
+#define GA_TAG_POPALLELEMAXINT		207
+#define GA_TAG_POPALLELEMINDOUBLE	208
+#define GA_TAG_POPALLELEMAXDOUBLE	209
+
+/*
+ * Entity Structure.
+ *
+ * FIXME: Make opaque i.e. move definition into ga_core.c
+ * Should encourage the use of accessor functions rather than directly tweaking
+ * the values in this structure manually.
+ */
+struct entity_t
+  {
+  double	fitness;	/* Fitness score. */
+  vpointer	*chromosome;	/* The chromosomes (the genotype). */
+  vpointer	data;		/* User data containing physical properties. (the phenotype) */
+
+/* Additional stuff for multiobjective optimisation: */
+  double	*fitvector;	/* Fitness vector. */
+  };
+
+/*
+ * Tabu-search parameter structure.
+ */
+typedef struct
+  {
+  int		list_length;	/* Length of the tabu-list. */
+  int		search_count;	/* Number of local searches initiated at each iteration. */
+  GAtabu_accept	tabu_accept;	/* Acceptance function. */
+  } ga_tabu_t;
+
+/*
+ * Simulated Annealling search parameter structure.
+ */
+typedef struct
+  {
+  double	initial_temp;	/* Initial temperature. */
+  double	final_temp;	/* Final temperature. */
+  double	temp_step;	/* Increment of temperature updates. */
+  int		temp_freq;	/* Frequency for temperature updates.
+				 * (Or, -1 for smooth transition between Ti and Tf) */
+  double	temperature;	/* Current temperature. */
+  GAsa_accept	sa_accept;	/* Acceptance criterion function. */
+  } ga_sa_t;
+
+/*
+ * Hill climbing parameter structure.
+ */
+typedef struct
+  {
+  GAmutate_allele	mutate_allele;	/* Allele mutation function. */
+  } ga_climbing_t;
+
+/*
+ * Simplex parameter structure.
+ */
+typedef struct
+  {
+  int		dimensions;	/* Size of double array. */
+  double	alpha;		/*  (range: 0=no extrap, 1=unit step extrap, higher OK.) */
+  double	beta;		/*  (range: 0=no contraction, 1=full contraction.) */
+  double	gamma;		/*  (range: 0=no contraction, 1=full contraction.) */
+  double	step;		/* Initial randomisation step (range: >0, 1=unit step randomisation, higher OK.) */
+  GAto_double	to_double;	/* Convert chromosome to double array. */
+  GAfrom_double	from_double;	/* Convert chromosome from double array. */
+  } ga_simplex_t;
+
+/*
+ * Deterministic crowding parameter structure.
+ */
+typedef struct
+  {
+  GAcompare	compare;	/* Compare two entities (either genomic or phenomic space). */
+  } ga_dc_t;
+
+/*
+ * Differential evolution parameter structure.
+ */
+typedef struct
+  {
+  ga_de_strategy_type	strategy;		/* Selection strategy. */
+  ga_de_crossover_type	crossover_method;	/* Crossover strategy. */
+  int			num_perturbed;		/* Number to perturb. */
+  double		crossover_factor;	/* Crossover ratio. */
+  double		weighting_min;		/* Minimum crossover weighting factor. */
+  double		weighting_max;		/* Maximum crossover weighting factor. */
+  } ga_de_t;
+
+/*
+ * Gradient methods parameter structure.
+ */
+typedef struct
+  {
+  int		dimensions;	/* Size of double array. */
+  double	step_size;	/* Step size, (or initial step size). */
+  double	alpha;		/* Step size scale-down factor. */
+  double	beta;		/* Step size scale-up factor. */
+  GAto_double	to_double;	/* Convert chromosome to double array. */
+  GAfrom_double	from_double;	/* Convert chromosome from double array. */
+  GAgradient	gradient;	/* Return gradients array. */
+  } ga_gradient_t;
+
+/*
+ * Systematic search parameter structure.
+ */
+typedef struct
+  {
+  GAscan_chromosome	scan_chromosome;	/* Allele searching function. */
+  int			chromosome_state;	/* Permutation counter. */
+  int			allele_state;		/* Permutation counter. */
+  } ga_search_t;
+
+/*
+ * Probabilistic sampling parameter structure.
+ */
+typedef struct
+  {
+  int			**num_states;		/* Number of states for each allele. */
+  } ga_sampling_t;
+
+/*
+ * Internal state values for built-in selection operators.
+ * Currently used for roulette wheel and SUS selection routines.
+ */
+typedef struct
+  {
+  double	mean, stddev, sum;	/* Fitness statistics. */
+  double	current_expval;		/* Total of expectancy values. */
+  double	minval;			/* Worst fitness value. */
+  double	step;			/* Distance between each pointer. */
+  double	offset1, offset2;	/* Current pointer offsets. */
+  int		marker;			/* The roulette wheel marker. */
+  int		num_to_select;		/* Number of individuals to select. */
+  int		current1, current2;	/* Currently selected individuals. */
+  int		*permutation;		/* Randomly ordered indices. */
+  } ga_selectdata_t;
+
+
+/*
+ * Population Structure.
+ *
+ * FIXME: Make opaque. (I have already written the accessor functions.)
+ * IMPORTANT NOTE: If you really must iterate over all entities in
+ * a population in external code, loop over entity_iarray... NOT entity_array.
+ */
+struct population_t
+  {
+  int		max_size;		/* Current maximum population size. */
+  int		stable_size;		/* Requested population size. */
+  int		size;			/* Actual population size. */
+  int		orig_size;		/* Number of parents (entities at end of previous generation). */
+  int		island;			/* Population's island. */
+  int		free_index;		/* Next potentially free entity index. */
+  int		generation;		/* For ga_population_get_generation(). */
+
+  int		fitness_dimensions;	/* Size of fitness vector (for multiobjective optimisation). */
+
+  MemChunk	*entity_chunk;		/* Buffer for entity structures. */
+  entity	**entity_array;		/* The population in id order. */
+  entity	**entity_iarray;	/* The population sorted by fitness. */
+
+  int		num_chromosomes;	/* Number of chromosomes in genotype.  FIXME: should be an array of lengths. */
+  int		len_chromosomes;	/* Maximum length of each chromosome. */
+
+  vpointer	data;			/* User data. */
+
+  int		select_state;		/* Available to selection algorithms. */
+  ga_selectdata_t	selectdata;	/* State values for built-in selection operators. */
+
+/*
+ * Special parameters for particular built-in GA operators.
+ * FIXME: I don't like how this is currently implemented; need a more
+ * elegant approach.
+ */
+  int		allele_min_integer, allele_max_integer;	/* Range for "integer" alleles. */
+  double	allele_min_double, allele_max_double;	/* Range for "double" alleles. */
+
+/*
+ * Evolutionary parameters.
+ */
+  double		crossover_ratio;	/* Chance for crossover. */
+  double		mutation_ratio;		/* Chance for mutation. */
+  double		migration_ratio;	/* Chance for migration. */
+  ga_scheme_type	scheme;			/* Evolutionary scheme. */
+  ga_elitism_type	elitism;		/* Elitism mode. */
+
+/*
+ * Special (aka miscellaneous) parameters.
+ */
+  double		allele_mutation_prob;	/* Chance for individual alleles to mutate in certain mutation operators. */
+
+/*
+ * Non-evolutionary parameters.
+ */
+  ga_tabu_t		*tabu_params;		/* Parameters for tabu-search. */
+  ga_sa_t		*sa_params;		/* Parameters for simulated annealling. */
+  ga_climbing_t		*climbing_params;	/* Parameters for hill climbing. */
+  ga_simplex_t		*simplex_params;	/* Parameters for simplex search. */
+  ga_dc_t		*dc_params;		/* Parameters for deterministic crowding. */
+  ga_de_t		*de_params;		/* Parameters for differential evolution. */
+  ga_gradient_t		*gradient_params;	/* Parameters for gradient methods. */
+  ga_search_t		*search_params;		/* Parameters for systematic search. */
+  ga_sampling_t		*sampling_params;	/* Parameters for probabilistic sampling. */
+
+/*
+ * The scoring function and the other callbacks are defined here.
+ */
+  GAgeneration_hook		generation_hook;
+  GAiteration_hook		iteration_hook;
+
+  GAdata_destructor		data_destructor;        /* entity.data destructor */
+  GAdata_ref_incrementor	data_ref_incrementor;   /* entity.data reference counter incrementor */
+
+  GAdata_destructor		population_data_destructor;
+  GAdata_copy			population_data_copy;
+
+  GAchromosome_constructor	chromosome_constructor;
+  GAchromosome_destructor	chromosome_destructor;
+  GAchromosome_replicate	chromosome_replicate;
+  GAchromosome_to_bytes		chromosome_to_bytes;
+  GAchromosome_from_bytes	chromosome_from_bytes;
+  GAchromosome_to_string	chromosome_to_string;
+
+  GAevaluate			evaluate;
+  GAseed			seed;
+  GAadapt			adapt;
+  GAselect_one			select_one;
+  GAselect_two			select_two;
+  GAmutate			mutate;
+  GAcrossover			crossover;
+  GAreplace			replace;
+  GArank			rank;
+
+/*
+ * Memory handling.
+ */
+#ifdef USE_CHROMO_CHUNKS
+  MemChunk			*chromoarray_chunk;
+  MemChunk			*chromo_chunk;
+#endif
+
+/*
+ * Execution locks.
+ */
+  THREAD_LOCK_DECLARE(lock);
+#ifdef USE_CHROMO_CHUNKS
+  THREAD_LOCK_DECLARE(chromo_chunk_lock);
+#endif
+  };
+
+/*
+ * Constant definitions.
+ */
+
+/* Define lower bound on fitness. */
+#define GA_MIN_FITNESS			-DBL_MAX
+
+/*
+ * Define some default values.
+ */
+#define GA_DEFAULT_CROSSOVER_RATIO	0.9
+#define GA_DEFAULT_MUTATION_RATIO	0.1
+#define GA_DEFAULT_MIGRATION_RATIO	0.1
+
+/*
+ * Define chance of any given allele being mutated in one mutation
+ * operation (only for certain mutation functions).
+ */
+#define GA_DEFAULT_ALLELE_MUTATION_PROB	0.02
+
 /**********************************************************************
  * Public prototypes.
  **********************************************************************/
@@ -253,6 +606,7 @@ GAULFUNC boolean ga_entity_copy_chromosome(population *pop, entity *dest, entity
 GAULFUNC boolean ga_entity_copy(population *pop, entity *dest, entity *src);
 GAULFUNC entity	*ga_entity_clone(population *pop, entity *parent);
 
+#if defined(HAVE_MPI) && !defined(W32_CRIPPLED)
 GAULFUNC void ga_population_send_by_mask( population *pop, int dest_node, int num_to_send, boolean *send_mask );
 GAULFUNC void ga_population_send_every( population *pop, int dest_node );
 GAULFUNC void ga_population_append_receive( population *pop, int src_node );
@@ -260,6 +614,7 @@ GAULFUNC population *ga_population_new_receive( int src_node );
 GAULFUNC population *ga_population_receive( int src_node );
 GAULFUNC void ga_population_send( population *pop, int dest_node );
 GAULFUNC void ga_population_send_all( population *pop, int dest_node );
+#endif
 
 GAULFUNC entity	*ga_optimise_entity(population *pop, entity *unopt);
 GAULFUNC void	ga_population_set_parameters(  population            *pop,
@@ -629,21 +984,269 @@ GAULFUNC double ga_compare_bitstring_euclidean(population *pop, entity *alpha, e
  */
 GAULFUNC int ga_rank_fitness(population *alphapop, entity *alpha, population *betapop, entity *beta);
 
-/**********************************************************************
- * Include remainder of this library's headers.
- * These should, mostly, contain private definitions etc.
- * But they currently contain almost everything.
- **********************************************************************/
+/* ga_optim.c */
+GAULFUNC void	 ga_attach_mpi_slave( population *pop );
+GAULFUNC void	 ga_detach_mpi_slaves(void);
 
-#include "gaul/ga_core.h"		/* Private aspects of GAUL. */
+GAULFUNC int	ga_evolution(	population		*pop,
+			const int		max_generations );
+GAULFUNC int	ga_evolution_mp(	population		*pop,
+			const int		max_generations );
+GAULFUNC int	ga_evolution_mpi(	population		*pop,
+			const int		max_generations );
+GAULFUNC int	ga_evolution_forked(	population		*pop,
+			const int		max_generations );
+GAULFUNC int	ga_evolution_threaded(	population		*pop,
+			const int		max_generations );
+GAULFUNC int	ga_evolution_steady_state(	population		*pop,
+			const int		max_iterations );
+GAULFUNC int	ga_evolution_archipelago( const int num_pops,
+                        population              **pops,
+                        const int               max_generations );
+GAULFUNC int	ga_evolution_archipelago_forked( const int num_pops,
+                        population              **pops,
+                        const int               max_generations );
+GAULFUNC int	ga_evolution_archipelago_threaded( const int num_pops,
+                        population              **pops,
+                        const int               max_generations );
+GAULFUNC int	ga_evolution_archipelago_mp( const int num_pops,
+                        population              **pops,
+                        const int               max_generations );
+GAULFUNC int	ga_evolution_archipelago_mpi( const int num_pops,
+                        population              **pops,
+                        const int               max_generations );
 
-#ifdef HAVE_SLANG
-#include "gaul/ga_intrinsics.h"         /* GAUL's S-Lang interface. */
-#endif
+/* ga_chromo.c */
+GAULFUNC boolean ga_chromosome_integer_allocate(population *pop, entity *embryo);
+GAULFUNC void ga_chromosome_integer_deallocate(population *pop, entity *corpse);
+GAULFUNC void ga_chromosome_integer_replicate( const population *pop,
+                                      entity *parent, entity *child,
+                                      const int chromosomeid );
+GAULFUNC unsigned int ga_chromosome_integer_to_bytes(const population *pop, entity *joe,
+                                     gaulbyte **bytes, unsigned int *max_bytes);
+GAULFUNC void ga_chromosome_integer_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
+GAULFUNC char *ga_chromosome_integer_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
 
-#ifdef __cplusplus
-}
-#endif
+GAULFUNC boolean ga_chromosome_boolean_allocate(population *pop, entity *embryo);
+GAULFUNC void ga_chromosome_boolean_deallocate(population *pop, entity *corpse);
+GAULFUNC void ga_chromosome_boolean_replicate( const population *pop,
+                                      entity *parent, entity *child,
+                                      const int chromosomeid );
+GAULFUNC unsigned int ga_chromosome_boolean_to_bytes(const population *pop, entity *joe,
+                                    gaulbyte **bytes, unsigned int *max_bytes);
+GAULFUNC void ga_chromosome_boolean_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
+GAULFUNC char *ga_chromosome_boolean_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
 
-#endif	/* GAUL_H_INCLUDED */
+GAULFUNC boolean ga_chromosome_double_allocate(population *pop, entity *embryo);
+GAULFUNC void ga_chromosome_double_deallocate(population *pop, entity *corpse);
+GAULFUNC void ga_chromosome_double_replicate( const population *pop,
+                                      entity *parent, entity *child,
+                                      const int chromosomeid );
+GAULFUNC unsigned int ga_chromosome_double_to_bytes(const population *pop, entity *joe,
+                                    gaulbyte **bytes, unsigned int *max_bytes);
+GAULFUNC void ga_chromosome_double_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
+GAULFUNC char *ga_chromosome_double_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
 
+GAULFUNC boolean ga_chromosome_char_allocate(population *pop, entity *embryo);
+GAULFUNC void ga_chromosome_char_deallocate(population *pop, entity *corpse);
+GAULFUNC void ga_chromosome_char_replicate( const population *pop,
+                                      entity *parent, entity *child,
+                                      const int chromosomeid );
+GAULFUNC unsigned int ga_chromosome_char_to_bytes(const population *pop, entity *joe,
+                                    gaulbyte **bytes, unsigned int *max_bytes);
+GAULFUNC void ga_chromosome_char_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
+GAULFUNC char *ga_chromosome_char_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
+
+GAULFUNC boolean ga_chromosome_bitstring_allocate(population *pop, entity *embryo);
+GAULFUNC void ga_chromosome_bitstring_deallocate(population *pop, entity *corpse);
+GAULFUNC void ga_chromosome_bitstring_replicate( const population *pop, entity *parent, entity *child, const int chromosomeid );
+GAULFUNC unsigned int ga_chromosome_bitstring_to_bytes(const population *pop, entity *joe, gaulbyte **bytes, unsigned int *max_bytes);
+GAULFUNC void ga_chromosome_bitstring_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
+GAULFUNC char *ga_chromosome_bitstring_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
+
+GAULFUNC boolean ga_chromosome_list_allocate(population *pop, entity *embryo);
+GAULFUNC void ga_chromosome_list_deallocate(population *pop, entity *corpse);
+GAULFUNC void ga_chromosome_list_replicate( const population *pop, entity *parent, entity *child, const int chromosomeid );
+GAULFUNC unsigned int ga_chromosome_list_to_bytes(const population *pop, entity *joe, gaulbyte **bytes, unsigned int *max_bytes);
+GAULFUNC void ga_chromosome_list_from_bytes( const population *pop, entity *joe, gaulbyte *bytes );
+GAULFUNC char *ga_chromosome_list_to_string( const population *pop, const entity *joe, char *text, size_t *textlen);
+
+/* ga_bitstring.c */
+GAULFUNC gaulbyte *ga_bit_new( int length );
+GAULFUNC void ga_bit_free( gaulbyte *bstr );
+GAULFUNC void ga_bit_set( gaulbyte *bstr, int n );
+GAULFUNC void ga_bit_clear( gaulbyte *bstr, int n );
+GAULFUNC void ga_bit_invert( gaulbyte *bstr, int n );
+GAULFUNC boolean ga_bit_get( gaulbyte *bstr, int n );
+GAULFUNC void ga_bit_randomize( gaulbyte *bstr, int n );
+GAULFUNC void ga_bit_copy( gaulbyte *dest, gaulbyte *src, int ndest, int nsrc, int length );
+GAULFUNC size_t ga_bit_sizeof( int length );
+GAULFUNC gaulbyte *ga_bit_clone( gaulbyte *dest, gaulbyte *src, int length );
+
+/* Integer conversion. */
+GAULFUNC unsigned int ga_bit_decode_binary_uint( gaulbyte *bstr, int n, int length );
+GAULFUNC void ga_bit_encode_binary_uint( gaulbyte *bstr, int n, int length, unsigned int value );
+GAULFUNC int ga_bit_decode_binary_int( gaulbyte *bstr, int n, int length );
+GAULFUNC void ga_bit_encode_binary_int( gaulbyte *bstr, int n, int length, int value );
+GAULFUNC int ga_bit_decode_gray_int( gaulbyte *bstr, int n, int length );
+GAULFUNC void ga_bit_encode_gray_int( gaulbyte *bstr, int n, int length, int value );
+GAULFUNC unsigned int ga_bit_decode_gray_uint( gaulbyte *bstr, int n, int length );
+GAULFUNC void ga_bit_encode_gray_uint( gaulbyte *bstr, int n, int length, unsigned int value );
+
+/* Real conversion. Each field occupies 2..64 bits including a sign bit.
+ * Supply mantissa + exponent writable/readable bits starting at n >= 0.
+ * For frexp(value, &power), abs(power) must fit exponent-1 magnitude bits.
+ * The mantissa rounds down in steps of 2^(power+1-mantissa), limited to
+ * the largest representable magnitude. Zero is encoded as all zero bits.
+ * On error set errno: EINVAL for invalid fields, EDOM for nonfinite input,
+ * ERANGE for an exponent that does not fit. Failed encodes leave bits
+ * unchanged. Invalid decode arguments return zero. Decoding an overflowing
+ * magnitude saturates at signed DBL_MAX and sets ERANGE. */
+GAULFUNC double ga_bit_decode_binary_real( gaulbyte *bstr, int n, int mantissa, int exponent );
+GAULFUNC void ga_bit_encode_binary_real( gaulbyte *bstr, int n, int mantissa, int exponent, double value );
+GAULFUNC double ga_bit_decode_gray_real( gaulbyte *bstr, int n, int mantissa, int exponent );
+GAULFUNC void ga_bit_encode_gray_real( gaulbyte *bstr, int n, int mantissa, int exponent, double value );
+
+/* Test. */
+GAULFUNC boolean ga_bit_test( void );
+
+/* ga_climbing.c */
+GAULFUNC void ga_population_set_hillclimbing_parameters(population *pop, GAmutate_allele mutate_allele);
+GAULFUNC int ga_next_ascent_hillclimbing(population *pop, entity *initial, const int max_iterations);
+GAULFUNC int ga_random_ascent_hillclimbing(population *pop, entity *initial, const int max_iterations);
+
+/* ga_de.c */
+GAULFUNC void ga_population_set_differentialevolution_parameters( population *pop,
+                                                         const ga_de_strategy_type strategy,
+                                                         const ga_de_crossover_type crossover,
+                                                         const int num_perturbed,
+                                                         const double weighting_min,
+                                                         const double weighting_max,
+                                                         const double crossover_factor );
+GAULFUNC int ga_differentialevolution(    population              *pop,
+	        const int               max_generations );
+
+/* ga_deterministiccrowding.c */
+GAULFUNC void ga_population_set_deterministiccrowding_parameters( population		*pop,
+                                                         const GAcompare	compare );
+GAULFUNC int ga_deterministiccrowding(    population              *pop,
+	        const int               max_generations );
+
+/* ga_gradient.c */
+GAULFUNC void ga_population_set_gradient_parameters( population		*pop,
+                                        const GAto_double	to_double,
+                                        const GAfrom_double	from_double,
+                                        const GAgradient	gradient,
+					const int		dimensions,
+					const double		step_size);
+GAULFUNC int ga_steepestascent(    population              *pop,
+		entity                  *initial,
+	        const int               max_iterations );
+GAULFUNC int ga_steepestascent_double(    population              *pop,
+		entity                  *initial,
+	        const int               max_iterations );
+
+/* ga_randomsearch.c */
+GAULFUNC int ga_random_search(population *pop, entity *initial, const int max_iterations);
+
+/* ga_sa.c */
+GAULFUNC boolean ga_sa_boltzmann_acceptance(population *pop, entity *original, entity *putative);
+GAULFUNC boolean ga_sa_linear_acceptance(population *pop, entity *original, entity *putative);
+GAULFUNC void ga_population_set_sa_temperature(population *pop, const double temp);
+GAULFUNC double ga_population_get_sa_temperature(population *pop);
+GAULFUNC void ga_population_set_sa_parameters(population *pop, GAsa_accept sa_accept, const double initial_temp, const double final_temp, const double temp_step, const int temp_freq);
+GAULFUNC int ga_sa(population *pop, entity *initial, const int max_iterations);
+
+/* ga_similarity.c */
+/*
+ * Historical declarations only. These functions are not exported.
+ */
+boolean	ga_compare_genome(population *pop, entity *alpha, entity *beta);
+double	ga_genome_euclidean_similarity(population *pop, entity *alpha, entity *beta);
+int	ga_count_match_alleles(const int length, const int *alpha, const int *beta);
+double	ga_genome_hamming_similarity(population *pop, entity *alpha, entity *beta);
+
+/*
+ * Prototypes.
+ */
+GAULFUNC double	ga_similarity_bitstring_tanimoto(const population *pop,
+                                  const entity *alpha, const entity *beta);
+GAULFUNC double	ga_similarity_bitstring_dice(const population *pop,
+                                  const entity *alpha, const entity *beta);
+GAULFUNC double	ga_similarity_bitstring_hamming(const population *pop,
+                                  const entity *alpha, const entity *beta);
+GAULFUNC double	ga_similarity_bitstring_euclidean(const population *pop,
+                                  const entity *alpha, const entity *beta);
+GAULFUNC double	ga_similarity_bitstring_cosine(const population *pop,
+                                  const entity *alpha, const entity *beta);
+
+GAULFUNC int ga_similarity_bitstring_count_1_alleles( const population *pop,
+                                      const entity *alpha, const int chromosomeid );
+GAULFUNC int ga_similarity_bitstring_count_match_alleles( const population *pop,
+                                      const entity *alpha, const entity *beta,
+                                      const int chromosomeid );
+GAULFUNC int ga_similarity_bitstring_count_and_alleles( const population *pop,
+                                      const entity *alpha, const entity *beta,
+                                      const int chromosomeid );
+GAULFUNC int ga_similarity_integer_count_match_alleles( const population *pop,
+                                      const entity *alpha, const entity *beta,
+                                      const int chromosomeid );
+
+GAULFUNC double	ga_similarity_double_tanimoto(const population *pop,
+                                  const entity *alpha, const entity *beta);
+GAULFUNC double	ga_similarity_double_dice(const population *pop,
+                                      const entity *alpha, const entity *beta);
+GAULFUNC double	ga_similarity_double_cosine(const population *pop,
+                                      const entity *alpha, const entity *beta);
+GAULFUNC int ga_similarity_double_count_match_alleles( const population *pop,
+                                      const entity *alpha, const entity *beta,
+                                      const int chromosomeid );
+
+/* ga_simplex.c */
+GAULFUNC void ga_population_set_simplex_parameters( population		*pop,
+					const int		dimensions,
+					const double		step,
+                                        const GAto_double	to_double,
+                                        const GAfrom_double	from_double);
+GAULFUNC int ga_simplex( population              *pop,
+		entity                  *initial,
+	        const int               max_iterations );
+GAULFUNC int ga_simplex_double( population              *pop,
+		entity                  *initial,
+	        const int               max_iterations );
+
+/* ga_systematicsearch.c */
+GAULFUNC void ga_population_set_search_parameters( population              *pop,
+                                        GAscan_chromosome	scan_chromosome);
+GAULFUNC int ga_search(population *pop, entity *initial);
+
+/* ga_tabu.c */
+GAULFUNC boolean ga_tabu_check_integer(  population      *pop,
+                  entity          *putative,
+                  entity          *tabu);
+GAULFUNC boolean ga_tabu_check_boolean(  population      *pop,
+                  entity          *putative,
+                  entity          *tabu);
+GAULFUNC boolean ga_tabu_check_char(  population      *pop,
+                  entity          *putative,
+                  entity          *tabu);
+GAULFUNC boolean ga_tabu_check_double(  population      *pop,
+                  entity          *putative,
+                  entity          *tabu);
+GAULFUNC boolean ga_tabu_check_bitstring(  population      *pop,
+                  entity          *putative,
+                  entity          *tabu);
+GAULFUNC void ga_population_set_tabu_parameters( population              *pop,
+                      GAtabu_accept           tabu_accept,
+                      const int               list_length,
+                      const int               search_count);
+GAULFUNC int ga_tabu(    population              *pop,
+		entity                  *initial,
+	        const int               max_iterations );
+
+/* The non-S-Lang build provides a compatibility stub. */
+GAULFUNC boolean ga_intrinsic_sladd(void);
+
+GAUL_END_DECLS
+
+#endif /* GAUL_H_INCLUDED */

@@ -77,6 +77,7 @@ nobase_include_HEADERS = \
     gaul/ga_qsort.h \
     gaul/ga_randomsearch.h \
     gaul/ga_sa.h \
+    gaul/ga_search.h \
     gaul/ga_similarity.h \
     gaul/ga_simplex.h \
     gaul/ga_systematicsearch.h \

@@ -135,9 +135,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/*
- * Me.
- */
+/* Language linkage for headers used independently of gaul.h. */
+#ifdef __cplusplus
+# define GAUL_BEGIN_DECLS extern "C" {
+# define GAUL_END_DECLS }
+#else
+# define GAUL_BEGIN_DECLS
+# define GAUL_END_DECLS
+#endif
+
 #define AUTHOR  "Stewart Adcock"
 #define EMAIL   "<stewart@linux_domain.com>"
 

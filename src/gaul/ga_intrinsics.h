@@ -33,29 +33,6 @@
 #ifndef GA_INTRINSICS_H_INCLUDED
 #define GA_INTRINSICS_H_INCLUDED
 
-/*
- * Includes
- */
 #include "gaul.h"
 
-#ifdef HAVE_SLANG
-#include <slang.h>
-#endif
-
-/*
- * Function prototypes.
- */
-
-/*
-boolean	ga_slang_seed(population *pop, entity *adam);
-boolean	ga_slang_select_one(population *pop, entity **mother);
-boolean	ga_slang_select_two(population *pop, entity **mother, entity **father);
-entity	*ga_slang_adapt(population *pop, entity *child);
-void	ga_slang_crossover(population *pop, entity *father, entity *mother, entity *daughter, entity *son);
-void	ga_slang_mutate(population *pop, entity *father, entity *son);
-void	ga_slang_replace(population *pop, entity *child);
-*/
-GAULFUNC boolean	ga_intrinsic_sladd(void);
-
-#endif	/* GA_INTRINSICS_H_INCLUDED */
-
+#endif /* GA_INTRINSICS_H_INCLUDED */

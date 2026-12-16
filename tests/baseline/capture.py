@@ -118,12 +118,13 @@ set_target_properties(GAUL::gaul PROPERTIES
     for name in ("saveload", "onemax", "onemax_mt19937"):
         shutil.copy(src / "examples" / (name + ".c"), project)
     shutil.copy(Path(__file__).with_name("sort.c"), project)
+    shutil.copy(Path(__file__).with_name("records.c"), project)
     mt = (project / "onemax_mt19937.c").read_text()
     hook = mt[mt.index("static boolean report("):mt.index("int main(")]
     original = (project / "onemax.c").read_text()
     traced = original.replace("int main(", hook.replace("BITS", "NBITS") + "int main(")
     write(project / "trace.c", re.sub(r"NULL,(?=\s*/\* GAgeneration_hook)", "report,", traced))
-    for name in ("saveload", "layout", "sort", "onemax", "trace", "onemax_mt19937"):
+    for name in ("saveload", "layout", "sort", "records", "onemax", "trace", "onemax_mt19937"):
         cmake += f"\nadd_executable({name} {name}.c)\ntarget_link_libraries({name} PRIVATE GAUL::gaul)\n"
     write(project / "CMakeLists.txt", cmake)
     flags = ["-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl"] if args.msvc else []

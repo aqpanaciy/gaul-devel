@@ -32,17 +32,7 @@
 #ifndef GA_SYSTEMATICSEARCH_H_INCLUDED
 #define GA_SYSTEMATICSEARCH_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-GAULFUNC void ga_population_set_search_parameters( population              *pop,
-                                        GAscan_chromosome	scan_chromosome);
-GAULFUNC int ga_search(population *pop, entity *initial);
-
 #endif	/* GA_SYSTEMATICSEARCH_H_INCLUDED */
-

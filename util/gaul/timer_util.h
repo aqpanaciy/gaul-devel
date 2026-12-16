@@ -42,6 +42,8 @@
 #include "gaul/log_util.h"
 #include "gaul/table_util.h"
 
+GAUL_BEGIN_DECLS
+
 /*
  * Timer structure.
  */
@@ -67,6 +69,8 @@ GAULFUNC void	timer_free_slang(int *t_handle);
 GAULFUNC void	timer_start_slang(int *t_handle);
 GAULFUNC double	timer_check_slang(int *t_handle);
 #endif
+
+GAUL_END_DECLS
 
 #endif /* TIMER_UTIL_H_INCLUDED */
 

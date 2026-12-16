@@ -32,17 +32,7 @@
 #ifndef GA_CLIMBING_H_INCLUDED
 #define GA_CLIMBING_H_INCLUDED
 
-/*
- * Includes.
- */
+/* Compatibility include. Public declarations live in gaul.h. */
 #include "gaul.h"
 
-/*
- * Prototypes.
- */
-GAULFUNC void ga_population_set_hillclimbing_parameters(population *pop, GAmutate_allele mutate_allele);
-GAULFUNC int ga_next_ascent_hillclimbing(population *pop, entity *initial, const int max_iterations);
-GAULFUNC int ga_random_ascent_hillclimbing(population *pop, entity *initial, const int max_iterations);
-
 #endif	/* GA_CLIMBING_H_INCLUDED */
-

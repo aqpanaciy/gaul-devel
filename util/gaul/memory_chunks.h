@@ -39,6 +39,8 @@
 
 #include "gaul/memory_util.h"
 
+GAUL_BEGIN_DECLS
+
 #ifndef MEMORY_ALIGN_SIZE
 #define MEMORY_ALIGN_SIZE       MAX(sizeof(void *), sizeof(long))
 #endif
@@ -120,6 +122,8 @@ GAULFUNC void		mem_chunk_diagnostics_mimic(void);
 #define mem_chunk_diagnostics		mem_chunk_diagnostics_mimic()
 
 #endif
+
+GAUL_END_DECLS
 
 #endif /* MEMORY_CHUNKS_H_INCLUDED */
 

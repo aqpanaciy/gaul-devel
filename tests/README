@@ -3,6 +3,8 @@ GAUL regression tests
 
 For the 0.1852 compatibility checks against 0.1851-0, including native
 layout probes and saved population replay, see docs/baseline-0.1851.md.
+For installed header tests, the API inventory and running old client
+binaries against a replacement library, see docs/public-api.md.
 
 For CMake and CTest see INSTALL. To test the legacy solution, run
 these commands from the repository root in an x86 Native Tools Command
