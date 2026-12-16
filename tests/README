@@ -173,7 +173,8 @@ The test checks integer and floating-point bounds and replays both unit
 Gaussian functions after an odd call count. Neither function caches a
 second sample outside the saved generator state. Compare
 Gaussian results within one build to allow for different math libraries.
-The S-Lang script checks the seed, first word and state length. Its string
+The S-Lang script checks the seed, first word, state length and a range
+spanning INT_MIN to INT_MAX. Its string
 binding cannot safely round-trip a binary snapshot with embedded zeros.
 
 Built-in PRNG regressions (0.1851, step 8)
@@ -199,8 +200,8 @@ and non-recovering UBSan. Reuse the flags from ci/verify.py on Linux.
     cmake --build build/prng-san/client
     ctest --test-dir build/prng-san/client -L builtin_prng --output-on-failure
 
-The strict suite has 26 cases including 23 mandatory checks. Use UBSan
-for prng_wide_range, which can return plausible values despite overflow.
+The strict suite has 31 cases including 29 mandatory checks. Run the
+integer cases under UBSan since overflow can yield plausible values.
 
   8.2  Mandatory cases empty, pair, reuse and shuffle check the input is
        preserved, both orders of a pair and all six orders of a triple
@@ -219,7 +220,13 @@ for prng_wide_range, which can return plausible values despite overflow.
        polar transform discards the zero radius before evaluating log.
        Gaussian tests use seed 1 and 65536 draws. The broad bounds on
        mean and variance detect a scale error across math libraries.
-  8.4  wide_range calls random_int_range(INT_MIN, INT_MAX) under UBSan.
+  8.4  Mandatory cases wide_range, integer_seed and integer_randomize
+       check the 32-bit endpoints. random_int_range(min, max) and seeding
+       use [min, max). Equal or reversed bounds return min without a draw.
+       Randomizing an allele includes both endpoints, even when the width
+       is 2^32. Valid nonempty ranges retain the one-word modulo mapping.
+       integer_drift, integer_multi and integer_all force both wrap
+       directions between INT_MIN and INT_MAX.
   8.5  state and state_binary require invalid indices to leave the entire
        stream unchanged. No draw is made with an invalid index.
 

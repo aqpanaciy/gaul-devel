@@ -124,6 +124,9 @@ if (random_rand() != 1279153481)
   throw ApplicationError, "Unexpected GAUL PRNG sequence";
 if (random_get_state_len() != 240)
   throw ApplicationError, "Unexpected GAUL PRNG state size";
+random_seed(1);
+if (random_int_range(-2147483647 - 1, 2147483647) != 549729345)
+  throw ApplicationError, "Unexpected GAUL wide integer range";
 
 message( ">> The S-Lang GAUL test script is complete." );
 

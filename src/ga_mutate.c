@@ -33,6 +33,15 @@
  **********************************************************************/
 
 #include "gaul/ga_core.h"
+#include <stdint.h>
+
+/* Wrap before stepping past an inclusive endpoint, even at INT_MIN/MAX. */
+static int drift_integer(const population *pop, int value, int direction)
+  {
+  if (direction > 0)
+    return value >= pop->allele_max_integer ? pop->allele_min_integer : value + 1;
+  return value <= pop->allele_min_integer ? pop->allele_max_integer : value - 1;
+  }
 
 /**********************************************************************
   ga_mutate_integer_singlepoint_drift()
@@ -77,12 +86,8 @@ GAULFUNC void ga_mutate_integer_singlepoint_drift( population *pop,
 /*
  * Mutate by tweaking a single allele.
  */
-  ((int *)son->chromosome[chromo])[point] += dir;
-
-  if (((int *)son->chromosome[chromo])[point] > pop->allele_max_integer)
-    ((int *)son->chromosome[chromo])[point] = pop->allele_min_integer;
-  if (((int *)son->chromosome[chromo])[point] < pop->allele_min_integer)
-    ((int *)son->chromosome[chromo])[point] = pop->allele_max_integer;
+  ((int *)son->chromosome[chromo])[point] =
+    drift_integer(pop, ((int *)father->chromosome[chromo])[point], dir);
 
   return;
   }
@@ -100,6 +105,7 @@ GAULFUNC void ga_mutate_integer_singlepoint_drift( population *pop,
 GAULFUNC void ga_mutate_integer_singlepoint_randomize( population *pop,
                                               entity *father, entity *son )
   {
+  int64_t width;
   int		i;		/* Loop variable over all chromosomes */
   int		chromo;		/* Index of chromosome to mutate */
   int		point;		/* Index of allele to mutate */
@@ -125,7 +131,11 @@ GAULFUNC void ga_mutate_integer_singlepoint_randomize( population *pop,
       }
     }
 
-  ((int *)son->chromosome[chromo])[point] = (int) random_int_range(pop->allele_min_integer,pop->allele_max_integer+1);
+  /* Unlike seeding, mutation includes the maximum. The full int range
+     contains 2^32 values, one more than UINT_MAX. */
+  width = (int64_t)pop->allele_max_integer - pop->allele_min_integer + 1;
+  ((int *)son->chromosome[chromo])[point] = width <= 0 ? pop->allele_min_integer :
+    (int)(pop->allele_min_integer + random_rand() % width);
 
   return;
   }
@@ -165,12 +175,8 @@ GAULFUNC void ga_mutate_integer_multipoint(population *pop, entity *father, enti
       {
       if (random_boolean_prob(pop->allele_mutation_prob))
         {
-        ((int *)son->chromosome[chromo])[point] += dir;
-
-        if (((int *)son->chromosome[chromo])[point] > pop->allele_max_integer)
-          ((int *)son->chromosome[chromo])[point] = pop->allele_min_integer;
-        if (((int *)son->chromosome[chromo])[point] < pop->allele_min_integer)
-          ((int *)son->chromosome[chromo])[point] = pop->allele_max_integer;
+        ((int *)son->chromosome[chromo])[point] =
+          drift_integer(pop, ((int *)father->chromosome[chromo])[point], dir);
         }
       }
     }
@@ -211,28 +217,10 @@ GAULFUNC void ga_mutate_integer_allpoint(population *pop, entity *father, entity
     {
     for (point=0; point<pop->len_chromosomes; point++)
       {
-      switch (random_int(3))
-        {
-        case (1):
-          (((int *)son->chromosome[chromo])[point])++;
-
-          if (((int *)son->chromosome[chromo])[point] > pop->allele_max_integer)
-            ((int *)son->chromosome[chromo])[point] = pop->allele_min_integer;
-
-          break;
-
-        case (2):
-          (((int *)son->chromosome[chromo])[point])--;
-
-          if (((int *)son->chromosome[chromo])[point] < pop->allele_min_integer)
-            ((int *)son->chromosome[chromo])[point] = pop->allele_max_integer;
-
-          break;
-
-        default:
-          /* Do nothing. */
-          break;
-        }
+      unsigned int choice = random_int(3);
+      if (choice != 0)
+        ((int *)son->chromosome[chromo])[point] =
+          drift_integer(pop, ((int *)father->chromosome[chromo])[point], choice == 1 ? 1 : -1);
       }
     }
 

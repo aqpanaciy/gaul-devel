@@ -95,6 +95,7 @@
  **********************************************************************/
 
 #include "gaul/random_util.h"
+#include <stdint.h>
 
 /*
  * PRNG constants.  Don't mess with these values willie-nillie.
@@ -386,10 +387,11 @@ GAULFUNC unsigned int random_int(const unsigned int max)
 
 GAULFUNC int random_int_range(const int min, const int max)
   {
-/*
-  return (random_rand()*(max-min)/RANDOM_RAND_MAX + min);
-*/
-  return (max-min==0) ? max : min + (random_rand()%(max-min));
+  /* Keep the historical one-word modulo mapping, including intervals
+     whose width or offset cannot be represented by a signed int. */
+  int64_t width = (int64_t)max - min;
+  if (width <= 0) return min;
+  return (int)(min + random_rand() % width);
   }
 
 

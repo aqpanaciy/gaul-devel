@@ -97,6 +97,7 @@ GAULFUNC boolean	random_boolean(void);
 GAULFUNC boolean	random_boolean_prob(const double prob);
 
 GAULFUNC unsigned int	random_int(const unsigned int max);
+/* [min, max). If max <= min, return min without consuming a word. */
 GAULFUNC int	random_int_range(const int min, const int max);
 
 /* Both precisions use [0, 1) for unit_uniform and positive normalized

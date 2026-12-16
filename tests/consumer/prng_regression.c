@@ -269,6 +269,82 @@ static void gaussian(int single)
   CHECK((single ? random_float_gaussian(3, 0) : random_gaussian(3, 0)) == 3);
 }
 
+static void wide_range(void)
+{
+  unsigned int next;
+  /* The first word for seed 1 is 2697212993, above INT_MAX. */
+  CHECK(random_int_range(INT_MIN, INT_MAX) == 549729345);
+  random_seed(1);
+  CHECK(random_int_range(-11, 7) == -11 + (int)(2697212993u % 18u));
+  CHECK(random_rand() == 3796672197u);
+  before_word(0, 0);
+  CHECK(random_int_range(INT_MIN, INT_MAX) == INT_MIN);
+  before_word(RANDOM_RAND_MAX, 0);
+  CHECK(random_int_range(INT_MIN, INT_MAX) == INT_MIN);
+  before_word(RANDOM_RAND_MAX, 0);
+  CHECK(random_int_range(INT_MIN, 0) == -1);
+  before_word(RANDOM_RAND_MAX, 0);
+  CHECK(random_int_range(-1, INT_MAX) == INT_MAX - 1);
+  before_word(RANDOM_RAND_MAX, 0);
+  CHECK(random_int_range(INT_MAX - 1, INT_MAX) == INT_MAX - 1);
+  random_seed(1);
+  next = random_rand();
+  random_seed(1);
+  CHECK(random_int_range(INT_MIN, INT_MIN) == INT_MIN);
+  CHECK(random_int_range(INT_MAX, INT_MAX) == INT_MAX);
+  CHECK(random_int_range(INT_MAX, INT_MIN) == INT_MAX);
+  CHECK(random_rand() == next);
+}
+
+static void integer_operators(const char *test)
+{
+  population pop = {0};
+  entity father = {0}, son = {0};
+  int input, output, high;
+  vpointer source = &input, dest = &output;
+  father.chromosome = &source;
+  son.chromosome = &dest;
+  pop.num_chromosomes = pop.len_chromosomes = 1;
+  pop.allele_mutation_prob = 1.0;
+  pop.allele_min_integer = INT_MIN;
+  pop.allele_max_integer = INT_MAX;
+  if (strcmp(test, "integer_seed") == 0) {
+    CHECK(ga_seed_integer_random(&pop, &son));
+    CHECK(output == 549729345);
+  }
+  for (high = 0; high <= 1; ++high) {
+    unsigned int word = high ? RANDOM_RAND_MAX : 0;
+    input = high ? INT_MAX : INT_MIN;
+    output = 0;
+    if (strcmp(test, "integer_seed") == 0) {
+      before_word(word, 0);
+      CHECK(ga_seed_integer_random(&pop, &son));
+      CHECK(output == INT_MIN); /* Both words reduce to zero modulo UINT_MAX. */
+    } else if (strcmp(test, "integer_randomize") == 0) {
+      before_word(word, 2); /* Chromosome and locus precede the allele. */
+      ga_mutate_integer_singlepoint_randomize(&pop, &father, &son);
+      CHECK(output == input);
+    } else {
+      before_word(word, 0);
+      if (strcmp(test, "integer_drift") == 0)
+        ga_mutate_integer_singlepoint_drift(&pop, &father, &son);
+      else if (strcmp(test, "integer_multi") == 0)
+        ga_mutate_integer_multipoint(&pop, &father, &son);
+      else {
+        /* Force random_int(3) to select increment (1) or decrement (2). */
+        random_state state = random_get_state();
+        state.v[state.j] = high ? 1u : 2u;
+        state.v[state.k] = 0;
+        random_set_state(state);
+        ga_mutate_integer_allpoint(&pop, &father, &son);
+      }
+      CHECK(output == (high ? INT_MIN : INT_MAX));
+    }
+    if (son.data) slink_free_all(son.data);
+    son.data = NULL;
+  }
+}
+
 #define CASE(name) (strcmp(argv[1], #name) == 0)
 int main(int argc, char **argv)
 {
@@ -300,10 +376,10 @@ int main(int argc, char **argv)
   else if (CASE(state) || CASE(state_binary)) invalid_state(CASE(state_binary));
   else if (CASE(rank_one) || CASE(rank_mother) || CASE(rank_father)) linear_rank(argv[1]);
   else if (CASE(gaussian) || CASE(gaussian_float)) gaussian(CASE(gaussian_float));
-  else if (CASE(wide_range)) {
-    /* UBSan detects signed overflow even when the result looks in range. */
-    for (i = 0; i < 128; ++i) CHECK(random_int_range(INT_MIN, INT_MAX) < INT_MAX);
-  } else if (CASE(full)) {
+  else if (CASE(wide_range)) wide_range();
+  else if (CASE(integer_seed) || CASE(integer_randomize) || CASE(integer_drift) ||
+           CASE(integer_multi) || CASE(integer_all)) integer_operators(argv[1]);
+  else if (CASE(full)) {
     float first = random_float_full();
     int varied = 0;
     CHECK(first >= FLT_MIN && first <= FLT_MAX);
