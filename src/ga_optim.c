@@ -1676,6 +1676,23 @@ static void gaul_adapt_and_evaluate_threaded(population *pop,
 #endif
 
 
+/* Offspring have already been evaluated. Only the original parent
+ * prefix participates in the extra survival evaluation. */
+static void gaul_rescore_parents(population *pop)
+  {
+  int i;
+
+#pragma omp parallel for \
+   shared(pop) private(i) \
+   schedule(static)
+  for (i=0; i<pop->orig_size; i++)
+    {
+    if ( pop->evaluate(pop, pop->entity_iarray[i]) == FALSE )
+      pop->entity_iarray[i]->fitness = GA_MIN_FITNESS;
+    }
+  }
+
+
 /**********************************************************************
   gaul_survival()
   synopsis:	Survival of the fittest.
@@ -1744,14 +1761,7 @@ static void gaul_survival(population *pop)
     {
     plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
 
-#pragma omp parallel for \
-   shared(pop) private(i) \
-   schedule(static)
-    for (i=pop->orig_size; i<pop->size; i++)
-      {
-      if ( pop->evaluate(pop, pop->entity_iarray[i]) == FALSE )
-        pop->entity_iarray[i]->fitness = GA_MIN_FITNESS;
-      }
+    gaul_rescore_parents(pop);
 
 /*
  * Sort all population members by fitness.
@@ -1922,8 +1932,6 @@ static void gaul_survival(population *pop)
 #ifdef HAVE_MPI
 static void gaul_survival_mp(population *pop)
   {
-  int		i;			/* Loop variable over entity ranks. */
-
   plog(LOG_FIXME, "Need to parallelise this!");
 
   plog(LOG_VERBOSE, "*** Survival of the fittest ***");
@@ -1943,14 +1951,7 @@ static void gaul_survival_mp(population *pop)
     {
     plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
 
-#pragma omp parallel for \
-   shared(pop) private(i) \
-   schedule(static)
-    for (i=pop->orig_size; i<pop->size; i++)
-      {
-      if ( pop->evaluate(pop, pop->entity_iarray[i]) == FALSE )
-        pop->entity_iarray[i]->fitness = GA_MIN_FITNESS;
-      }
+    gaul_rescore_parents(pop);
     }
 
 /*
@@ -1984,8 +1985,6 @@ static void gaul_survival_mp(population *pop)
 #ifdef HAVE_MPI
 static void gaul_survival_mpi(population *pop)
   {
-  int		i;			/* Loop variable over entity ranks. */
-
   plog(LOG_VERBOSE, "*** Survival of the fittest ***");
 
 /*
@@ -2004,14 +2003,7 @@ static void gaul_survival_mpi(population *pop)
     plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
     plog(LOG_FIXME, "Need to parallelise this!");
 
-#pragma omp parallel for \
-   shared(pop) private(i) \
-   schedule(static)
-    for (i=pop->orig_size; i<pop->size; i++)
-      {
-      if ( pop->evaluate(pop, pop->entity_iarray[i]) == FALSE )
-        pop->entity_iarray[i]->fitness = GA_MIN_FITNESS;
-      }
+    gaul_rescore_parents(pop);
     }
 
 /*
@@ -2124,7 +2116,7 @@ static void gaul_survival_forked(population *pop,
 
     read(evalpipe[2*fork_num], &(pop->entity_iarray[eid[fork_num]]->fitness), sizeof(double));
 
-    if (eval_num < pop->size)
+    if (eval_num < pop->orig_size)
       {       /* New fork. */
       eid[fork_num] = eval_num;
       pid[fork_num] = fork();

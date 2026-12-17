@@ -42,7 +42,7 @@ then trims. The filter in [ga_core.c](../src/ga_core.c) tests strictly below
 Pareto dominance requires no strictly better objective, so identical vectors
 can mark each other dominated. In OpenMP builds the serial routine contains
 parallel loops, including an unsynchronized decrement of the Pareto counter.
-The study uses one OpenMP thread and makes no race-safety claim.
+The Pareto study uses one OpenMP thread and makes no race-safety claim.
 
 | Survival routine | Rescored tags | BEST_SET and PARETO_SET |
 | --- | --- | --- |
@@ -56,6 +56,26 @@ returning scalar fitness through pipes. The four specialized routines cap
 before filtering. They handle the two parent-removal modes as in serial.
 The mp helper is distinct from OpenMP. The MPI probes call local survival
 functions directly and do not test transport or distributed evolution.
+
+### Parent rescoring after step 6.3
+
+With `GA_ELITISM_RESCORE_PARENTS`, survival now calls the evaluator once
+for each rank in [0, orig_size) before sorting or trimming. Offspring
+retain their evaluations. This can change the number of callback calls,
+random draws and subsequent generations. A failed evaluation still sets
+`GA_MIN_FITNESS`. The tail filter is unchanged.
+
+Serial, OpenMP and both local MPI routines share the same loop. Fork
+uses the parent boundary both to start workers and to refill their slots.
+The pthreads implementation already used that boundary. In the example
+above the resulting order is 0, 1, 2, 3, 4, 5, 6 across all backends.
+
+The mandatory `survival_rescore_*` cases use zero, one, two, three, five
+and seven parents among seven candidates. Two workers exercise idle slots,
+full batches and partial refills. Additional cases cover evaluator failure
+and trimming to three survivors. The OpenMP build checks team sizes of
+two and four inside the evaluator. Optional OpenMP and MPI jobs run the
+rescoring cases separately from the full sanitizer suite.
 
 ### Steady-state replacement
 

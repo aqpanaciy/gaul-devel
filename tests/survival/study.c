@@ -14,6 +14,10 @@ static int report_fd = -1;
 static const double scores[] = {9, 7, 3, 10, 9, 8, 2};
 static int deaths[7], ids[7];
 static int calls[7];
+static int fail_tag = -1;
+#ifdef USE_OPENMP
+static int expected_threads;
+#endif
 static int trace[128], events;
 
 static void record(int event)
@@ -40,11 +44,15 @@ static boolean rescore(population *p, entity *e)
 {
     int i = tag(e);
     (void)p;
+#ifdef USE_OPENMP
+    if (expected_threads) CHECK(omp_get_num_threads() == expected_threads);
+#endif
     ++calls[i];
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
     /* A child has a private copy of calls. Report the actual invocation. */
     if (report_fd >= 0) CHECK(write(report_fd, &i, sizeof i) == sizeof i);
 #endif
+    if (i == fail_tag) return FALSE;
     e->fitness += 100;
     return TRUE;
 }
@@ -153,12 +161,9 @@ static void legacy(enum backend backend, const char *name)
         if (mode == GA_ELITISM_PARETO_SET_SURVIVE && backend == SERIAL)
             order = "3045126";
         if (mode == GA_ELITISM_RESCORE_PARENTS) {
-            order = backend == THREADED ? "0123456" :
-                    backend == FORKED ? "3045126" : "3456012";
-            for (i = 0; i < 7; ++i) {
-                int changed = backend == FORKED || (backend == THREADED ? i < 3 : i >= 3);
-                CHECK(p->entity_array[ids[i]]->fitness == scores[i] + 100 * changed);
-            }
+            order = "0123456";
+            for (i = 0; i < 7; ++i)
+                CHECK(p->entity_array[ids[i]]->fitness == scores[i] + (i < 3 ? 100 : 0));
         }
         printf("%s mode %d:", name, mode);
         for (i = 0; i < p->size; ++i) printf(" %d", tag(p->entity_iarray[i]));
@@ -310,24 +315,61 @@ static void run_rescore(population *p, enum backend backend)
     study_native(p, backend);
 }
 
+static void check_rescore(enum backend backend)
+{
+    /* Two pthread/fork workers: idle slots, exact batches, partial refills
+     * and no offspring. Keep all scores visible except in the final case. */
+    static const struct {
+        int parents, capacity, failure;
+        const char *order;
+    } cases[] = {
+        {0, 7, -1, "3045126"},
+        {1, 7, -1, "0345126"},
+        {2, 7, -1, "0134526"},
+        {3, 7, -1, "0123456"},
+        {5, 7, -1, "3041256"},
+        {7, 7, -1, "3045126"},
+        {3, 7,  1, "0234561"},
+        {3, 3, -1, "012"}
+    };
+    size_t c;
+#ifdef USE_OPENMP
+    if (backend == SERIAL) expected_threads = omp_get_max_threads();
+#endif
+    for (c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        int i;
+        population *p = fixture(GA_ELITISM_RESCORE_PARENTS, 7);
+        p->orig_size = cases[c].parents;
+        p->stable_size = cases[c].capacity;
+        fail_tag = cases[c].failure;
+        run_rescore(p, backend);
+        for (i = 0; i < 7; ++i) {
+            int expected = i < cases[c].parents;
+            entity *e = p->entity_array[ids[i]];
+            if (calls[i] != expected)
+                fprintf(stderr, "%d parents, tag %d: %d calls, expected %d\n",
+                        cases[c].parents, i, calls[i], expected);
+            CHECK(calls[i] == expected);
+            if (e) CHECK(e->fitness == (i == fail_tag ? GA_MIN_FITNESS :
+                                        scores[i] + 100 * expected));
+        }
+        verify(p, 7, cases[c].order);
+    }
+    fail_tag = -1;
+}
+
 /* Compare the intended result first. A known mismatch still has to pass
  * the full ID, ordering and lifetime checks before it can be reported. */
 static int regression(const char *scenario, enum backend backend)
 {
     population *p;
     const char *expected, *old = "304";
-    const char *expected_calls = "0000000", *old_calls = "0000000";
-    char order[8], counts[8];
+    char order[8];
     int i, count = 7, matches;
 
     if (!strcmp(scenario, "rescore")) {
-        p = fixture(GA_ELITISM_RESCORE_PARENTS, count);
-        run_rescore(p, backend);
-        expected = "0123456";
-        expected_calls = "1110000";
-        old = backend == FORKED ? "3045126" : "3456012";
-        old_calls = backend == FORKED ? "1111111" : "0001111";
-        if (backend == THREADED) old = NULL;
+        check_rescore(backend);
+        return 0;
     } else if (!strcmp(scenario, "best")) {
         p = fixture(GA_ELITISM_BEST_SET_SURVIVE, count);
         study_native(p, backend);
@@ -353,20 +395,14 @@ static int regression(const char *scenario, enum backend backend)
     for (i = 0; i < p->size; ++i) {
         entity *e = p->entity_iarray[i];
         int t = tag(e);
-        CHECK(e->fitness == scores[t] + 100 * calls[t]);
+        CHECK(e->fitness == scores[t]);
         order[i] = '0' + t;
     }
     order[p->size] = '\0';
-    for (i = 0; i < count; ++i) {
-        CHECK(calls[i] == 0 || calls[i] == 1);
-        counts[i] = '0' + calls[i];
-    }
-    counts[count] = '\0';
-    printf("tags %s (expected %s), calls by tag %s (expected %.*s)\n",
-           order, expected, counts, count, expected_calls);
-    matches = !strcmp(order, expected) && !strncmp(counts, expected_calls, count);
-    if (!matches)
-        CHECK(old && !strcmp(order, old) && !strncmp(counts, old_calls, count));
+    for (i = 0; i < count; ++i) CHECK(calls[i] == 0);
+    printf("tags %s (expected %s)\n", order, expected);
+    matches = !strcmp(order, expected);
+    if (!matches) CHECK(old && !strcmp(order, old));
     verify(p, count, matches ? expected : old);
     if (!matches) puts("Reproduced known defect at 0d7bf31");
     return matches ? 0 : 77;

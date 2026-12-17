@@ -18,6 +18,7 @@ For the separate Introsort trial against shuffle and Merge Sort, including
 depth exhaustion and heap usage, see docs/introsort.md.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
+OpenMP and MPI jobs also run the mandatory survival_rescore_* cases.
 Use -DGAUL_SURVIVAL_STRICT=ON in the standalone study to fail on known
 defects as well as unexpected results.
 

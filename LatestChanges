@@ -1,4 +1,6 @@
 Changes since release 0.1851-0:
+- Fix GA_ELITISM_RESCORE_PARENTS in serial, OpenMP, fork and MPI
+  survival. As with pthreads, only parents are evaluated again.
 - Fix ga_replace_by_fitness so an accepted child displaces the weakest
   parent even when the child moves up the ranking. This can change
   steady-state evolution trajectories for the same seed.
