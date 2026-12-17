@@ -158,6 +158,8 @@ static void legacy(enum backend backend, const char *name)
 
         if (mode == GA_ELITISM_ONE_PARENT_SURVIVES || mode == GA_ELITISM_PARENTS_DIE)
             order = "345";
+        if (mode == GA_ELITISM_BEST_SET_SURVIVE && backend == SERIAL)
+            order = "306";
         if (mode == GA_ELITISM_PARETO_SET_SURVIVE && backend == SERIAL)
             order = "3045126";
         if (mode == GA_ELITISM_RESCORE_PARENTS) {
@@ -358,6 +360,51 @@ static void check_rescore(enum backend backend)
     fail_tag = -1;
 }
 
+static void check_best(void)
+{
+    /* Each column names a winner. Equal maxima belong to the first
+     * candidate in rank order, even if it entered the pool later. */
+    static const struct {
+        int parents, capacity;
+        int winner[2], tied[2];
+        const char *order;
+    } cases[] = {
+        {3, 3, {6, 0}, {-1, -1}, "306"},
+        {0, 3, {6, 0}, {-1, -1}, "306"},
+        {3, 7, {6, 0}, {-1, -1}, "3045126"},
+        {3, 3, {2, 2}, {-1, -1}, "302"},
+        {3, 2, {5, 0}, { 2, -1}, "05"},
+        {3, 1, {0, 0}, { 4,  4}, "0"},
+        {3, 1, {6, 0}, {-1, -1}, "06"}
+    };
+    size_t c;
+    for (c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        int i, j;
+        population *p = fixture(GA_ELITISM_BEST_SET_SURVIVE, 7);
+        p->orig_size = cases[c].parents;
+        p->stable_size = cases[c].capacity;
+        for (i = 0; i < 7; ++i)
+            for (j = 0; j < 2; ++j)
+                p->entity_iarray[i]->fitvector[j] =
+                    (i == cases[c].winner[j] || i == cases[c].tied[j]) ? -1 : -2;
+        study_native(p, SERIAL);
+        for (i = 0; i < 7; ++i) {
+            entity *e = p->entity_array[ids[i]];
+            CHECK(!calls[i]);
+            if (e) CHECK(e->fitness == scores[i]);
+        }
+        verify(p, 7, cases[c].order);
+    }
+
+    /* With no vector objectives the scalar ranking fills every slot. */
+    {
+        population *p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
+        p->elitism = GA_ELITISM_BEST_SET_SURVIVE;
+        study_native(p, SERIAL);
+        verify(p, 7, "304");
+    }
+}
+
 /* Compare the intended result first. A known mismatch still has to pass
  * the full ID, ordering and lifetime checks before it can be reported. */
 static int regression(const char *scenario, enum backend backend)
@@ -371,6 +418,10 @@ static int regression(const char *scenario, enum backend backend)
         check_rescore(backend);
         return 0;
     } else if (!strcmp(scenario, "best")) {
+        if (backend == SERIAL) {
+            check_best();
+            return 0;
+        }
         p = fixture(GA_ELITISM_BEST_SET_SURVIVE, count);
         study_native(p, backend);
         expected = "306"; /* Objective winners 0 and 6 plus scalar winner 3. */

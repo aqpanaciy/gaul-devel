@@ -189,7 +189,7 @@ CMake switches and requirements
     diff -u tests/testout/test_slang.log build/sl/legacy/result.log
 
   Each run writes test.pop in its own directory. The regular regression
-  runner isolates its files, requires the interpreter when enabled and checks all 15
+  runner isolates its files, requires the interpreter when enabled and checks all 16
   results. The legacy configure option is --enable-slang=yes.
 
 Run gaul_diagnostics to inspect the actual feature flags. Missing

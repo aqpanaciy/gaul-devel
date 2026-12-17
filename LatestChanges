@@ -1,4 +1,7 @@
 Changes since release 0.1851-0:
+- Fix GA_ELITISM_BEST_SET_SURVIVE in serial and OpenMP survival.
+  Keep the first ranked maximum of each objective, even when the
+  distinct winners outnumber the target population size.
 - Fix GA_ELITISM_RESCORE_PARENTS in serial, OpenMP, fork and MPI
   survival. As with pthreads, only parents are evaluated again.
 - Fix ga_replace_by_fitness so an accepted child displaces the weakest

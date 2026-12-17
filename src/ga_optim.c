@@ -1781,10 +1781,6 @@ static void gaul_survival(population *pop)
     }
   else if (pop->elitism == GA_ELITISM_BEST_SET_SURVIVE)
     {
-/* Find the best entities along each dimension of the fitness vector. */
-    if ( !(set = s_malloc(sizeof(int)*pop->fitness_dimensions)) )
-      die("Unable to allocate memory");
-
 /*
  * Sort all population members by fitness.
  */
@@ -1795,24 +1791,35 @@ static void gaul_survival(population *pop)
  */
     ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
 
-    for (i=0; i<pop->fitness_dimensions; i++)
-      set[i]=0;
+    if (pop->size <= pop->stable_size) return;
+    if (pop->fitness_dimensions <= 0)
+      {
+      ga_genocide(pop, pop->stable_size);
+      return;
+      }
 
+    if ( !(set = s_malloc(sizeof(int)*pop->fitness_dimensions)) )
+      die("Unable to allocate memory");
+
+/* Each objective has one writer. Strict comparison keeps the first
+ * maximum in rank order, independent of the OpenMP team size. */
 #pragma omp parallel for \
    shared(pop,set) private(i,j) \
    schedule(static)
-    for (j=1; j<pop->size; j++)
+    for (i=0; i<pop->fitness_dimensions; i++)
       {
-      for (i=0; i<pop->fitness_dimensions && set[i]==pop->orig_size; i++)
+      int best = 0;
+      for (j=1; j<pop->size; j++)
         {
         if ( pop->entity_iarray[j]->fitvector[i] >
-             pop->entity_iarray[set[i]]->fitvector[i] )
-          set[i]=j;
+             pop->entity_iarray[best]->fitvector[i] )
+          best=j;
         }
+      set[i]=best;
       }
 
-/* Allow all parents in the best set to survive.  Make up to
- * population's stable size with the fittest of the remainder.
+/* Keep every distinct winner, even if they exceed the target size.
+ * Removing from the tail preserves the ranks still to be checked.
  */
     k=pop->size;
     while (k > 0 && pop->size > pop->stable_size)

@@ -37,6 +37,7 @@
  **********************************************************************/
 
 #include "gaul.h"
+#include <string.h>
 
 
 /**********************************************************************
@@ -130,6 +131,11 @@ int main(int argc, char **argv)
   {
   population		*pop;			/* Population of solutions. */
 
+  /* Before 6.4 the objective scan skipped all candidates when parents
+   * were present. Scalar truncation reproduces that fixture exactly. */
+  int legacy = argc == 2 && !strcmp(argv[1], "--legacy-best");
+  if (argc != 1 && !legacy) return EXIT_FAILURE;
+
   random_seed(23091975);
 
 /* "Best Set" Multiobjective GA. */
@@ -157,7 +163,7 @@ int main(int argc, char **argv)
   ga_population_set_parameters(
        pop,				/* population      *pop */
        GA_SCHEME_DARWIN,		/* const ga_scheme_type     scheme */
-       GA_ELITISM_BEST_SET_SURVIVE,	/* const ga_elitism_type   elitism */
+       legacy ? GA_ELITISM_PARENTS_SURVIVE : GA_ELITISM_BEST_SET_SURVIVE,
        0.8,				/* double  crossover */
        0.2,				/* double  mutation */
        0.0      		        /* double  migration */

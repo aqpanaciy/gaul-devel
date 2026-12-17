@@ -25,6 +25,8 @@ class RunnerTest(unittest.TestCase):
         self.root = Path(tmp.name)
         for test in run_tests.GOLDEN:
             (self.root / (test + ".out")).write_bytes(b"ok\n")
+        (self.root / "test_moga_best.out").write_bytes(b"best\n")
+        (self.root / "test_moga.out").write_bytes(b"scalar\n")
 
     def suite(self, *, code=0, output=b"ok\r\n", error=None, require_slang=False,
               slang=False):
@@ -37,6 +39,8 @@ class RunnerTest(unittest.TestCase):
                 return subprocess.CompletedProcess(command, code)
             if name == "test_prng":
                 stdout.write(prng(30))
+            elif name == "test_moga":
+                stdout.write(b"scalar\n" if "--legacy-best" in command else b"best\n")
             elif name == "test_io":
                 (cwd / command[-1]).write_bytes(b"population")
                 stdout.write(b"With score = 1.0\n")
@@ -78,6 +82,14 @@ class RunnerTest(unittest.TestCase):
         legacy.write_bytes(b"legacy\n")
         current.write_bytes(b"legacy\n")
         self.assertEqual(self.suite(require_slang=True, slang=True), 1)
+
+    def test_moga_requires_both_exact_trajectories(self):
+        for name in ("test_moga_best.out", "test_moga.out"):
+            path = self.root / name
+            original = path.read_bytes()
+            path.write_bytes(b"changed\n")
+            self.assertEqual(self.suite(), 1)
+            path.write_bytes(original)
 
     def test_changed_reference(self):
         (self.root / "test_ga.out").write_bytes(b"wrong\n")

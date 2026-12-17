@@ -50,7 +50,7 @@ def check_tests():
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
     allowed = [] if args.backend == "slang" else ["test_slang"]
-    expected_passes = 15 if args.backend == "slang" else 13
+    expected_passes = 16 if args.backend == "slang" else 14
     if (sum(row["status"] == "PASS" for row in rows) != expected_passes or
             [row["name"] for row in rows if row["status"] == "SKIP"] != allowed):
         raise SystemExit("Unexpected regression coverage")
@@ -217,7 +217,7 @@ if args.sanitize:
         "--output-on-failure", "--output-junit", reports / "sort.xml")
 if args.sanitize or args.backend == "openmp" or args.backend in mpi_backends:
     survival = out / "survival"
-    pattern = "^survival_" if args.sanitize else "^survival_rescore_"
+    pattern = "^survival_" if args.sanitize else "^survival_(rescore_|best_(serial|openmp_))"
     run("cmake", "-S", src / "tests/survival", "-B", survival, *options,
         *backends[args.backend], "-DGAUL_BUILD_EXAMPLES=OFF")
     run("cmake", "--build", survival, "--target", "survival_study", "--parallel", "4")

@@ -77,6 +77,42 @@ and trimming to three survivors. The OpenMP build checks team sizes of
 two and four inside the evaluator. Optional OpenMP and MPI jobs run the
 rescoring cases separately from the full sanitizer suite.
 
+### Objective winners after step 6.4
+
+Serial and OpenMP survival now scan the whole ranked pool for the maximum
+of each fitness vector component, regardless of the parent count. The
+comparison is strictly greater, so the first maximum in the order returned
+by the ranker wins a tie. This includes the existing order of a partially
+sorted tail. OpenMP distributes objectives across threads. Each objective
+has a private running maximum and a single writer to the result array.
+
+Each winning entity survives once, even if it wins multiple objectives.
+When the distinct winners outnumber `stable_size`, all survive. Otherwise
+the highest ranked remaining candidates fill the available places. With
+no vector objectives, ordinary rank truncation applies. In the example
+above tags 3, 0 and 6 survive. Tag 6 has the lowest scalar fitness but
+the highest first objective. This change can alter evolution trajectories.
+
+The mandatory serial and OpenMP tests cover negative objective values,
+ties, shared winners, excess winners, an empty parent prefix, no trimming
+and no objectives. The specialized pthreads, fork, mp and mpi survival
+routines still use scalar truncation. Their separate regression cases
+remain open for step 6.6.
+
+With seed 23091975 the first visible change in `test_moga` occurs at
+generation 7. The test stores absolute errors as vector components.
+The selector maximizes them as supplied, independently of the scalar
+fitness formula. The test's scoring function is unchanged. The Pareto
+section of the output is identical. GCC Release with OpenMP and Clang
+Debug with sanitizers produced identical 404-line output for the corrected
+run, stored in `tests/testout/test_moga_best.out`.
+
+The test-only `--legacy-best` switch uses `GA_ELITISM_PARENTS_SURVIVE`
+for the first phase. For this fixture the old objective loop protected
+only rank zero, which already survived scalar truncation. This replay
+matches the original `tests/testout/test_moga.out` in full. The runner
+requires both comparisons and normalizes only CRLF.
+
 ### Steady-state replacement
 
 `ga_evolution_steady_state` calls `GAreplace` separately for evaluated
