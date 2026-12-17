@@ -405,6 +405,49 @@ static void check_best(void)
     }
 }
 
+static void check_pareto(void)
+{
+    static const struct {
+        double vectors[7][2];
+        const char *order;
+    } cases[] = {
+        /* Both copies of (2,2) survive alongside two incomparable extremes. */
+        {{{4,1}, {1,0}, {2,2}, {1,4}, {2,1}, {1,1}, {2,2}}, "3026"},
+        /* Equal vectors cannot eliminate one another, even above capacity. */
+        {{{1,1}, {1,1}, {1,1}, {1,1}, {1,1}, {1,1}, {1,1}}, "3045126"},
+        /* Tag 6 dominates 1 and 2 on different axes. Fill by scalar rank. */
+        {{{0,0}, {2,1}, {1,2}, {0,0}, {0,0}, {0,0}, {2,2}}, "306"},
+        /* Equal copies can both be dominated by a strictly better vector. */
+        {{{0,0}, {1,1}, {1,1}, {0,0}, {0,0}, {0,0}, {2,2}}, "306"}
+    };
+    size_t c;
+    for (c = 0; c < sizeof cases / sizeof cases[0]; ++c) {
+        int i;
+        population *p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, 7);
+        for (i = 0; i < 7; ++i)
+            memcpy(p->entity_iarray[i]->fitvector, cases[c].vectors[i],
+                   sizeof cases[c].vectors[i]);
+        study_native(p, SERIAL);
+        for (i = 0; i < 7; ++i) {
+            entity *e = p->entity_array[ids[i]];
+            CHECK(!calls[i]);
+            if (e) {
+                CHECK(e->fitness == scores[i]);
+                CHECK(!memcmp(e->fitvector, cases[c].vectors[i], sizeof cases[c].vectors[i]));
+            }
+        }
+        verify(p, 7, cases[c].order);
+    }
+
+    /* No vector objectives: retain the ordinary scalar cutoff. */
+    {
+        population *p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
+        p->elitism = GA_ELITISM_PARETO_SET_SURVIVE;
+        study_native(p, SERIAL);
+        verify(p, 7, "304");
+    }
+}
+
 /* Compare the intended result first. A known mismatch still has to pass
  * the full ID, ordering and lifetime checks before it can be reported. */
 static int regression(const char *scenario, enum backend backend)
@@ -426,14 +469,9 @@ static int regression(const char *scenario, enum backend backend)
         study_native(p, backend);
         expected = "306"; /* Objective winners 0 and 6 plus scalar winner 3. */
     } else if (!strcmp(scenario, "duplicates")) {
-        static const double vectors[][2] = {
-            {4, 1}, {1, 0}, {2, 2}, {1, 4}, {2, 1}, {1, 1}, {2, 2}
-        };
-        p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, count);
-        for (i = 0; i < count; ++i)
-            memcpy(p->entity_iarray[i]->fitvector, vectors[i], sizeof vectors[i]);
-        study_native(p, backend);
-        expected = "3026"; /* Both copies survive. Tag 4 ties on one axis only. */
+        CHECK(backend == SERIAL);
+        check_pareto();
+        return 0;
     } else {
         CHECK(!strcmp(scenario, "front"));
         p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, count);
@@ -461,6 +499,10 @@ static int regression(const char *scenario, enum backend backend)
 
 int main(int argc, char **argv)
 {
+#ifdef USE_OPENMP
+    /* Fixtures use ga_population_new directly, bypassing ga_genesis_*. */
+    ga_init_openmp();
+#endif
     if (argc == 2 && !strcmp(argv[1], "replace")) {
         replacement();
         return 0;

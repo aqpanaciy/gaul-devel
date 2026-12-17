@@ -1693,6 +1693,21 @@ static void gaul_rescore_parents(population *pop)
   }
 
 
+/* Maximization: ties alone never establish Pareto dominance. */
+static boolean gaul_dominates(const double *a, const double *b, int dimensions)
+  {
+  int i;
+  boolean better = FALSE;
+
+  for (i=0; i<dimensions; i++)
+    {
+    if (!(a[i] >= b[i])) return FALSE;
+    if (a[i] > b[i]) better = TRUE;
+    }
+  return better;
+  }
+
+
 /**********************************************************************
   gaul_survival()
   synopsis:	Survival of the fittest.
@@ -1710,8 +1725,6 @@ static void gaul_survival(population *pop)
   boolean	save_entity;	/* Whether entity should survive. */
   int		*set;		/* The best entities for each objective. */
   boolean	*dominated;	/* Whether each entity is Pareto dominated. */
-  int		paretocount;	/* Size of Pareto set. */
-  boolean	dominance;	/* Used in determining dominance. */
 
   plog(LOG_VERBOSE, "*** Survival of the fittest ***");
 
@@ -1839,72 +1852,37 @@ static void gaul_survival(population *pop)
     }
   else if (pop->elitism == GA_ELITISM_PARETO_SET_SURVIVE)
     {
-/* 
- * Find the Pareto set (i.e., all non-dominated entities) according
- * to the fitness vector.  An entity is dominated if at least one other
- * entity is better in all objectives.
- */
-    if ( !(dominated = s_malloc(sizeof(int)*pop->size)) )
+    sort_population(pop);
+    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+    if (pop->size <= pop->stable_size) return;
+    if (pop->fitness_dimensions <= 0)
+      {
+      ga_genocide(pop, pop->stable_size);
+      return;
+      }
+
+    if ( !(dominated = s_malloc(sizeof(*dominated)*pop->size)) )
       die("Unable to allocate memory");
 
-/*
- * Sort all population members by fitness.
- */
-    sort_population(pop);
-
-/*
- * Ensure that any very bad solutions are not retained.
- */
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-    paretocount=pop->size;
-
+    /* Each iteration owns one flag. Keep the ranked pool read-only until
+     * the implicit barrier, then remove dominated entities in rank order. */
 #pragma omp parallel for \
-   shared(pop,dominated) private(j) \
+   shared(pop,dominated) private(j,k) \
    schedule(static)
     for (j=0; j<pop->size; j++)
       {
       dominated[j] = FALSE;
-      }
-
-#pragma omp parallel for \
-   shared(pop,paretocount,dominated) private(i,j,k,dominance) \
-   schedule(static)
-    for (j=0; j<pop->size; j++)
-      {
-      for (k=0; k<pop->size && dominated[j] == FALSE; k++)
+      for (k=0; k<pop->size; k++)
         {
-        if ( k!=j )
+        if (k!=j && gaul_dominates(pop->entity_iarray[k]->fitvector,
+                                    pop->entity_iarray[j]->fitvector,
+                                    pop->fitness_dimensions))
           {
-/* Is k better than j in all dimensions? */
-          dominance = TRUE;
-          for (i=0; i<pop->fitness_dimensions && dominance == TRUE; i++)
-            {
-            if ( pop->entity_iarray[j]->fitvector[i] >
-                 pop->entity_iarray[k]->fitvector[i] )
-              {
-              dominance = FALSE;
-              }
-            }
-          if (dominance == TRUE)
-            {
-            dominated[j] = TRUE;
-            paretocount--;
-            }
+          dominated[j] = TRUE;
+          break;
           }
         }
       }
-
-/* Debug message: */
-/*
-    printf("Pareto set contains %d entities: ", paretocount);
-    for (j=0; j<pop->size; j++)
-      {
-      if (dominated[j] == FALSE)
-        printf(" %d", j);
-      }
-    printf("\n");
-*/
 
 /*
  * Allow all entities in the Pareto set to survive.  Make up to

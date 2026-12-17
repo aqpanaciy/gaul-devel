@@ -19,8 +19,8 @@ depth exhaustion and heap usage, see docs/introsort.md.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 OpenMP and MPI jobs also run the mandatory survival_rescore_* cases.
-Both jobs check survival_best_serial. OpenMP also checks objective
-winners with two and four threads.
+Both jobs check serial objective winners and Pareto survival. OpenMP
+also checks both modes with two and four threads.
 The regression runner checks test_moga against testout/test_moga_best.out.
 It also runs test_moga --legacy-best to replay scalar selection against the
 original testout/test_moga.out. Both checks require all 404 lines.

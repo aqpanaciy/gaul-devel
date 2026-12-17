@@ -42,7 +42,7 @@ then trims. The filter in [ga_core.c](../src/ga_core.c) tests strictly below
 Pareto dominance requires no strictly better objective, so identical vectors
 can mark each other dominated. In OpenMP builds the serial routine contains
 parallel loops, including an unsynchronized decrement of the Pareto counter.
-The Pareto study uses one OpenMP thread and makes no race-safety claim.
+The original Pareto study used one OpenMP thread.
 
 | Survival routine | Rescored tags | BEST_SET and PARETO_SET |
 | --- | --- | --- |
@@ -112,6 +112,29 @@ for the first phase. For this fixture the old objective loop protected
 only rank zero, which already survived scalar truncation. This replay
 matches the original `tests/testout/test_moga.out` in full. The runner
 requires both comparisons and normalizes only CRLF.
+
+### Pareto survival after step 6.5
+
+Serial and OpenMP survival maximize each vector component. A candidate
+dominates another if it is at least as good in every objective and strictly
+better in at least one. Equal vectors cannot dominate each other, but a
+third vector can dominate both. No duplicate removal is implied. Every
+nondominated entity survives, even when the front exceeds `stable_size`.
+Otherwise the highest ranked remaining entities fill the available places.
+With no vector objectives the scalar cutoff still applies.
+
+The unused shared Pareto counter and its unsynchronized decrement have
+been removed. Each loop iteration writes only its own domination flag.
+The implicit OpenMP barrier completes the read-only scan of the population
+before the serial removal pass starts at the tail. The best-set loop from
+step 6.4 similarly assigns a single writer per objective.
+
+The mandatory duplicate and front tests compare survivor IDs, rank order
+and destruction counts with one, two and four OpenMP threads. They cover
+equal vectors, improvement on either axis with a tie on the other, strict
+dominance, incomparable extremes and a seven-member front at target size
+three. The specialized pthreads, fork, mp and mpi routines still truncate
+by scalar rank pending step 6.6.
 
 ### Steady-state replacement
 
@@ -232,6 +255,21 @@ From the repository root, use a fresh build directory per configuration.
 cmake -S tests/survival -B build/survival -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_EXAMPLES=OFF
 cmake --build build/survival --target survival_study
 ctest --test-dir build/survival -R '^survival_' --no-tests=error -V
+```
+
+For the OpenMP race check on Linux with LLVM 21, use Clang, ThreadSanitizer
+and Archer together. The fixtures call `ga_init_openmp()` explicitly because
+they bypass the genesis functions. Confirm that Archer reports detecting
+the instrumented application in the verbose output.
+
+```sh
+CC=clang CXX=clang++ CFLAGS="-fsanitize=thread -fno-omit-frame-pointer -g" \
+  cmake -S tests/survival -B build/tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DGAUL_OPENMP=ON -DGAUL_PTHREADS=OFF -DGAUL_FORK=OFF -DGAUL_BUILD_EXAMPLES=OFF
+cmake --build build/tsan --target survival_study
+OMP_TOOL=enabled OMP_TOOL_LIBRARIES=/usr/lib/llvm-21/lib/libarcher.so \
+  ARCHER_OPTIONS=verbose=1 TSAN_OPTIONS=ignore_noninstrumented_modules=1:halt_on_error=1 \
+  ctest --test-dir build/tsan -R '^survival_(best|duplicates|front)_' --no-tests=error -V
 ```
 
 For the Linux sanitizer run use the following environment before configuring

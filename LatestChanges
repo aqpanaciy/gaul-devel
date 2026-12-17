@@ -1,4 +1,7 @@
 Changes since release 0.1851-0:
+- Fix Pareto dominance in serial and OpenMP survival. Equal objective
+  vectors no longer eliminate one another. Remove the shared Pareto
+  counter and keep the entire nondominated front above the target size.
 - Fix GA_ELITISM_BEST_SET_SURVIVE in serial and OpenMP survival.
   Keep the first ranked maximum of each objective, even when the
   distinct winners outnumber the target population size.

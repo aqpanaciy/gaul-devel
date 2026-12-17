@@ -217,7 +217,7 @@ if args.sanitize:
         "--output-on-failure", "--output-junit", reports / "sort.xml")
 if args.sanitize or args.backend == "openmp" or args.backend in mpi_backends:
     survival = out / "survival"
-    pattern = "^survival_" if args.sanitize else "^survival_(rescore_|best_(serial|openmp_))"
+    pattern = "^survival_" if args.sanitize else "^survival_(rescore_|(best|duplicates|front)_(serial|openmp_))"
     run("cmake", "-S", src / "tests/survival", "-B", survival, *options,
         *backends[args.backend], "-DGAUL_BUILD_EXAMPLES=OFF")
     run("cmake", "--build", survival, "--target", "survival_study", "--parallel", "4")
