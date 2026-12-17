@@ -1075,7 +1075,7 @@ int main(int argc, char **argv)
     }
     t.dim = atoi(argv[3]);
     seed = atoi(argv[4]);
-    CHECK(t.dim >= 2 && t.dim <= MAX_DIM && seed >= 0 && seed <= 79);
+    CHECK(t.dim >= 2 && t.dim <= MAX_DIM && seed >= 0 && seed <= 129);
     t.best = DBL_MAX;
     prepare(&t);
     start = t.clock_start = seconds();

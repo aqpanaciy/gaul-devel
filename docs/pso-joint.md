@@ -5,6 +5,7 @@ Keep the three mechanisms together as an experimental configuration with
 (166/360). Starting with Hill Climbing gave the lowest mean capped rank
 (4.215) and reached 164 targets. The two orders exchanged 20 hits in
 paired cases. Neither order supports a universal default.
+See the follow-up [validation on unseen seeds](pso-validation.md).
 
 ## Results
 

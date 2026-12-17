@@ -56,6 +56,8 @@ The pso_switching test replays the choice between Simplex and Hill
 Climbing for both starting orders. See docs/pso-switching.md.
 The pso_joint test checks budget feedback, solver choice and Simplex
 continuation across Hill Climbing blocks. See docs/pso-joint.md.
+The pso_validation test checks both starting orders and the matching
+fixed controls at the new seed limits. See docs/pso-validation.md.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

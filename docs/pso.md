@@ -27,6 +27,8 @@ The [switching study](pso-switching.md) compares adaptive solver choice
 with fixed methods and alternating Simplex and Hill Climbing blocks.
 The [joint study](pso-joint.md) combines budget feedback, solver choice
 and Simplex continuation with Rebase.
+The [independent seed validation](pso-validation.md) compares both
+starting orders against matched alternation controls at 10D, 20D and 40D.
 
 ## Results
 
