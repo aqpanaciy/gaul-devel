@@ -26,8 +26,21 @@ static const double limit = 5.0, vmax = 2.0, target = 1e-6;
 typedef struct geometry_state geometry;
 
 typedef struct {
+    int calls;
+    double elapsed, best, point[MAX_DIM];
+} race_mark;
+
+typedef struct {
+    double rotation[MAX_DIM][MAX_DIM];
+    race_mark marks[8];
+    int method, time_index, eval_index, done, hill, simplex;
+    double hit_time, initial;
+} race;
+
+typedef struct {
     int dim, function, seeded, calls, hit, count, timed, recorded, best_de;
     geometry *shape;
+    race *test;
     int policy, repairs, budget, controls;
     int experiment, topology, trigger, local, probes, gains;
     int block, skipped, improved_blocks, local_hits;
@@ -120,8 +133,15 @@ static double objective(const trial *t, const double *x)
         if (t->function == FACE) z[j] -= j < t->dim/2 ? (j % 2 ? -5 : 5) : 0;
         sum += z[j];
     }
-    /* Householder reflection followed by a sign flip on the first axis. */
-    if (t->function == ELLIPSOID || t->function == SHIFTED) {
+    if (t->test) {
+        int k;
+        for (j = 0; j < t->dim; ++j) {
+            double y = 0;
+            for (k = 0; k < t->dim; ++k) y += t->test->rotation[j][k]*x[k];
+            z[j] = y;
+        }
+    } else if (t->function == ELLIPSOID || t->function == SHIFTED) {
+        /* Original reflection followed by a sign flip on the first axis. */
         for (j = 0; j < t->dim; ++j) z[j] -= 2*sum/t->dim;
         z[0] = -z[0];
     }
@@ -163,9 +183,28 @@ static void snapshot(trial *t, double elapsed)
     t->last = elapsed;
 }
 
+static const int race_calls[] = {50000, 100000, 200000, 500000};
+static const double race_times[] = {0.025, 0.100, 0.250, 0.500};
+
+static void record_mark(trial *t, int index)
+{
+    race_mark *m = &t->test->marks[index];
+    m->calls = t->calls;
+    m->elapsed = t->last;
+    m->best = t->best;
+    memcpy(m->point, t->point, t->dim*sizeof(double));
+}
+
 static double evaluate(trial *t, const double *x)
 {
     double value = objective(t, x);
+    race *r = t->test;
+    if (r && !r->done) {
+        double elapsed = seconds()-t->clock_start;
+        while (r->time_index < 4 && elapsed > race_times[r->time_index])
+            record_mark(t, 4+r->time_index++);
+        t->last = elapsed;
+    }
     if (t->timed) snapshot(t, seconds() - t->clock_start);
     ++t->calls;
     CHECK(t->timed || t->calls <= t->budget);
@@ -175,6 +214,15 @@ static double evaluate(trial *t, const double *x)
         if (!t->hit && value <= target) t->hit = t->calls;
     }
     if (t->calls == t->count) t->start = t->best;
+    if (r && !r->done) {
+        if (t->calls == t->count) r->initial = t->best;
+        if (t->hit) r->hit_time = t->last;
+        while (r->eval_index < 4 && (t->hit || t->calls == race_calls[r->eval_index]))
+            record_mark(t, r->eval_index++);
+        if (t->hit)
+            while (r->time_index < 4) record_mark(t, 4+r->time_index++);
+        r->done = r->time_index == 4 && r->eval_index == 4;
+    }
     if (t->calls == 2000) t->at2000 = t->best;
     if (t->calls == 10000) t->at10000 = t->best;
     if (!t->controls && t->budget == LONG_BUDGET &&
@@ -286,7 +334,7 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     if (sweep % 10 && !report && t->calls != m->first+t->count) return;
     diversity = spread(t, particles);
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
-    if (report) {
+    if (report && !t->test) {
         if (t->switching) putchar(',');
         if (t->shape) geometry_report(t->shape);
         if (t->continuity) printf("%d,%d,", t->starts, t->overtakes);
@@ -446,6 +494,10 @@ static boolean score_local(population *pop, entity *candidate)
         double *point = ctx->test_path + t->probes*t->dim;
         if (ctx->bridge) CHECK(memcmp(point, x, t->dim * sizeof(double)) == 0);
         else memcpy(point, x, t->dim * sizeof(double));
+    }
+    if (t->test && !t->test->done) {
+        if (t->local == HILL_SEARCH) ++t->test->hill;
+        else ++t->test->simplex;
     }
     candidate->fitness = -evaluate(t, x);
     ++t->probes;
@@ -615,10 +667,12 @@ typedef struct joint_state {
  * starts. Only past scores inform the next block and method choices. */
 static void joint_result(trial *t, joint_state *j, double middle)
 {
-    printf("%d:%c:%d:%.17g:%.17g:%.17g ", j->blocks,
+    if (!t->test) printf("%d:%c:%d:%.17g:%.17g:%.17g ", j->blocks,
            j->method == SIMPLEX_SEARCH ? 'S' : 'H', t->starts,
            j->start, middle, t->best);
     j->method = next_method(&j->choice, j->method, middle, t->best, t->learning);
+    if (t->test && t->test->method == 1) j->method = HILL_SEARCH;
+    if (t->test && t->test->done) t->budget = t->calls;
     if (t->adaptive) j->blocks = swarm_blocks(j->start, middle, t->best, j->blocks);
     j->start = t->best;
 }
@@ -641,6 +695,10 @@ static void advance_to_simplex(trial *t, exchange *e)
         if (stop+t->block > t->budget) stop = t->budget;
         while (t->calls < stop) {
             swarm_sweep(t, e->particles, e->rng, e->reset);
+            if (t->test && t->test->done) {
+                stop = t->budget = t->calls;
+                break;
+            }
             if (t->calls < t->budget) observe(t, e->particles, e->progress, e->reset);
         }
         CHECK(t->calls == stop);
@@ -1001,6 +1059,8 @@ static void contract(void)
     CHECK(t.recorded == 3 && t.snapshots[2].last == 0.006);
 }
 
+#include "race.h"
+
 int main(int argc, char **argv)
 {
     trial t = {0};
@@ -1008,8 +1068,11 @@ int main(int argc, char **argv)
     geometry shape = {0};
     int i, j, seed, mode = 0;
     double start, elapsed;
+    if (argc == 5 && !strcmp(argv[1], "--race"))
+        return run_race(argv[2], atoi(argv[3]), atoi(argv[4]));
     if (argc == 2 && !strcmp(argv[1], "--check")) {
         contract();
+        race_contract();
         return 0;
     }
     t.count = COUNT;

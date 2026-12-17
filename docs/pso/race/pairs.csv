@@ -1,0 +1,13 @@
+dim,first,second,both,fewer_first,fewer_second,faster_first,faster_second
+20,hill,pso-hill,30,30,0,30,0
+20,hill,hybrid,30,30,0,30,0
+20,hill,cma,30,29,1,30,0
+20,pso-hill,hybrid,30,30,0,30,0
+20,pso-hill,cma,30,0,30,23,7
+20,hybrid,cma,30,0,30,22,8
+40,hill,pso-hill,30,30,0,30,0
+40,hill,hybrid,30,30,0,30,0
+40,hill,cma,30,30,0,30,0
+40,pso-hill,hybrid,30,30,0,30,0
+40,pso-hill,cma,30,0,30,30,0
+40,hybrid,cma,30,0,30,30,0

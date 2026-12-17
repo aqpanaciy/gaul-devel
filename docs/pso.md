@@ -33,6 +33,8 @@ The [larger budget study](pso-million.md) follows the 20D and 40D runs
 to one million evaluations with a checkpoint at 500,000.
 The [search direction study](pso-geometry.md) tests Hill proposals with
 adaptive covariance and step scaling on the rotated ellipsoid.
+The [paired comparison](pso-race.md) tests standalone adaptive Hill
+Climbing, PSO with and without Simplex, and CMA-ES on fresh rotations.
 
 ## Results
 

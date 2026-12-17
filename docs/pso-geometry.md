@@ -12,6 +12,8 @@ does not isolate the contributions of the swarm or Simplex. Compare
 with standalone adaptive Hill on fresh rotations and seeds before
 adopting a default. Measure time as well as calls because dense matrix
 updates and sampling add work per evaluation.
+The [follow-up comparison](pso-race.md) measures these costs on new
+rotations and seeds with standalone Hill Climbing and CMA-ES controls.
 
 ## First hits
 

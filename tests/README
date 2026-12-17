@@ -63,6 +63,9 @@ The pso_million test checks uninterrupted trajectories at 200,000,
 The pso_geometry test exercises adaptive Hill proposals on the rotated
 ellipsoid, including covariance updates and step control. See
 docs/pso-geometry.md.
+The pso_race test checks standalone Hill Climbing, two PSO hybrids
+and CMA-ES on fresh rotations under call and elapsed-time limits.
+See docs/pso-race.md for the serial benchmark protocol.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.
