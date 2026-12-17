@@ -9,7 +9,7 @@ typedef struct { int path[LIMIT], cost; } tour;
 enum { TSP_DEADLINES = 3 };
 typedef struct {
     tour best;
-    int valid, evaluations;
+    int valid, evaluations, probes, moves;
     double last;
 } snapshot;
 typedef struct {
@@ -19,6 +19,8 @@ typedef struct {
 } timeline;
 
 typedef struct {
+    ga_mt19937 *local;
+    int probes, moves;
     timeline *timing;
     tour best;
     int valid, evaluations, first_best, at128, at512;
@@ -26,9 +28,9 @@ typedef struct {
 
 int draw(ga_mt19937 *rng, int bound);
 int nearest(graph g, int n, ga_mt19937 *rng, int u, const int *seen);
-double assess(graph g, int n, const int *path, result *r);
+double assess(graph g, int n, int *path, result *r);
 enum crossover { OX, PMX, CX, ERX };
 void genetic(graph g, int n, uint32_t seed, int greedy, enum crossover op,
-             result *r, timeline *timing);
+             result *r, timeline *timing, ga_mt19937 *local);
 void permutation_checks(void);
 #endif

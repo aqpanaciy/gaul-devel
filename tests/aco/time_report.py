@@ -81,10 +81,15 @@ def aggregate(records):
     for (ms, family, n, method), rows in sorted(groups.items()):
         feasible = [r for r in rows if int(r["valid"])]
         gaps = [100 * (int(r["cost"]) / int(r["optimum"]) - 1) for r in feasible]
-        yield dict(ms=ms, family=family, n=n, method=method, runs=len(rows),
-                   feasible=len(feasible), hits=gaps.count(0),
-                   mean_gap_pct=f"{mean(gaps):.3f}" if gaps else "NA",
-                   median_evaluations=median(int(r["evaluations"]) for r in rows))
+        summary = dict(ms=ms, family=family, n=n, method=method, runs=len(rows),
+                       feasible=len(feasible), hits=gaps.count(0),
+                       mean_gap_pct=f"{mean(gaps):.3f}" if gaps else "NA",
+                       median_evaluations=median(int(r["evaluations"]) for r in rows))
+        if "probes" in rows[0]:
+            summary.update(median_probes=median(int(r["probes"]) for r in rows),
+                           median_moves=median(int(r["moves"]) for r in rows),
+                           full_quota=sum(int(r["probes"]) == 16384 for r in rows))
+        yield summary
 
 
 def paired(records):

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from statistics import median
 
-from compare import METHODS, require, trial
+from compare import LOCAL, METHODS, require, trial
 from instances import cost, instances
 from timed import measure
 
@@ -24,6 +24,7 @@ def run(args):
     if args.cpus:
         require(hasattr(os, "sched_setaffinity"), "--cpus requires Linux affinity support")
         require(set(cpus) <= os.sched_getaffinity(0), "unavailable CPU")
+    methods = LOCAL if args.local else CROSS
     seeds = 30 if args.out else 1
 
     def batch(worker, repeat):
@@ -42,16 +43,16 @@ def run(args):
                     and cost(g, list(map(int, ref["tour"].split()))) == optimum, "reference")
             meta = dict(family=family, n=n, instance=index, optimum=optimum)
             if repeat < 0:
-                base, times = trial(args.exe, g, optimum, seeds, CROSS)
+                base, times = trial(args.exe, g, optimum, seeds, methods)
                 samples = [times]
                 for _ in range(2 if args.out else 1):
-                    replay, times = trial(args.exe, g, optimum, seeds, CROSS)
+                    replay, times = trial(args.exe, g, optimum, seeds, methods)
                     require(base == replay, "unstable crossover replay")
                     samples.append(times)
                 for k, row in base.items():
                     rows.append(dict(**meta, **row, elapsed_us=median(t[k] for t in samples)))
             else:
-                for row in measure(args.exe, g, optimum, seeds, repeat, CROSS):
+                for row in measure(args.exe, g, optimum, seeds, repeat, methods):
                     rows.append(dict(**meta, repeat=repeat, **row))
             print(repeat, family, n, index, "verified", flush=True)
         return rows
@@ -75,6 +76,7 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe")
+    parser.add_argument("--local", action="store_true", help="compare 2-opt hybrids and controls")
     parser.add_argument("--out", type=Path, help="new directory for the complete series")
     parser.add_argument("--cpus", type=int, nargs="+", help="Linux CPU IDs for parallel batches")
     run(parser.parse_args())

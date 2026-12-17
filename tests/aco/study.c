@@ -71,6 +71,8 @@ static int accept_at(result *r, double elapsed)
         s->valid = r->valid;
         s->evaluations = r->evaluations;
         s->last = t->last;
+        s->probes = r->probes;
+        s->moves = r->moves;
     }
     if (t->count == TSP_DEADLINES) return 0;
     t->last = elapsed;
@@ -82,11 +84,30 @@ static int accept_attempt(result *r)
     return !r->timing || accept_at(r, seconds() - r->timing->start);
 }
 
+/* Non-adjacent edges i and j, including the closing edge. Symmetry
+ * leaves all internal edge costs unchanged when reversing the segment. */
+static int exchange(graph g, int n, int *path, int i, int j)
+{
+    int a = path[i], b = path[i+1], c = path[j], d = path[(j+1) % n];
+    int gain;
+    if (g[a][c] < 0 || g[b][d] < 0) return 0;
+    gain = g[a][b] + g[c][d] - g[a][c] - g[b][d];
+    if (gain <= 0) return 0;
+    for (++i; i < j; ++i, --j) {
+        int tmp = path[i];
+        path[i] = path[j];
+        path[j] = tmp;
+    }
+    return gain;
+}
+
+enum { LOCAL_TOURS = 512, PROBES = 32 };
+
 /* Only feasible tours can set records. Missing edges have a separate
  * penalty for ranking infeasible permutations in the GA. */
-double assess(graph g, int n, const int *path, result *r)
+double assess(graph g, int n, int *path, result *r)
 {
-    int i, seen[LIMIT] = {0}, missing = 0, cost = 0;
+    int i, seen[LIMIT] = {0}, missing = 0, cost = 0, moves = 0;
     for (i = 0; i < n; ++i) {
         int u = path[i], v = path[(i + 1) % n];
         CHECK(u >= 0 && u < n && !seen[u] && v >= 0 && v < n);
@@ -94,9 +115,24 @@ double assess(graph g, int n, const int *path, result *r)
         if (g[u][v] < 0) ++missing;
         else cost += g[u][v];
     }
+    if (r->local && !missing && r->valid < LOCAL_TOURS) {
+        int k;
+        CHECK(n >= 4);
+        for (k = 0; k < PROBES; ++k) {
+            int u = draw(r->local, n);
+            int v = (u + 2 + draw(r->local, n-3)) % n;
+            int gain = exchange(g, n, path, u < v ? u : v, u < v ? v : u);
+            cost -= gain;
+            moves += gain > 0;
+        }
+    }
     if (!accept_attempt(r)) return cost + missing * (1000000.0 * n + 1);
     ++r->evaluations;
     if (!missing) {
+        if (r->local && r->valid < LOCAL_TOURS) {
+            r->probes += PROBES;
+            r->moves += moves;
+        }
         ++r->valid;
         if (r->best.cost < 0 || cost < r->best.cost) {
             r->best.cost = cost;
@@ -161,7 +197,7 @@ static void update(trails tau, int n, double rho, const tour *batch, int count)
 }
 
 static int run_search(graph g, int n, enum method method, uint32_t seed, int budget,
-                  int ants, double rho, result *out, timeline *timing)
+                  int ants, double rho, result *out, timeline *timing, ga_mt19937 *local)
 {
     int i, j;
     ga_mt19937 *rng;
@@ -174,6 +210,7 @@ static int run_search(graph g, int n, enum method method, uint32_t seed, int bud
     memset(out, 0, sizeof *out);
     out->best.cost = -1;
     out->timing = timing;
+    out->local = local;
     for (i = 0; i < n; ++i)
         for (j = 0; j < n; ++j) tau[i][j] = 1;
     while (out->evaluations < budget) {
@@ -212,7 +249,7 @@ static int run_search(graph g, int n, enum method method, uint32_t seed, int bud
 static int search(graph g, int n, enum method method, uint32_t seed, int budget,
                   int ants, double rho, result *out)
 {
-    return run_search(g, n, method, seed, budget, ants, rho, out, NULL);
+    return run_search(g, n, method, seed, budget, ants, rho, out, NULL, NULL);
 }
 
 static void check_deadlines(void)
@@ -230,6 +267,50 @@ static void check_deadlines(void)
     CHECK(!accept_at(&r, 0.021));
     CHECK(t.points[2].best.cost == 35 && t.points[2].last == 0.006);
     CHECK(!accept_at(&r, 0.022) && t.count == TSP_DEADLINES);
+}
+
+static void check_exchanges(void)
+{
+    graph g = {{0}};
+    result r = {0};
+    int a[LIMIT], b[LIMIT], i, j, k, n;
+    for (n = 4; n <= LIMIT; ++n) {
+        int cost = 0;
+        for (i = 0; i < n; ++i) {
+            a[i] = i;
+            for (j = 0; j < i; ++j)
+                g[i][j] = g[j][i] = (7*i + 13*j) % 31;
+        }
+        for (i = 0; i < n; ++i) cost += g[i][(i+1) % n];
+        for (i = 0; i < n-2; ++i) {
+            for (j = i+2; j < n; ++j) {
+                int candidate = 0, prev = 0, gain;
+                if (!i && j == n-1) continue;
+                /* Score the proposed cycle from scratch, including its return. */
+                for (k = 1; k <= n; ++k) {
+                    int next = k > i && k <= j ? i+1+j-k : k % n;
+                    candidate += g[prev][next];
+                    prev = next;
+                }
+                memcpy(b, a, n * sizeof(int));
+                gain = exchange(g, n, b, i, j);
+                CHECK(gain == (candidate < cost ? cost - candidate : 0));
+                for (k = 0; k < n; ++k)
+                    CHECK(b[k] == (gain && k > i && k <= j ? i+1+j-k : k));
+            }
+        }
+    }
+    g[0][2] = g[2][0] = -1;
+    g[0][1] = g[1][0] = 1000000;
+    CHECK(!exchange(g, 4, a, 0, 2) && a[1] == 1);
+    r.local = ga_mt19937_create(7);
+    CHECK(r.local);
+    g[0][1] = g[1][0] = -1;
+    CHECK(assess(g, 4, a, &r) > 4000000 && !r.probes && !r.valid);
+    g[0][1] = g[1][0] = 1;
+    for (i = 0; i <= LOCAL_TOURS; ++i) assess(g, 4, a, &r);
+    CHECK(r.probes == LOCAL_TOURS * PROBES && !r.moves);
+    ga_mt19937_destroy(r.local);
 }
 
 static void contract(void)
@@ -257,6 +338,7 @@ static void contract(void)
     update(tau, N, 1, &t, 1);
     CHECK(tau[1][0] == 1e-6);
     permutation_checks();
+    check_exchanges();
     check_deadlines();
     CHECK(!search(g, N, ANT, 0, 0, 1, 0, &r));
     CHECK(!search(g, N, ANT, 0, 1, 0, 0, &r));
@@ -277,57 +359,69 @@ static void contract(void)
     }
 }
 
-static void compare(int timed, int extended)
+enum study { ORIGINAL, CROSSOVERS, LOCAL };
+
+static void compare(int timed, enum study mode)
 {
     const char *names[] = {"aco", "greedy", "ga", "ga_greedy", "pmx", "pmx_greedy",
                            "cx", "cx_greedy", "erx", "erx_greedy"};
-    int methods = extended ? 10 : 4;
+    const char *hybrids[] = {"aco", "aco_2opt", "ga_greedy", "ga_greedy_2opt",
+                             "erx_greedy", "erx_greedy_2opt"};
+    const int base[] = {0, 3, 9};
+    int methods = mode == LOCAL ? 6 : mode == CROSSOVERS ? 10 : 4;
     graph g;
     int n, seeds, seed, i, j, k, repeat = 0;
     CHECK(scanf("%d%d", &n, &seeds) == 2 && n >= 3 && n <= LIMIT && seeds > 0 && seeds <= 30);
     for (i = 0; i < n; ++i)
         for (j = 0; j < n; ++j) CHECK(scanf("%d", &g[i][j]) == 1);
     CHECK(valid_graph(g, n));
+    if (mode == LOCAL) CHECK(n >= 4);
     if (timed) {
         CHECK(scanf("%d", &repeat) == 1 && repeat >= 0 && repeat < 3);
-        puts("seed,method,ms,cost,valid,evaluations,last_us,elapsed_us,tour");
-    } else puts("seed,method,at128,at512,cost,valid,evaluations,first_best,elapsed_us,tour");
+        printf("seed,method,ms,cost,valid,evaluations,last_us,elapsed_us,");
+    } else printf("seed,method,at128,at512,cost,valid,evaluations,first_best,elapsed_us,");
+    puts(mode == LOCAL ? "probes,moves,tour" : "tour");
     for (seed = timed ? -1 : 0; seed < seeds; ++seed) {
         for (k = 0; k < methods; ++k) {
-            int m = (seed + k + repeat + methods) % methods;
+            int slot = (seed + k + repeat + methods) % methods;
+            int m = mode == LOCAL ? base[slot / 2] : slot;
+            const char *name = mode == LOCAL ? hybrids[slot] : names[m];
+            unsigned int stream = seed < 0 ? 30 : (unsigned int)seed;
             result r;
             timeline t = {0};
+            ga_mt19937 *local = NULL;
             double start = seconds(), elapsed;
             t.start = start;
+            if (mode == LOCAL && slot % 2) {
+                local = ga_mt19937_create(stream ^ 0x80000000u);
+                CHECK(local);
+            }
+            if (m < 2)
+                CHECK(run_search(g, n, (enum method)m, stream, timed ? 100000000 : TRIAL,
+                                 ANTS, 0.25, &r, timed ? &t : NULL, local));
+            else
+                genetic(g, n, stream, m % 2, (enum crossover)((m - 2) / 2), &r,
+                        timed ? &t : NULL, local);
+            if (local) ga_mt19937_destroy(local);
+            elapsed = seconds() - start;
             if (timed) {
-                unsigned int stream = seed < 0 ? 30 : (unsigned int)seed;
-                if (m < 2)
-                    CHECK(run_search(g, n, (enum method)m, stream, 100000000,
-                                     ANTS, 0.25, &r, &t));
-                else
-                    genetic(g, n, stream, m % 2, (enum crossover)((m - 2) / 2), &r, &t);
-                elapsed = seconds() - start;
                 CHECK(t.count == TSP_DEADLINES);
                 if (seed < 0) continue;
                 for (j = 0; j < TSP_DEADLINES; ++j) {
                     const snapshot *s = &t.points[j];
-                    printf("%d,%s,%d,%d,%d,%d,%.3f,%.3f,", seed, names[m], budgets_ms[j],
+                    printf("%d,%s,%d,%d,%d,%d,%.3f,%.3f,", seed, name, budgets_ms[j],
                            s->best.cost, s->valid, s->evaluations, s->last * 1e6, elapsed * 1e6);
+                    if (mode == LOCAL) printf("%d,%d,", s->probes, s->moves);
                     if (s->valid)
                         for (i = 0; i < n; ++i) printf("%s%d", i ? " " : "", s->best.path[i]);
                     putchar('\n');
                 }
                 continue;
             }
-            if (m < 2) {
-                CHECK(search(g, n, (enum method)m, seed, TRIAL, ANTS, 0.25, &r));
-            } else {
-                genetic(g, n, seed, m % 2, (enum crossover)((m - 2) / 2), &r, NULL);
-            }
-            elapsed = seconds() - start;
             CHECK(r.evaluations == TRIAL);
-            printf("%d,%s,%d,%d,%d,%d,%d,%d,%.3f,", seed, names[m], r.at128, r.at512,
+            printf("%d,%s,%d,%d,%d,%d,%d,%d,%.3f,", seed, name, r.at128, r.at512,
                    r.best.cost, r.valid, r.evaluations, r.first_best, elapsed * 1e6);
+            if (mode == LOCAL) printf("%d,%d,", r.probes, r.moves);
             if (r.valid)
                 for (i = 0; i < n; ++i) printf("%s%d", i ? " " : "", r.best.path[i]);
             putchar('\n');
@@ -344,11 +438,15 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc == 2 && (!strcmp(argv[1], "--compare") || !strcmp(argv[1], "--timed"))) {
-        compare(!strcmp(argv[1], "--timed"), 0);
+        compare(!strcmp(argv[1], "--timed"), ORIGINAL);
         return 0;
     }
     if (argc == 2 && (!strcmp(argv[1], "--cross") || !strcmp(argv[1], "--cross-time"))) {
-        compare(!strcmp(argv[1], "--cross-time"), 1);
+        compare(!strcmp(argv[1], "--cross-time"), CROSSOVERS);
+        return 0;
+    }
+    if (argc == 2 && (!strcmp(argv[1], "--local") || !strcmp(argv[1], "--local-time"))) {
+        compare(!strcmp(argv[1], "--local-time"), LOCAL);
         return 0;
     }
     CHECK(argc == 1);

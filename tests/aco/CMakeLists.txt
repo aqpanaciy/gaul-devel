@@ -22,3 +22,6 @@ set_tests_properties(aco_timed PROPERTIES TIMEOUT 60)
 add_test(NAME aco_crossovers COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/crossovers.py" "$<TARGET_FILE:aco_study>")
 set_tests_properties(aco_crossovers PROPERTIES TIMEOUT 120)
+add_test(NAME aco_local COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/crossovers.py" "$<TARGET_FILE:aco_study>" --local)
+set_tests_properties(aco_local PROPERTIES TIMEOUT 120)

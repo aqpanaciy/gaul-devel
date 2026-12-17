@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 import subprocess
 
-from compare import METHODS, require
+from compare import LOCAL, METHODS, check_local, require
 from instances import cost, instances
 
 BUDGETS = (1, 5, 20)
@@ -15,6 +15,8 @@ BUDGETS = (1, 5, 20)
 def measure(exe, g, optimum, seeds, repeat, methods=METHODS):
     data = [f"{len(g)} {seeds}"] + [" ".join(map(str, row)) for row in g] + [str(repeat)]
     mode = "--timed" if methods == METHODS else "--cross-time"
+    if methods == LOCAL:
+        mode = "--local-time"
     raw = subprocess.check_output([exe, mode], input="\n".join(data) + "\n",
                                   text=True, timeout=120)
     results = {}
@@ -28,6 +30,8 @@ def measure(exe, g, optimum, seeds, repeat, methods=METHODS):
             previous, valid, attempts, last = float("inf"), 0, 0, 0
             for ms in BUDGETS:
                 row = results[seed, method, ms]
+                if methods == LOCAL:
+                    check_local(row)
                 n, v = int(row["evaluations"]), int(row["valid"])
                 require(attempts <= n and valid <= v <= n and v - valid <= n - attempts,
                         "inconsistent prefix counts")

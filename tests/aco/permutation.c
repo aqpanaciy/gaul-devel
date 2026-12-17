@@ -337,7 +337,7 @@ static boolean keep_running(int generation, population *p)
 }
 
 void genetic(graph g, int n, uint32_t seed, int greedy, enum crossover op,
-             result *r, timeline *timing)
+             result *r, timeline *timing, ga_mt19937 *local)
 {
     context c = {ga_mt19937_create(seed), g, n, greedy, r, op};
     population *p;
@@ -345,6 +345,7 @@ void genetic(graph g, int n, uint32_t seed, int greedy, enum crossover op,
     memset(r, 0, sizeof *r);
     r->best.cost = -1;
     r->timing = timing;
+    r->local = local;
     p = ga_genesis_integer(POP, 1, n, timing ? keep_running : NULL,
                            NULL, NULL, NULL, score_route,
                            seed_route, NULL, single, pair, invert, cross, NULL, &c);

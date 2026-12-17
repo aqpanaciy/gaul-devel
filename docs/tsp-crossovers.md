@@ -66,7 +66,7 @@ PMX had the lowest 20 ms mean gap but hit fewer optima than OX.
 At 1 ms heuristic ERX had a lower pooled gap than ACO but won only
 15 graphs, tied four and lost 17. At 20 ms ACO won 30 graphs, tied
 five and lost one. Keep heuristic ERX as the GA candidate for a
-follow-up with equal local-search budgets and keep OX as the baseline.
+[follow-up with equal 2-opt budgets](tsp-local.md) and keep OX as the baseline.
 These descriptive results cover three synthetic instances per size
 and family. The 30 seeds per graph are repeated runs on the same input.
 

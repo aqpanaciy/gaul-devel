@@ -9,11 +9,18 @@ from pathlib import Path
 from instances import cost, instances
 
 METHODS = ("aco", "greedy", "ga", "ga_greedy")
+LOCAL = ("aco", "aco_2opt", "ga_greedy", "ga_greedy_2opt", "erx_greedy", "erx_greedy_2opt")
 
 
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def check_local(row):
+    probes, moves = int(row["probes"]), int(row["moves"])
+    quota = 32 * min(512, int(row["valid"])) if row["method"].endswith("_2opt") else 0
+    require(probes == quota and 0 <= moves <= probes, "invalid 2-opt counters")
 
 
 def check_trial(row, g, optimum):
@@ -38,6 +45,8 @@ def check_trial(row, g, optimum):
 def trial(exe, g, optimum, seeds, methods=METHODS):
     data = [f"{len(g)} {seeds}"] + [" ".join(map(str, row)) for row in g]
     mode = "--compare" if methods == METHODS else "--cross"
+    if methods == LOCAL:
+        mode = "--local"
     output = subprocess.check_output([exe, mode], input="\n".join(data) + "\n",
                                      text=True, timeout=180)
     results, times = {}, {}
@@ -47,6 +56,8 @@ def trial(exe, g, optimum, seeds, methods=METHODS):
         times[key] = float(row.pop("elapsed_us"))
         require(times[key] >= 0, "negative time")
         check_trial(row, g, optimum)
+        if methods == LOCAL:
+            check_local(row)
         results[key] = row
     require(set(results) == {(s, m) for s in range(seeds) for m in methods}, "missing run")
     return results, times
