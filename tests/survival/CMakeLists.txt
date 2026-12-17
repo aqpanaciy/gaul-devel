@@ -28,7 +28,7 @@ function(regression scenario backend)
   endif()
 endfunction()
 
-regression(replace serial)
+add_test(NAME survival_replace_serial COMMAND survival_study replace)
 regression(duplicates serial)
 set(backends serial)
 if(GAUL_PTHREADS)

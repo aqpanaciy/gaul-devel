@@ -77,12 +77,10 @@ GAULFUNC void ga_replace_by_fitness(population *pop, entity *child)
       pop->entity_iarray[j-1] = tmp;
       j--;
       }
-
-    /* Rank of replaced entity. */
-    i = pop->orig_size-1;
     }
 
-  /* Kill off child/replaced entity. */
+  /* The child's original slot holds either the rejected child or the
+   * displaced parent. Only the parent prefix was reordered above. */
   ga_entity_dereference_by_rank(pop, i);
 
   return;

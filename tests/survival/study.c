@@ -77,7 +77,7 @@ static population *fixture(ga_elitism_type mode, int count)
     return p;
 }
 
-static void verify(population *p, int count, const char *order)
+static void verify_live(population *p, int count, const char *order)
 {
     int i;
     CHECK(p->size == (int)strlen(order));
@@ -91,8 +91,50 @@ static void verify(population *p, int count, const char *order)
         CHECK(deaths[i] == (strchr(order, '0' + i) == NULL));
         if (deaths[i]) CHECK(!p->entity_array[ids[i]]);
     }
+}
+
+static void verify(population *p, int count, const char *order)
+{
+    int i;
+    verify_live(p, count, order);
     ga_extinction(p);
     for (i = 0; i < count; ++i) CHECK(deaths[i] == 1);
+}
+
+static void replacement(void)
+{
+    static const struct {
+        double fitness;
+        const char *order;
+    } cases[] = {
+        {10, "301"}, {8, "031"}, {7, "013"}, {3, "013"}, {2, "012"}
+    };
+    size_t i;
+    population *p;
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        int j;
+        p = fixture(GA_ELITISM_PARENTS_SURVIVE, 4);
+        p->entity_iarray[3]->fitness = cases[i].fitness;
+        ga_replace_by_fitness(p, p->entity_iarray[3]);
+        CHECK(p->orig_size == 3 && p->size == 3);
+        for (j = 0; j < p->size; ++j) {
+            int t = cases[i].order[j] - '0';
+            CHECK(p->entity_iarray[j]->fitness == (t == 3 ? cases[i].fitness : scores[t]));
+        }
+        verify(p, 4, cases[i].order);
+    }
+
+    /* A pending child can be anywhere after the ranked parent prefix. */
+    p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
+    ga_replace_by_fitness(p, p->entity_array[ids[4]]);
+    verify_live(p, 7, "041356");
+    ga_replace_by_fitness(p, p->entity_array[ids[3]]);
+    verify_live(p, 7, "30456");
+    ga_replace_by_fitness(p, p->entity_array[ids[6]]);
+    verify_live(p, 7, "3045");
+    ga_replace_by_fitness(p, p->entity_array[ids[5]]);
+    CHECK(p->orig_size == 3);
+    verify(p, 7, "304");
 }
 
 static void legacy(enum backend backend, const char *name)
@@ -278,13 +320,7 @@ static int regression(const char *scenario, enum backend backend)
     char order[8], counts[8];
     int i, count = 7, matches;
 
-    if (!strcmp(scenario, "replace")) {
-        count = 4;
-        p = fixture(GA_ELITISM_PARENTS_SURVIVE, count);
-        ga_replace_by_fitness(p, p->entity_iarray[3]);
-        expected = "301";
-        old = "302";
-    } else if (!strcmp(scenario, "rescore")) {
+    if (!strcmp(scenario, "rescore")) {
         p = fixture(GA_ELITISM_RESCORE_PARENTS, count);
         run_rescore(p, backend);
         expected = "0123456";
@@ -338,7 +374,10 @@ static int regression(const char *scenario, enum backend backend)
 
 int main(int argc, char **argv)
 {
-    population *p;
+    if (argc == 2 && !strcmp(argv[1], "replace")) {
+        replacement();
+        return 0;
+    }
     if (argc == 3) {
         static const char *names[] = {"serial", "pthreads", "fork", "mp", "mpi"};
         int i;
@@ -359,10 +398,7 @@ int main(int argc, char **argv)
 #endif
     policies();
     custom_rank();
-    /* Characterize the existing steady-state replacement separately. */
-    p = fixture(GA_ELITISM_PARENTS_SURVIVE, 4);
-    ga_replace_by_fitness(p, p->entity_iarray[3]);
-    verify(p, 4, "302");
+    replacement();
     puts("Selection, rejection, ownership and steady-state checks passed.");
     return 0;
 }

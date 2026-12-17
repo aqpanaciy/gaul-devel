@@ -61,11 +61,23 @@ functions directly and do not test transport or distributed evolution.
 
 `ga_evolution_steady_state` calls `GAreplace` separately for evaluated
 children. It mutates the population and returns no survivor list.
-[ga_replace_by_fitness](../src/ga_replace.c) swaps an accepted child with
-the last parent, moves the child up, then deletes rank `orig_size - 1`.
-The displaced parent is still in the child's old slot. In the four-entity
-probe the result is 10, 9, 3 instead of 10, 9, 7. Track this independently
-of generational selection. A correction changes existing trajectories.
+[ga_replace_by_fitness](../src/ga_replace.c) accepts a child whose fitness
+equals or exceeds that of the last ranked parent. It swaps the two, then
+moves the child ahead of strictly weaker parents. Earlier equal scores
+retain their order. The child's original slot now holds the displaced
+parent. For a rejected child that slot still holds the child itself.
+
+Before step 6.2 an accepted child triggered deletion at `orig_size - 1`,
+which could discard a fitter parent or the accepted child. The corrected
+routine always deletes the child's original slot. With parents 9, 7, 3
+and child 10, the result changes from 10, 9, 3 to 10, 9, 7. This can
+change steady-state trajectories even with an unchanged random seed.
+
+`survival_replace_serial` is mandatory in both CTest modes. It checks
+children scoring 10, 8, 7, 3 and 2, including replacement on a tie with
+the weakest parent. A further case processes four pending children out of
+order and checks the parent prefix, pending ranks, ID slots and destruction
+counts after each replacement.
 
 ## Proposed serial contract
 
