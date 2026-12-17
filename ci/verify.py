@@ -44,8 +44,8 @@ def check_tests():
             parallel.update({"pthreads_1", "pthreads_2"})
     print(len(cases), "checks, skipped:", sorted(skipped), flush=True)
     names = {case.get("name") for case in cases}
-    if (len(names) != 53 + len(parallel) or not parallel <= names or skipped != expected
-            or not {"struggle_mpi", "onemax_mt19937", "rank_arrays"} <= names):
+    if (len(names) != 55 + len(parallel) or not parallel <= names or skipped != expected
+            or not {"struggle_mpi", "onemax_mt19937", "pso_sphere", "pso_fit", "rank_arrays"} <= names):
         raise SystemExit("Unexpected CTest coverage or skips")
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
@@ -95,7 +95,8 @@ def package(prefix):
     docs = restored / "share/doc/GAUL"
     for path in ("README.md", "INSTALL", "LatestChanges", "AUTHORS", "COPYING",
                  "docs/mt19937.md", "docs/prng-pilot.md", "tests/README",
-                 "examples/onemax.c", "examples/onemax_mt19937.c"):
+                 "docs/pso-api.md", "examples/onemax.c", "examples/onemax_mt19937.c",
+                 "examples/pso_sphere.c", "examples/pso_fit.c"):
         if (docs / path).read_bytes() != (src / path).read_bytes():
             raise SystemExit(f"Incorrect packaged file: {path}")
     if (restored / "share/licenses/GAUL/COPYING").read_bytes() != (src / "COPYING").read_bytes():
@@ -105,10 +106,10 @@ def package(prefix):
         raise SystemExit("Installed GAUL version does not match configure.in")
     suffix = ".exe" if os.name == "nt" else ""
     run(restored / "bin" / ("gaul_diagnostics" + suffix), cwd=reports, env=runtime)
-    demo = out / "onemax"
+    demo = out / "examples"
     run("cmake", "-S", docs / "examples", "-B", demo, *options)
     run("cmake", "--build", demo, "--parallel", "2")
-    for example in ("onemax", "onemax_mt19937"):
+    for example in ("onemax", "onemax_mt19937", "pso_sphere", "pso_fit"):
         run(sys.executable, src / "tests/run_example.py", demo / (example + suffix), env=runtime)
     return restored
 

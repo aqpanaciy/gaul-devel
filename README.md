@@ -13,6 +13,10 @@ comparison to the genetic algorithms.
 
 The 0.1852 development tree also provides [ant colony optimisation](docs/aco-api.md)
 for symmetric travelling salesman problems, with optional 2-opt search.
+For bounded real vectors, use [sequential particle swarm optimisation](docs/pso-api.md).
+Start with [Sphere](examples/pso_sphere.c) to minimise a function with
+default settings, or [fit a line](examples/pso_fit.c) to pass data to a
+callback, maximise a score and resume an interrupted swarm.
 
 ## GAUL 0.1851-0
 
@@ -52,8 +56,8 @@ GitHub Actions runs on branch pushes and pull requests.
 | Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
 | Linux x86_64 GCC | Autotools | Regeneration, build and regressions |
 
-All 48 examples build. The default CMake configuration runs 39 on
-Windows and 43 on Linux. Four require MPI and forked island evolution
+All 50 examples build. The default CMake configuration runs 41 on
+Windows and 45 on Linux. Four require MPI and forked island evolution
 is unfinished. Four more require POSIX threads or fork on Windows.
 MPI, OpenMP and S-Lang are disabled in the default configuration. The regression
 suite expects 14 passes and one S-Lang skip. With S-Lang enabled, all

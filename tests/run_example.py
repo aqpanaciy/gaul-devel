@@ -1,4 +1,5 @@
 """Run one GAUL example in isolation and check its algorithm output."""
+import math
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,22 @@ NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"
 
 
 def check(name, output, folder):
+    if name == "pso_sphere":
+        row = re.fullmatch(rf"x=({NUMBER}) y=({NUMBER}) loss=({NUMBER}) evaluations=10000", output.strip())
+        if not row:
+            return False
+        x, y, loss = map(float, row.groups())
+        return 0 <= loss <= 1e-10 and math.isclose(loss, x*x + y*y)
+    if name == "pso_fit":
+        row = re.fullmatch(rf"paused=27 score=({NUMBER})\nslope=({NUMBER}) intercept=({NUMBER}) "
+                           rf"score=({NUMBER}) evaluations=(\d+) first_hit=(\d+) restarts=(\d+)", output.strip())
+        if not row:
+            return False
+        paused, slope, intercept, score = map(float, row.groups()[:4])
+        calls, hit, restarts = map(int, row.groups()[4:])
+        error = sum((slope*x + intercept - (2*x - 1))**2 for x in range(-2, 3))
+        return (paused < -1e-12 <= score <= 0 and math.isclose(-score, error, abs_tol=1e-20)
+                and 40 < calls == hit <= 20000 and restarts <= (calls-21)//2000)
     if name == "onemax_mt19937":
         rows = output.splitlines()
         if len(rows) != 101:
@@ -72,16 +89,17 @@ def main(exe):
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
         previous = None
-        if name == "onemax_mt19937":
+        repeat = name in ("onemax_mt19937", "pso_sphere", "pso_fit")
+        if repeat:
             commands = [[], []]
         for args in commands:
             proc = subprocess.run([*launcher, exe, *args], cwd=work, env=env, timeout=25,
                                   input=PAIRS if name.startswith("fitting") else b"",
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             output = proc.stdout.decode("latin1").replace("\r\n", "\n")
-            if name == "onemax_mt19937":
+            if repeat:
                 if previous is not None and output != previous:
-                    print("OneMax trajectories differ between runs")
+                    print(f"{name} output differs between runs")
                     return 1
                 previous = output
             if name == "struggle5_forked" and proc.returncode == 77:

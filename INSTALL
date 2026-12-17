@@ -23,8 +23,14 @@ Both use seed 12345678, but their trajectories can differ.
 See share/doc/GAUL/docs/mt19937.md for the C API and portable snapshot
 format. The 2512-byte MT record cannot restore a population or the built-in
 generator. Keep the application-owned stream alive until all callbacks
-finish and serialize access to it. Only sequential OneMax demonstrates
+finish and serialize access to it. Among the GA examples, sequential OneMax demonstrates
 full integration. Other operators continue to call random_*.
+
+Packages built from the 0.1852 development tree also include pso_sphere
+and pso_fit. Use the same demo build above and run demo/pso_sphere and
+demo/pso_fit (append .exe on Windows). See share/doc/GAUL/docs/pso-api.md
+for the objective, evaluation budget and pause/resume rules. Each swarm
+owns its random stream. These examples are absent from v0.1851-0.
 
 The GPL text is in share/licenses/GAUL/COPYING. Keep the matching source
 tree and build instructions with the binaries for redistribution.
@@ -120,7 +126,7 @@ On Windows add -G "Visual Studio 18 2026" -A x64 (or Win32) and substitute
 the matching install prefix. The sample copies the installed DLL next to
 its executable. Use the imported target for headers and link settings.
 
-Default builds include all 48 examples and require a C++11 compiler for
+Default builds include all 50 examples and require a C++11 compiler for
 struggle_cpp. Disable examples with -DGAUL_BUILD_EXAMPLES=OFF for a C-only
 build. Use -DBUILD_TESTING=OFF to build without Python and the test suite.
 CTest runs diagnostics, regressions, runner tests, the chromosome template

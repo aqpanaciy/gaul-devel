@@ -3,13 +3,72 @@
 ## Scope and status
 
 GAUL 0.1852 provides a bounded, single-objective search on real vectors.
-The [sequential kernel](../src/ga_pso.c) implements the step 8.1 contract.
-The [study](pso.md) and its archived outputs remain the experimental reference.
+The [sequential kernel](https://github.com/aqpanaciy/gaul-devel/blob/master/src/ga_pso.c) implements the step 8.1 contract.
+The [study](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso.md) and its archived outputs remain the experimental reference.
 
 Use a separate opaque context per swarm. The caller supplies the objective
 directly, without a population, chromosomes or a fitness sign conversion.
 The public declarations live in `src/gaul.h` with C linkage and
 link through `GAUL::gaul`. Existing GAUL types and save formats stay intact.
+
+## Run the examples
+
+From a source checkout, use a fresh build directory. These commands
+use Ninja and a single configuration.
+
+```sh
+cmake -S . -B build/swarm-demo -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/swarm-demo --target pso_sphere pso_fit
+ctest --test-dir build/swarm-demo -R '^pso_(sphere|fit)$' --output-on-failure
+build/swarm-demo/pso_sphere
+build/swarm-demo/pso_fit
+```
+
+From an extracted development package, run the following commands
+from the directory containing `bin`, `include`, `lib` and `share`.
+The standalone project locates the enclosing package. On Windows,
+use a matching developer prompt and append `.exe` to program names.
+
+```sh
+cmake -S share/doc/GAUL/examples -B demo -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build demo
+demo/pso_sphere
+demo/pso_fit
+```
+
+### Minimise with the defaults
+
+[Sphere](../examples/pso_sphere.c) searches for the minimum of
+`x*x + y*y` on [-5, 5] by [-2, 2]. The known solution is (0, 0)
+with loss zero. Pass NULL for the options to get Classic and a private
+built-in stream seeded with zero. The 10,000 calls include the initial
+40 evaluations and 249 movement sweeps. Inspect the printed coordinates
+and loss after destroying the context. The caller owns both copies.
+
+### Fit a line and resume a paused swarm
+
+[Line fitting](../examples/pso_fit.c) uses Selected, MT19937 with seed
+42, reflection and optional partial restarts. The objective receives the
+five observations through `userdata`. For each proposed slope and intercept
+it returns the negative sum of squared residuals. Maximising this score
+recovers a slope near 2 and an intercept near -1. A score of at least
+-1e-12 meets the target. A zero restart count is valid when the swarm
+reaches the target before satisfying both stagnation conditions.
+
+1. The progress callback returns zero after evaluation 27. The initial
+   pass used 20 calls, so seven particles have moved. The driver returns
+   `GA_PSO_CANCELLED`, and the application reads the current score.
+2. On the same context, `ga_pso_step` finishes the sweep in 13 more
+   calls unless it hits the target first. The callback pauses only once.
+3. Subtract the cumulative evaluations from 20,000 before calling
+   `ga_pso_run` again. A target hit ends the search immediately.
+   A zero `first_hit` means the target was still unmet at the budget.
+
+When adapting this example, keep the samples alive until destruction.
+If fewer calls remain than the unfinished pass needs, use `ga_pso_run`
+with that remainder instead of `ga_pso_step`. For a deterministic
+objective compare repeated runs on the same build. The last digits and
+the first hit can differ across floating-point implementations.
 
 ## Public declarations
 
@@ -179,7 +238,7 @@ return continues. Never invoke progress after a failed score.
 
 ## Optional partial restart
 
-Use the [diversity study](pso-diversity.md) with direction-independent
+Use the [diversity study](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-diversity.md) with direction-independent
 progress. After initialisation and every 100 completed sweeps remember
 the best value for the next window. At the end of each window, require
 both conditions below to schedule replacement.
@@ -200,48 +259,9 @@ Keep the frozen guide. Count a restart on the first replacement evaluated
 in that sweep and count each replacement evaluation separately. Pending
 work consumes no budget. Do not reselect on resume.
 
-## Example client
-
-```c
-#include <gaul.h>
-
-static double sphere(const double *x, size_t n, void *data)
-{
-    size_t i;
-    double sum = 0;
-    (void)data;
-    for (i = 0; i < n; ++i) sum += x[i]*x[i];
-    return sum;
-}
-
-int main(void)
-{
-    const double lo[] = {-5, -2}, hi[] = {5, 2};
-    double point[2];
-    ga_pso_context *ctx = NULL;
-    ga_pso_options opt;
-    ga_pso_result result;
-    ga_pso_status status;
-    if (ga_pso_defaults(&opt, GA_PSO_SELECTED) != GA_PSO_OK) return 1;
-    opt.generator = GA_PSO_MT19937;
-    opt.seed = 42;
-    opt.boundary = GA_PSO_REFLECT;
-    opt.restart = GA_PSO_PARTIAL;
-    opt.use_target = 1;
-    opt.target = 1e-6;
-    status = ga_pso_create(&ctx, 2, lo, hi, sphere, NULL, &opt);
-    if (status != GA_PSO_OK) return 1;
-    status = ga_pso_run(ctx, 20000);
-    if (status == GA_PSO_OK || status == GA_PSO_TARGET)
-        status = ga_pso_get_result(ctx, &result, point, 2);
-    ga_pso_destroy(ctx);
-    return status == GA_PSO_OK ? 0 : 1;
-}
-```
-
 ## Context and stream verification
 
-The installed [pso_context client](../tests/consumer/pso_context.cpp)
+The installed [pso_context client](https://github.com/aqpanaciy/gaul-devel/blob/master/tests/consumer/pso_context.cpp)
 compares every objective input and all progress fields against a continuous
 run. It uses exact comparisons within each build.
 
@@ -268,7 +288,7 @@ starts a new run. The API does not serialize a paused swarm.
 
 ## Contract and regression tests
 
-The installed [pso_regression client](../tests/consumer/pso_regression.c)
+The installed [pso_regression client](https://github.com/aqpanaciy/gaul-devel/blob/master/tests/consumer/pso_regression.c)
 minimises a shifted quadratic on three intervals of different widths.
 A second swarm maximises the negative of that function with the same
 seed. Exercise all eight combinations of profile, generator and boundary
@@ -280,7 +300,7 @@ Each pair must reach a loss of at most 1e-10 within 20,000 calls for
 seed 42 and stay stopped. This is a regression bound for this fixture,
 not a convergence guarantee for other objectives.
 
-The standalone [pso_failures test](../tests/pso/failures.c) compiles
+The standalone [pso_failures test](https://github.com/aqpanaciy/gaul-devel/blob/master/tests/pso/failures.c) compiles
 private copies of the PSO and MT19937 sources. It fails each allocation
 in turn for both generators, checks cleanup and retries creation. It
 also advances the evaluation counter to one below UINT64_MAX. The last
@@ -297,15 +317,15 @@ CC=clang CXX=clang++ ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 p
 
 The sanitizer job writes the isolated test results to `reports/pso.xml`
 under the output directory. It includes the fault tests and comparisons
-against the local [boundary](pso-boundaries.md) and
-[restart](pso-diversity.md) studies. For the separate 240-run replay
+against the local [boundary](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-boundaries.md) and
+[restart](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-diversity.md) studies. For the separate 240-run replay
 against archived GCC results, see [tests/README](../tests/README).
 
 ## Implementation acceptance
 
 - Test both profiles, both directions, ties, exact endpoints, independent
   axis widths, single-particle search and dimensions above 40. Compare
-  the MT19937 update order with the [prototype](../tests/pso/study.c).
+  the MT19937 update order with the [prototype](https://github.com/aqpanaciy/gaul-devel/blob/master/tests/pso/study.c).
 - Split budgets inside initialisation, movement and replacement. Check
   first hits, cancellation, zero budgets, terminal calls, short buffers,
   allocation overflow, nonfinite values and cleanup under sanitizers.

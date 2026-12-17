@@ -413,6 +413,13 @@ goldberg1, goldberg2                      One trial, numeric final score.
 mixed, onemax                             Final genome score.
 onemax_mt19937                            Compare all 101 generations across two
                                           runs and verify the best bit counts.
+pso_sphere                                Repeat the 10,000-call search twice.
+                                          Recompute x*x + y*y and require loss
+                                          at most 1e-10 and identical output.
+pso_fit                                   Repeat the fit twice. Check the pause
+                                          at call 27, first hit, budget and
+                                          negative squared error against the
+                                          five samples. Require identical output.
 royalroad, royalroad_bitstring,           Final score and highest level.
 royalroad_ss, royalroad_mutation_prob_demo
 polynomial_ga, polynomial_moga,           Finite final fitness.

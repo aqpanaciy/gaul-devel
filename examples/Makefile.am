@@ -41,6 +41,8 @@ bin_PROGRAMS = \
 	royalroad_mutation_prob_demo \
 	onemax \
 	onemax_mt19937 \
+	pso_sphere \
+	pso_fit \
 	all5s all5s_allele_ranges \
 	struggle struggle_cpp \
 	struggle_forked struggle_threaded \
@@ -81,6 +83,8 @@ royalroad_ss_SOURCES = royalroad_ss.c
 royalroad_mutation_prob_demo_SOURCES = royalroad_mutation_prob_demo.c
 onemax_SOURCES = onemax.c
 onemax_mt19937_SOURCES = onemax_mt19937.c
+pso_sphere_SOURCES = pso_sphere.c
+pso_fit_SOURCES = pso_fit.c
 all5s_SOURCES = all5s.c
 all5s_allele_ranges_SOURCES = all5s_allele_ranges.c
 struggle_SOURCES = struggle.c
@@ -139,6 +143,8 @@ royalroad_ss_DEPENDENCIES = ${DEPENDENCIES}
 royalroad_mutation_prob_demo_DEPENDENCIES = ${DEPENDENCIES}
 onemax_DEPENDENCIES = ${DEPENDENCIES}
 onemax_mt19937_DEPENDENCIES = ${DEPENDENCIES}
+pso_sphere_DEPENDENCIES = ${DEPENDENCIES}
+pso_fit_DEPENDENCIES = ${DEPENDENCIES}
 all5s_DEPENDENCIES = ${DEPENDENCIES}
 all5s_allele_ranges_DEPENDENCIES = ${DEPENDENCIES}
 struggle_DEPENDENCIES = ${DEPENDENCIES}
@@ -189,6 +195,8 @@ royalroad_ss_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 royalroad_mutation_prob_demo_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 onemax_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 onemax_mt19937_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
+pso_sphere_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
+pso_fit_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 all5s_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 all5s_allele_ranges_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 struggle_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
