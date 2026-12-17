@@ -31,6 +31,8 @@ add_test(NAME pso_continuation COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/continuation_report.py" --smoke "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_switching COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/switching_report.py" --smoke "$<TARGET_FILE:pso_study>")
+add_test(NAME pso_joint COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/joint_report.py" --smoke "$<TARGET_FILE:pso_study>")
 set_tests_properties(pso_contract pso_replay pso_extended pso_boundaries pso_diversity pso_hybrid
-  pso_local_search pso_allocation pso_continuation pso_switching
+  pso_local_search pso_allocation pso_continuation pso_switching pso_joint
   PROPERTIES TIMEOUT 120)

@@ -30,7 +30,7 @@ typedef struct {
     int block, skipped, improved_blocks, local_hits;
     int allocation, adaptive, ratio;
     int continuity, starts, overtakes;
-    int switching, learning;
+    int switching, learning, joint;
     double inertia;
     double c1, c2, cap, clock_start, last, scale[MAX_DIM];
     struct {
@@ -395,6 +395,7 @@ typedef struct {
     int *reset;
     monitor *progress;
     double before;
+    struct joint_state *joint;
 } exchange;
 
 typedef struct {
@@ -405,11 +406,12 @@ typedef struct {
     double step[MAX_DIM], radius;
 } local_context;
 
-/* The GAUL iteration hook lacks userdata. The sequential study runs one
- * solver in each process and never nests calls to the local solvers. */
+/* The iteration hook lacks userdata. A sequential worker can temporarily
+ * run Hill while Simplex is suspended, restoring its context on return. */
 static local_context *active_local;
 
 static void exchange_block(local_context *ctx);
+static void joint_exchange(local_context *ctx);
 
 static boolean continue_local(int iteration, entity *best)
 {
@@ -441,7 +443,10 @@ static boolean score_local(population *pop, entity *candidate)
     candidate->fitness = -evaluate(t, x);
     ++t->probes;
     if (t->best < previous) ++t->gains;
-    if (ctx->bridge && t->calls == ctx->end) exchange_block(ctx);
+    if (ctx->bridge && t->calls == ctx->end) {
+        if (t->joint) joint_exchange(ctx);
+        else exchange_block(ctx);
+    }
     if (t->local == HILL_SEARCH) {
         int j = ctx->axis;
         if (t->best < previous) {
@@ -475,7 +480,8 @@ static void gaul_search(trial *t, local_context *ctx)
     double before = t->best;
     population *pop;
     entity *start;
-    CHECK(!active_local);
+    local_context *outer = active_local;
+    CHECK(!outer || (t->joint && t->local == HILL_SEARCH && outer != ctx));
     ctx->run = t;
     ctx->end = t->calls + t->block;
     active_local = ctx;
@@ -496,7 +502,7 @@ static void gaul_search(trial *t, local_context *ctx)
     }
     CHECK(t->calls == ctx->end);
     ga_extinction(pop);
-    active_local = NULL;
+    active_local = outer;
 }
 
 static void inject_best(trial *t, particle *particles, double before)
@@ -585,6 +591,88 @@ static int next_method(selector *s, int method, double before, double after, int
     return s->simplex > s->hill ? SIMPLEX_SEARCH : HILL_SEARCH;
 }
 
+typedef struct joint_state {
+    selector choice;
+    local_context hill;
+    int blocks, method;
+    double start;
+} joint_state;
+
+/* Each trace record contains the completed cycle and cumulative Simplex
+ * starts. Only past scores inform the next block and method choices. */
+static void joint_result(trial *t, joint_state *j, double middle)
+{
+    printf("%d:%c:%d:%.17g:%.17g:%.17g ", j->blocks,
+           j->method == SIMPLEX_SEARCH ? 'S' : 'H', t->starts,
+           j->start, middle, t->best);
+    j->method = next_method(&j->choice, j->method, middle, t->best, t->learning);
+    if (t->adaptive) j->blocks = swarm_blocks(j->start, middle, t->best, j->blocks);
+    j->start = t->best;
+}
+
+/* Advance to the next Simplex call or the end of the run. The first
+ * swarm phase includes initialisation. Incomplete cycles go to PSO. */
+static void advance_to_simplex(trial *t, exchange *e)
+{
+    joint_state *j = e->joint;
+    while (t->calls < t->budget) {
+        int stop = (t->calls == t->count ? 0 : t->calls) + j->blocks*t->block;
+        if (stop+t->block > t->budget) stop = t->budget;
+        while (t->calls < stop) {
+            swarm_sweep(t, e->particles, e->rng, e->reset);
+            if (t->calls < t->budget) observe(t, e->particles, e->progress, e->reset);
+        }
+        CHECK(t->calls == stop);
+        e->before = t->best;
+        if (stop == t->budget || j->method == SIMPLEX_SEARCH) break;
+        t->local = HILL_SEARCH;
+        refine(t, e->particles, NULL, &j->hill);
+        joint_result(t, j, e->before);
+    }
+    t->local = SIMPLEX_SEARCH;
+}
+
+static void joint_exchange(local_context *ctx)
+{
+    trial *t = ctx->run;
+    exchange *e = ctx->bridge;
+    double incumbent = t->best;
+    if (t->hit > t->calls-t->block) ++t->local_hits;
+    inject_best(t, e->particles, e->before);
+    if (incumbent == e->before) ctx->radius = fmax(1e-10, ctx->radius*0.5);
+    joint_result(t, e->joint, e->before);
+    advance_to_simplex(t, e);
+    ctx->end = t->calls;
+    if (t->calls < t->budget && t->best == incumbent) ctx->end += t->block;
+}
+
+static void joint_search(trial *t, exchange *e, local_context *simplex)
+{
+    joint_state j = {0};
+    int i;
+    j.start = t->best;
+    j.blocks = 4;
+    j.method = t->local;
+    for (i = 0; i < t->dim; ++i) {
+        j.hill.sign[i] = 1;
+        j.hill.step[i] = 0.1;
+    }
+    e->joint = &j;
+    if (t->joint == REBASE) simplex->bridge = e;
+    advance_to_simplex(t, e);
+    while (t->calls < t->budget) {
+        if (simplex->bridge) {
+            gaul_search(t, simplex);
+        } else {
+            refine(t, e->particles, NULL, simplex);
+            joint_result(t, &j, e->before);
+            advance_to_simplex(t, e);
+        }
+    }
+    CHECK(t->calls == t->budget && !active_local);
+    observe(t, e->particles, e->progress, e->reset);
+}
+
 static void swarm(trial *t, ga_mt19937 *rng)
 {
     particle particles[MAX_COUNT];
@@ -609,13 +697,17 @@ static void swarm(trial *t, ga_mt19937 *rng)
         remember(p, evaluate(t, p->x), t->dim);
     }
     if (t->controls) observe(t, particles, &m, reset);
+    if (t->joint) {
+        exchange e = {particles, rng, reset, &m, t->best, NULL};
+        joint_search(t, &e, &ctx);
+    }
     phase_start = t->best;
     while (t->timed ? t->recorded < 3 : t->calls < t->budget) {
         if (t->local && (t->block ? t->calls == next_local && t->calls+t->block <= t->budget
                                   : (t->calls/t->count)%5 == 0)) {
             double middle = t->best;
             if (t->continuity) {
-                exchange e = {particles, rng, reset, &m, middle};
+                exchange e = {particles, rng, reset, &m, middle, NULL};
                 ctx.bridge = &e;
                 do {
                     gaul_search(t, &ctx);
@@ -755,7 +847,7 @@ static void continuation_contract(void)
     monitor m = {0};
     int reset[20] = {0};
     ga_mt19937 *rng = ga_mt19937_create(60);
-    exchange e = {particles, rng, reset, &m, 0};
+    exchange e = {particles, rng, reset, &m, 0, NULL};
     int i, j;
     t.dim = 40;
     t.count = 20;
@@ -899,7 +991,7 @@ int main(int argc, char **argv)
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
-    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 17)) {
+    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 18)) {
         t.timed = !strcmp(argv[5], "--time");
         if (argc >= 11) {
             const char *policies[] = {"stop", "keep", "reflect", "damp"};
@@ -938,13 +1030,20 @@ int main(int argc, char **argv)
                 if (!strcmp(argv[14], "hill")) t.local = HILL_SEARCH;
                 if (!strcmp(argv[14], "alternate-s") || !strcmp(argv[14], "alternate-h") ||
                     !strcmp(argv[14], "feedback-s") || !strcmp(argv[14], "feedback-h")) {
-                    CHECK(argc == 16);
+                    CHECK(argc == 16 || argc == 18);
                     t.switching = 1;
                     t.learning = argv[14][0] == 'f';
                     t.local = argv[14][strlen(argv[14])-1] == 's' ? SIMPLEX_SEARCH : HILL_SEARCH;
                 }
                 t.block = atoi(argv[15]);
-                if (argc == 17) {
+                if (argc == 18) {
+                    CHECK(t.switching && (t.block == 400 || t.block == 2000));
+                    t.allocation = 1;
+                    t.adaptive = !strcmp(argv[16], "feedback");
+                    CHECK(t.adaptive || !strcmp(argv[16], "fixed"));
+                    t.joint = !strcmp(argv[17], "rebase") ? REBASE : FRESH;
+                    CHECK(t.joint == REBASE || !strcmp(argv[17], "fresh"));
+                } else if (argc == 17) {
                     if (!strcmp(argv[16], "fresh")) t.continuity = FRESH;
                     if (!strcmp(argv[16], "resume")) t.continuity = RESUME;
                     if (!strcmp(argv[16], "rebase")) t.continuity = REBASE;

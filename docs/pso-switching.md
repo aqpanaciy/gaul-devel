@@ -4,6 +4,8 @@ For 2,000-call blocks, feedback starting with Hill gave the best mean
 error rank at 200k. Alternation starting with Simplex reached the most
 targets. Keep both controls. These cases do not establish that the extra
 complexity of feedback is worthwhile when target attainment is the goal.
+The [joint study](pso-joint.md) tests feedback with a variable local
+budget and a live Simplex solver across Hill Climbing blocks.
 
 ## Results
 

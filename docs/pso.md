@@ -25,6 +25,8 @@ The [continuation study](pso-continuation.md) tests short blocks and
 live Simplex state in 20 and 40 dimensions.
 The [switching study](pso-switching.md) compares adaptive solver choice
 with fixed methods and alternating Simplex and Hill Climbing blocks.
+The [joint study](pso-joint.md) combines budget feedback, solver choice
+and Simplex continuation with Rebase.
 
 ## Results
 

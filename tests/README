@@ -54,6 +54,8 @@ The pso_continuation test checks short Simplex blocks with and without
 state retention. See docs/pso-continuation.md for details.
 The pso_switching test replays the choice between Simplex and Hill
 Climbing for both starting orders. See docs/pso-switching.md.
+The pso_joint test checks budget feedback, solver choice and Simplex
+continuation across Hill Climbing blocks. See docs/pso-joint.md.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.
