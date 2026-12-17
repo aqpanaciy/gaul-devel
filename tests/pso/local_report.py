@@ -11,7 +11,7 @@ from extended import FUNCTIONS, read
 from local_search import METHODS, BLOCKS, cases, run
 
 
-def check(rows):
+def check(rows, *, mixed=False):
     validate(rows)
     previous = {}
     for r in rows:
@@ -27,7 +27,7 @@ def check(rows):
         limit = probes//2 if r["method"] == "coordinate" else probes
         require(int(local_hit) <= int(r["improved_blocks"]) <= probes//b, "block gains")
         require(int(r["improved_blocks"]) <= int(r["gains"]) <= limit, "local gains")
-        require(r["method"] == "simplex" or int(r["skipped"]) == 0, "rejected request")
+        require(mixed or r["method"] == "simplex" or int(r["skipped"]) == 0, "rejected request")
         require(events == int(r["resets"]) <= (n-probes-20)//2000, "restart count")
         require(float(r["inertia"]) == 0.7298 and 0 <= float(r["spread"]) <= 0.500001,
                 "swarm")

@@ -23,6 +23,8 @@ The [budget study](pso-allocation.md) tests Simplex block lengths and
 feedback on the share of evaluations assigned to local search.
 The [continuation study](pso-continuation.md) tests short blocks and
 live Simplex state in 20 and 40 dimensions.
+The [switching study](pso-switching.md) compares adaptive solver choice
+with fixed methods and alternating Simplex and Hill Climbing blocks.
 
 ## Results
 

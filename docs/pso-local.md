@@ -8,6 +8,8 @@ tasks. There is little evidence for changing the general default.
 
 The [follow-up study](pso-allocation.md) compares six block sizes
 in four dimensions and tests adaptive allocation on separate seeds.
+The [switching study](pso-switching.md) keeps the allocation fixed
+and chooses the local solver after each block.
 
 ## Results
 

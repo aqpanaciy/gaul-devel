@@ -30,6 +30,7 @@ typedef struct {
     int block, skipped, improved_blocks, local_hits;
     int allocation, adaptive, ratio;
     int continuity, starts, overtakes;
+    int switching, learning;
     double inertia;
     double c1, c2, cap, clock_start, last, scale[MAX_DIM];
     struct {
@@ -280,6 +281,7 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     diversity = spread(t, particles);
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
     if (report) {
+        if (t->switching) putchar(',');
         if (t->continuity) printf("%d,%d,", t->starts, t->overtakes);
         if (t->block || t->allocation) printf("%d,%d,%d,", t->skipped, t->improved_blocks, t->local_hits);
         if (t->experiment) printf("%d,%d,", t->probes, t->gains);
@@ -563,10 +565,31 @@ static int swarm_blocks(double start, double middle, double end, int blocks)
     return 4;
 }
 
+typedef struct {
+    double simplex, hill;
+    int previous, streak, trials;
+} selector;
+
+/* Both methods spend the same number of evaluations per block. */
+static int next_method(selector *s, int method, double before, double after, int learning)
+{
+    double gain = before > 0 ? (before-after)/before : 0;
+    double *reward = method == SIMPLEX_SEARCH ? &s->simplex : &s->hill;
+    int other = method == SIMPLEX_SEARCH ? HILL_SEARCH : SIMPLEX_SEARCH;
+    *reward = s->trials < 2 ? gain : 0.5*(*reward + gain);
+    s->streak = method == s->previous ? s->streak+1 : 1;
+    s->previous = method;
+    ++s->trials;
+    if (!learning || s->trials == 1 || s->streak >= 4 ||
+        fabs(s->simplex - s->hill) <= 1e-12) return other;
+    return s->simplex > s->hill ? SIMPLEX_SEARCH : HILL_SEARCH;
+}
+
 static void swarm(trial *t, ga_mt19937 *rng)
 {
     particle particles[MAX_COUNT];
     search_state state = {0};
+    selector choice = {0};
     monitor m = {0};
     local_context ctx = {0};
     int reset[MAX_COUNT] = {0};
@@ -602,6 +625,11 @@ static void swarm(trial *t, ga_mt19937 *rng)
                 break;
             }
             refine(t, particles, &state, &ctx);
+            if (t->switching) {
+                printf("%c:%.17g:%.17g ", t->local == SIMPLEX_SEARCH ? 'S' : 'H',
+                       middle, t->best);
+                t->local = next_method(&choice, t->local, middle, t->best, t->learning);
+            }
             if (t->adaptive) {
                 printf("%d:%.17g:%.17g:%.17g ", blocks, phase_start, middle, t->best);
                 blocks = swarm_blocks(phase_start, middle, t->best, blocks);
@@ -676,7 +704,15 @@ static void hybrid_contract(void)
     trial t = {0};
     particle sample[20] = {0};
     search_state state = {0};
+    selector choice = {0}, tie = {0};
     int i;
+    CHECK(next_method(&choice, HILL_SEARCH, 1, 1, 1) == SIMPLEX_SEARCH);
+    for (i = 1; i <= 4; ++i)
+        CHECK(next_method(&choice, SIMPLEX_SEARCH, 2, 1, 1) ==
+              (i == 4 ? HILL_SEARCH : SIMPLEX_SEARCH));
+    CHECK(next_method(&tie, SIMPLEX_SEARCH, 0, 0, 1) == HILL_SEARCH);
+    CHECK(next_method(&tie, HILL_SEARCH, 0, 0, 1) == SIMPLEX_SEARCH);
+    CHECK(next_method(&tie, SIMPLEX_SEARCH, 1, 0, 0) == HILL_SEARCH);
     CHECK(swarm_blocks(1, 1, 0.1, 4) == 1);
     CHECK(swarm_blocks(1, 0.1, 0.1, 4) == 9);
     CHECK(swarm_blocks(0, 0, 0, 1) == 4);
@@ -900,6 +936,13 @@ int main(int argc, char **argv)
                 CHECK(!t.topology && !t.trigger);
                 if (!strcmp(argv[14], "simplex")) t.local = SIMPLEX_SEARCH;
                 if (!strcmp(argv[14], "hill")) t.local = HILL_SEARCH;
+                if (!strcmp(argv[14], "alternate-s") || !strcmp(argv[14], "alternate-h") ||
+                    !strcmp(argv[14], "feedback-s") || !strcmp(argv[14], "feedback-h")) {
+                    CHECK(argc == 16);
+                    t.switching = 1;
+                    t.learning = argv[14][0] == 'f';
+                    t.local = argv[14][strlen(argv[14])-1] == 's' ? SIMPLEX_SEARCH : HILL_SEARCH;
+                }
                 t.block = atoi(argv[15]);
                 if (argc == 17) {
                     if (!strcmp(argv[16], "fresh")) t.continuity = FRESH;
@@ -937,7 +980,7 @@ int main(int argc, char **argv)
     t.best = DBL_MAX;
     prepare(&t);
     start = t.clock_start = seconds();
-    if (t.local == SIMPLEX_SEARCH) random_seed(seed);
+    if (t.local == SIMPLEX_SEARCH || t.switching) random_seed(seed);
     rng = ga_mt19937_create(seed);
     CHECK(rng);
     for (i = 0; i < t.count; ++i)
