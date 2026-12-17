@@ -1,0 +1,60 @@
+{
+  "linux": {
+    "royalroad": "268ac83afacc7d8bfa8021f2fab66f1e85d80c31329547eb1f17bd55d938738f",
+    "royalroad_bitstring": "586e39788c5cc61b16fa16c23eaf7c1f08a32780b96b5b957dfafa9592df6fa1",
+    "royalroad_mutation_prob_demo": "33b807635ac3682e3484eb9b7320e498d6e68df13fc708f9febbfc11a5181a13",
+    "royalroad_ss": "1bf64d11f682405997ce5ad43e7fe7921672ac1c1f577a4f310e0daeedec08f4",
+    "polynomial_ga": "21ff82fff76f020435cec437bdabe8b9eb7ac11c8771b91648ef3c79957e141c",
+    "polynomial_de": "b1acbd8b0a3df3f2201d23b679a2f68f6aabfe3ee78313d0a2aa235300012b42",
+    "polynomial_simplex": "b52a4cb8f6151f3568d08a47fb3e77d5910d1dc22e28c42ede680cc2cd5fa985",
+    "polynomial_sd": "e79c352db95295d4da9e09afef75f5cf78e3213cdb4a5dc9522bd3f1168c9457",
+    "polynomial_sa": "d6a19baf329934b0bd24e08c5339e657fee5aebc481d496fa0bbcfc50e575af6",
+    "polynomial_moga": "765e93de1b594a850e356986e265b9b3e536d96d27676ea8c1d65ef6b899f16f",
+    "trace": "e2267c2e8833e5b515ff83683f6d75e6fe91ecf05f8a0df99dd1ec9c088f924f",
+    "onemax_mt19937": "dc909e672308c1ca772f28ed6253684215f4518a99d668c300944ff033977fa0"
+  },
+  "windows": {
+    "x86": {
+      "trace": "e2267c2e8833e5b515ff83683f6d75e6fe91ecf05f8a0df99dd1ec9c088f924f",
+      "onemax_mt19937": "dc909e672308c1ca772f28ed6253684215f4518a99d668c300944ff033977fa0",
+      "royalroad": "268ac83afacc7d8bfa8021f2fab66f1e85d80c31329547eb1f17bd55d938738f",
+      "royalroad_bitstring": "586e39788c5cc61b16fa16c23eaf7c1f08a32780b96b5b957dfafa9592df6fa1",
+      "royalroad_mutation_prob_demo": "33b807635ac3682e3484eb9b7320e498d6e68df13fc708f9febbfc11a5181a13",
+      "royalroad_ss": "1bf64d11f682405997ce5ad43e7fe7921672ac1c1f577a4f310e0daeedec08f4",
+      "polynomial_ga": "21ff82fff76f020435cec437bdabe8b9eb7ac11c8771b91648ef3c79957e141c",
+      "polynomial_de": "b1acbd8b0a3df3f2201d23b679a2f68f6aabfe3ee78313d0a2aa235300012b42",
+      "polynomial_simplex": "b52a4cb8f6151f3568d08a47fb3e77d5910d1dc22e28c42ede680cc2cd5fa985",
+      "polynomial_sd": "e79c352db95295d4da9e09afef75f5cf78e3213cdb4a5dc9522bd3f1168c9457",
+      "polynomial_sa": "d6a19baf329934b0bd24e08c5339e657fee5aebc481d496fa0bbcfc50e575af6",
+      "polynomial_moga": "765e93de1b594a850e356986e265b9b3e536d96d27676ea8c1d65ef6b899f16f"
+    },
+    "x64": {
+      "trace": "e2267c2e8833e5b515ff83683f6d75e6fe91ecf05f8a0df99dd1ec9c088f924f",
+      "onemax_mt19937": "dc909e672308c1ca772f28ed6253684215f4518a99d668c300944ff033977fa0",
+      "royalroad": "268ac83afacc7d8bfa8021f2fab66f1e85d80c31329547eb1f17bd55d938738f",
+      "royalroad_bitstring": "586e39788c5cc61b16fa16c23eaf7c1f08a32780b96b5b957dfafa9592df6fa1",
+      "royalroad_mutation_prob_demo": "33b807635ac3682e3484eb9b7320e498d6e68df13fc708f9febbfc11a5181a13",
+      "royalroad_ss": "1bf64d11f682405997ce5ad43e7fe7921672ac1c1f577a4f310e0daeedec08f4",
+      "polynomial_ga": "21ff82fff76f020435cec437bdabe8b9eb7ac11c8771b91648ef3c79957e141c",
+      "polynomial_de": "b1acbd8b0a3df3f2201d23b679a2f68f6aabfe3ee78313d0a2aa235300012b42",
+      "polynomial_simplex": "b52a4cb8f6151f3568d08a47fb3e77d5910d1dc22e28c42ede680cc2cd5fa985",
+      "polynomial_sd": "e79c352db95295d4da9e09afef75f5cf78e3213cdb4a5dc9522bd3f1168c9457",
+      "polynomial_sa": "d6a19baf329934b0bd24e08c5339e657fee5aebc481d496fa0bbcfc50e575af6",
+      "polynomial_moga": "765e93de1b594a850e356986e265b9b3e536d96d27676ea8c1d65ef6b899f16f"
+    },
+    "mingw": {
+      "trace": "e2267c2e8833e5b515ff83683f6d75e6fe91ecf05f8a0df99dd1ec9c088f924f",
+      "onemax_mt19937": "dc909e672308c1ca772f28ed6253684215f4518a99d668c300944ff033977fa0",
+      "royalroad": "268ac83afacc7d8bfa8021f2fab66f1e85d80c31329547eb1f17bd55d938738f",
+      "royalroad_bitstring": "586e39788c5cc61b16fa16c23eaf7c1f08a32780b96b5b957dfafa9592df6fa1",
+      "royalroad_mutation_prob_demo": "33b807635ac3682e3484eb9b7320e498d6e68df13fc708f9febbfc11a5181a13",
+      "royalroad_ss": "1bf64d11f682405997ce5ad43e7fe7921672ac1c1f577a4f310e0daeedec08f4",
+      "polynomial_ga": "21ff82fff76f020435cec437bdabe8b9eb7ac11c8771b91648ef3c79957e141c",
+      "polynomial_de": "b1acbd8b0a3df3f2201d23b679a2f68f6aabfe3ee78313d0a2aa235300012b42",
+      "polynomial_simplex": "b52a4cb8f6151f3568d08a47fb3e77d5910d1dc22e28c42ede680cc2cd5fa985",
+      "polynomial_sd": "e79c352db95295d4da9e09afef75f5cf78e3213cdb4a5dc9522bd3f1168c9457",
+      "polynomial_sa": "d6a19baf329934b0bd24e08c5339e657fee5aebc481d496fa0bbcfc50e575af6",
+      "polynomial_moga": "765e93de1b594a850e356986e265b9b3e536d96d27676ea8c1d65ef6b899f16f"
+    }
+  }
+}

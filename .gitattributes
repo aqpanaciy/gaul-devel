@@ -1,1 +1,3 @@
 tests/run_tests.sh text eol=lf
+tests/benchmark/** text eol=lf
+docs/benchmark/0.1852/** text eol=lf
