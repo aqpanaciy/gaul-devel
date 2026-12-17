@@ -120,6 +120,42 @@ There is no new evolution entry point.
   and test full seeded runs across backends. Benchmark the trial's repeated
   ID lookups and rank compaction, both potentially quadratic.
 
+## Regression cases for 0.1852
+
+`survival_contract` characterizes the original routines. It also checks
+both outcomes for the single eligible parent and pins the order of 15
+custom rank calls and four removals. Separate tests check the intended
+outcome first. Digits below are fixture tags in rank order, independent of
+the runtime slot IDs. Each test checks both mappings and counts chromosome
+destructions before and after extinction.
+
+| Test suffix | Observed at 0d7bf31 | Required |
+| --- | --- | --- |
+| replace_serial | 302 | 301 |
+| rescore | 3456012 for serial/mp/mpi, 3045126 for fork, 0123456 for pthreads | 0123456 with one call per parent and none for offspring |
+| best | 304 | 306 |
+| duplicates_serial | 304 | 3026 |
+| front | 3045126 for serial, 304 for specialized routines | 3045126 |
+
+The duplicate case uses two copies of (2, 2), incomparable extremes
+(4, 1) and (1, 4), and dominated points including (2, 1). The rescore
+case counts actual calls per tag, including reports over a separate pipe
+from forked evaluators, and checks their effect on fitness.
+
+Only the exact historical mismatch with intact IDs and lifetimes returns
+77. By default CTest records this as skipped after running the case.
+Unexpected results fail. Configure with `-DGAUL_SURVIVAL_STRICT=ON` to
+count those mismatches as failures. On the original library the strict
+GCC build with pthreads, fork and MPICH has 15 failures in 18 tests.
+Four of the five serial regression cases fail. In a separate diagnostic
+copy, correcting the deletion index, evaluation range, objective scan and
+strict improvement check made all five serial regression cases pass.
+These diagnostic edits are outside the repository.
+
+With each library fix, remove the corresponding historical exception,
+update the characterization and keep the corrected case mandatory.
+The sanitizer job runs the standalone suite and writes `reports/survival.xml`.
+
 ## Replay
 
 From the repository root, use a fresh build directory per configuration.
@@ -127,7 +163,7 @@ From the repository root, use a fresh build directory per configuration.
 ```sh
 cmake -S tests/survival -B build/survival -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_EXAMPLES=OFF
 cmake --build build/survival --target survival_study
-ctest --test-dir build/survival -R '^survival_contract$' -V
+ctest --test-dir build/survival -R '^survival_' --no-tests=error -V
 ```
 
 For the Linux sanitizer run use the following environment before configuring
@@ -142,4 +178,4 @@ export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1
 The study passed with Clang Debug under ASan/LSan and UBSan, GCC Release
 with `-DGAUL_MPI=ON -DMPI_C_COMPILER=/usr/bin/mpicc.mpich`, MSVC Release
 x86 and x64, and MinGW-w64 Release x64. Linux included pthreads and fork.
-Windows ran the serial cases. The experiment is separate from normal CTest.
+Windows ran the serial cases. The standalone project has its own CTest suite.

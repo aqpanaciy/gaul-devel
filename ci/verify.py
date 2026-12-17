@@ -215,6 +215,12 @@ if args.sanitize:
     run("cmake", "--build", study, "--target", "sort_study", "--parallel", "4")
     run("ctest", "--test-dir", study, "-R", "^sort_contract$", "--no-tests=error",
         "--output-on-failure", "--output-junit", reports / "sort.xml")
+    survival = out / "survival"
+    run("cmake", "-S", src / "tests/survival", "-B", survival, *options,
+        "-DGAUL_BUILD_EXAMPLES=OFF")
+    run("cmake", "--build", survival, "--target", "survival_study", "--parallel", "4")
+    run("ctest", "--test-dir", survival, "-R", "^survival_", "--no-tests=error",
+        "--output-on-failure", "--output-junit", reports / "survival.xml")
 prefix = out / "prefix"
 run("cmake", "--install", build, "--prefix", prefix)
 consumer(package(prefix) if args.package else prefix)

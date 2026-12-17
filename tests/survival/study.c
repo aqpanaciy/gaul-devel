@@ -2,6 +2,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
+#include <unistd.h>
+static int report_fd = -1;
+#endif
 
 #define CHECK(test) do { if (!(test)) { \
     fprintf(stderr, "line %d: %s\n", __LINE__, #test); exit(1); \
@@ -9,6 +13,7 @@
 
 static const double scores[] = {9, 7, 3, 10, 9, 8, 2};
 static int deaths[7], ids[7];
+static int calls[7];
 static int trace[128], events;
 
 static void record(int event)
@@ -19,7 +24,9 @@ static void record(int event)
 
 static int tag(entity *e)
 {
-    return ((int *)e->chromosome[0])[0];
+    int i = ((int *)e->chromosome[0])[0];
+    CHECK(i >= 0 && i < 7);
+    return i;
 }
 
 static void destroy(population *p, entity *e)
@@ -31,7 +38,13 @@ static void destroy(population *p, entity *e)
 
 static boolean rescore(population *p, entity *e)
 {
+    int i = tag(e);
     (void)p;
+    ++calls[i];
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
+    /* A child has a private copy of calls. Report the actual invocation. */
+    if (report_fd >= 0) CHECK(write(report_fd, &i, sizeof i) == sizeof i);
+#endif
     e->fitness += 100;
     return TRUE;
 }
@@ -48,6 +61,7 @@ static population *fixture(ga_elitism_type mode, int count)
     if (mode == GA_ELITISM_BEST_SET_SURVIVE || mode == GA_ELITISM_PARETO_SET_SURVIVE)
         ga_population_set_fitness_dimensions(p, 2);
     memset(deaths, 0, sizeof deaths);
+    memset(calls, 0, sizeof calls);
     events = 0;
     for (i = 0; i < count; ++i) {
         entity *e = ga_get_free_entity(p);
@@ -108,6 +122,15 @@ static void legacy(enum backend backend, const char *name)
         for (i = 0; i < p->size; ++i) printf(" %d", tag(p->entity_iarray[i]));
         puts("");
         verify(p, 7, order);
+    }
+
+    /* With weak offspring only rank zero can compete. The earlier case
+     * demonstrates that even this parent can lose to better offspring. */
+    {
+        population *p = fixture(GA_ELITISM_ONE_PARENT_SURVIVES, 7);
+        for (i = 3; i < 7; ++i) p->entity_iarray[i]->fitness = 7 - i;
+        study_native(p, backend);
+        verify(p, 7, "034");
     }
 }
 
@@ -201,13 +224,17 @@ static int traced_rank(population *a, entity *x, population *b, entity *y)
 
 static void custom_rank(void)
 {
-    int reference[128], length;
+    /* ga_rank_fitness returns 0 or 1. The forward sweep sees no negative
+     * result. Record comparison pairs, then -(tag + 1) for each deletion. */
+    static const int reference[] = {
+        65, 54, 43, 32, 31, 30, 65, 54, 42, 41, 40,
+        41, 12, 25, 56, -7, -6, -3, -2
+    };
+    const int length = sizeof reference / sizeof reference[0];
     population *p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
     p->rank = traced_rank;
     study_native(p, SERIAL);
-    length = events;
-    CHECK(length > 4);
-    memcpy(reference, trace, length * sizeof *trace);
+    CHECK(events == length && !memcmp(reference, trace, sizeof reference));
     verify(p, 7, "304");
 
     p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
@@ -219,9 +246,106 @@ static void custom_rank(void)
     verify(p, 7, "304");
 }
 
-int main(void)
+static void run_rescore(population *p, enum backend backend)
+{
+#if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
+    if (backend == FORKED) {
+        int fds[2], i;
+        ssize_t bytes;
+        CHECK(pipe(fds) == 0);
+        report_fd = fds[1];
+        study_native(p, backend);
+        CHECK(close(report_fd) == 0);
+        report_fd = -1;
+        while ((bytes = read(fds[0], &i, sizeof i)) > 0) {
+            CHECK(bytes == sizeof i && i >= 0 && i < 7);
+            ++calls[i];
+        }
+        CHECK(bytes == 0 && close(fds[0]) == 0);
+        return;
+    }
+#endif
+    study_native(p, backend);
+}
+
+/* Compare the intended result first. A known mismatch still has to pass
+ * the full ID, ordering and lifetime checks before it can be reported. */
+static int regression(const char *scenario, enum backend backend)
 {
     population *p;
+    const char *expected, *old = "304";
+    const char *expected_calls = "0000000", *old_calls = "0000000";
+    char order[8], counts[8];
+    int i, count = 7, matches;
+
+    if (!strcmp(scenario, "replace")) {
+        count = 4;
+        p = fixture(GA_ELITISM_PARENTS_SURVIVE, count);
+        ga_replace_by_fitness(p, p->entity_iarray[3]);
+        expected = "301";
+        old = "302";
+    } else if (!strcmp(scenario, "rescore")) {
+        p = fixture(GA_ELITISM_RESCORE_PARENTS, count);
+        run_rescore(p, backend);
+        expected = "0123456";
+        expected_calls = "1110000";
+        old = backend == FORKED ? "3045126" : "3456012";
+        old_calls = backend == FORKED ? "1111111" : "0001111";
+        if (backend == THREADED) old = NULL;
+    } else if (!strcmp(scenario, "best")) {
+        p = fixture(GA_ELITISM_BEST_SET_SURVIVE, count);
+        study_native(p, backend);
+        expected = "306"; /* Objective winners 0 and 6 plus scalar winner 3. */
+    } else if (!strcmp(scenario, "duplicates")) {
+        static const double vectors[][2] = {
+            {4, 1}, {1, 0}, {2, 2}, {1, 4}, {2, 1}, {1, 1}, {2, 2}
+        };
+        p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, count);
+        for (i = 0; i < count; ++i)
+            memcpy(p->entity_iarray[i]->fitvector, vectors[i], sizeof vectors[i]);
+        study_native(p, backend);
+        expected = "3026"; /* Both copies survive. Tag 4 ties on one axis only. */
+    } else {
+        CHECK(!strcmp(scenario, "front"));
+        p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, count);
+        study_native(p, backend);
+        expected = "3045126";
+        if (backend == SERIAL) old = NULL;
+    }
+
+    CHECK(p->size >= 0 && p->size <= count);
+    for (i = 0; i < p->size; ++i) {
+        entity *e = p->entity_iarray[i];
+        int t = tag(e);
+        CHECK(e->fitness == scores[t] + 100 * calls[t]);
+        order[i] = '0' + t;
+    }
+    order[p->size] = '\0';
+    for (i = 0; i < count; ++i) {
+        CHECK(calls[i] == 0 || calls[i] == 1);
+        counts[i] = '0' + calls[i];
+    }
+    counts[count] = '\0';
+    printf("tags %s (expected %s), calls by tag %s (expected %.*s)\n",
+           order, expected, counts, count, expected_calls);
+    matches = !strcmp(order, expected) && !strncmp(counts, expected_calls, count);
+    if (!matches)
+        CHECK(old && !strcmp(order, old) && !strncmp(counts, old_calls, count));
+    verify(p, count, matches ? expected : old);
+    if (!matches) puts("Reproduced known defect at 0d7bf31");
+    return matches ? 0 : 77;
+}
+
+int main(int argc, char **argv)
+{
+    population *p;
+    if (argc == 3) {
+        static const char *names[] = {"serial", "pthreads", "fork", "mp", "mpi"};
+        int i;
+        for (i = SERIAL; i <= LOCAL_MPI; ++i)
+            if (!strcmp(argv[2], names[i])) return regression(argv[1], (enum backend)i);
+    }
+    CHECK(argc == 1);
     legacy(SERIAL, "serial");
 #ifdef HAVE_PTHREADS
     legacy(THREADED, "pthreads");
