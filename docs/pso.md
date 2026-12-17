@@ -19,6 +19,8 @@ The [hybrid study](pso-hybrid.md) compares local neighbourhoods,
 alternative restart criteria and coordinate search on the selected profile.
 The [local solver comparison](pso-local.md) gives coordinate search,
 GAUL Simplex and GAUL Hill Climbing equal evaluation budgets.
+The [budget study](pso-allocation.md) tests Simplex block lengths and
+feedback on the share of evaluations assigned to local search.
 
 ## Results
 

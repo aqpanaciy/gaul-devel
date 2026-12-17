@@ -6,6 +6,9 @@ configurations at 100k and 200k. Its advantage came mainly from
 as a reference and test longer Simplex blocks for specific low-dimensional
 tasks. There is little evidence for changing the general default.
 
+The [follow-up study](pso-allocation.md) compares six block sizes
+in four dimensions and tests adaptive allocation on separate seeds.
+
 ## Results
 
 Each cell counts runs reaching error ≤ 1e-6 out of 600. The last column

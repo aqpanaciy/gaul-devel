@@ -14,7 +14,7 @@
 #include <windows.h>
 #endif
 
-enum { COUNT = 40, MAX_COUNT = 80, MAX_DIM = 20, BUDGET = 20000, LONG_BUDGET = 200000 };
+enum { COUNT = 40, MAX_COUNT = 80, MAX_DIM = 40, BUDGET = 20000, LONG_BUDGET = 200000 };
 enum { COORDINATE = 1, SIMPLEX_SEARCH, HILL_SEARCH };
 enum { GLOBAL_GUIDE, RING_GUIDE, GRID_GUIDE };
 enum { COLLAPSE, SLOW_PROGRESS, NO_PROGRESS };
@@ -27,6 +27,7 @@ typedef struct {
     int policy, repairs, budget, controls;
     int experiment, topology, trigger, local, probes, gains;
     int block, skipped, improved_blocks, local_hits;
+    int allocation, adaptive, ratio;
     double inertia;
     double c1, c2, cap, clock_start, last, scale[MAX_DIM];
     struct {
@@ -272,11 +273,12 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     int report = t->calls == BUDGET || t->calls == 100000 || t->calls == LONG_BUDGET;
     double diversity;
     int j;
+    if (t->allocation) report = t->calls == LONG_BUDGET;
     if (sweep % 10 && !report && t->calls != m->first+t->count) return;
     diversity = spread(t, particles);
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
     if (report) {
-        if (t->block) printf("%d,%d,%d,", t->skipped, t->improved_blocks, t->local_hits);
+        if (t->block || t->allocation) printf("%d,%d,%d,", t->skipped, t->improved_blocks, t->local_hits);
         if (t->experiment) printf("%d,%d,", t->probes, t->gains);
         printf("%d,%.17g,%.17g,%d,%d,%.17g,%.17g,%d,%d,%d,%.17g,%.17g,%.17g,",
                t->calls, t->start, t->best, t->hit, t->repairs, diversity,
@@ -463,6 +465,17 @@ static void refine(trial *t, particle *particles, search_state *state, local_con
     }
 }
 
+/* Compare log error reductions per evaluation in the last two phases.
+ * One local block follows 1, 4 or 9 swarm blocks. */
+static int swarm_blocks(double start, double middle, double end, int blocks)
+{
+    double swarm_gain = log(fmax(start, 1e-30)) - log(fmax(middle, 1e-30));
+    double local_gain = log(fmax(middle, 1e-30)) - log(fmax(end, 1e-30));
+    if (local_gain*blocks > swarm_gain) return 1;
+    if (local_gain*blocks < swarm_gain) return 9;
+    return 4;
+}
+
 static void swarm(trial *t, ga_mt19937 *rng)
 {
     particle particles[MAX_COUNT];
@@ -471,6 +484,8 @@ static void swarm(trial *t, ga_mt19937 *rng)
     monitor m = {0};
     local_context ctx = {0};
     int reset[MAX_COUNT] = {0};
+    int blocks = t->ratio ? t->ratio : 4, next_local = blocks*t->block;
+    double phase_start;
     int i, j;
     ctx.radius = 0.1;
     for (j = 0; j < t->dim; ++j) {
@@ -485,10 +500,24 @@ static void swarm(trial *t, ga_mt19937 *rng)
         remember(p, evaluate(t, p->x), t->dim);
     }
     if (t->controls) observe(t, particles, &m, reset);
+    phase_start = t->best;
     while (t->timed ? t->recorded < 3 : t->calls < t->budget) {
-        if (t->local && (t->block ? t->calls % (5*t->block) == 4*t->block
+        if (t->local && (t->block ? t->calls == next_local && t->calls+t->block <= t->budget
                                   : (t->calls/t->count)%5 == 0)) {
+            double middle = t->best;
             refine(t, particles, &state, &ctx);
+            if (t->adaptive) {
+                printf("%d:%.17g:%.17g:%.17g ", blocks, phase_start, middle, t->best);
+                blocks = swarm_blocks(phase_start, middle, t->best, blocks);
+                phase_start = t->best;
+            }
+            /* A fixed share may end with a shorter proportional cycle. */
+            if (t->ratio && t->calls < t->budget &&
+                t->budget-t->calls < (blocks+1)*t->block)
+                t->block = (t->budget-t->calls)/(blocks+1);
+            next_local = t->calls + blocks*t->block;
+            if (t->allocation && t->calls == t->budget) putchar(',');
+
             observe(t, particles, &m, reset);
             continue;
         }
@@ -516,6 +545,7 @@ static void swarm(trial *t, ga_mt19937 *rng)
             reset[i] = 0;
             remember(p, evaluate(t, p->x), t->dim);
         }
+        if (t->allocation && t->calls == t->budget) putchar(',');
         if (t->controls) observe(t, particles, &m, reset);
     }
     for (i = 0; i < t->count; ++i)
@@ -574,6 +604,10 @@ static void hybrid_contract(void)
     particle sample[20] = {0};
     search_state state = {0};
     int i;
+    CHECK(swarm_blocks(1, 1, 0.1, 4) == 1);
+    CHECK(swarm_blocks(1, 0.1, 0.1, 4) == 9);
+    CHECK(swarm_blocks(0, 0, 0, 1) == 4);
+    CHECK(swarm_blocks(1, 0.1, 0.05, 4) == 1);
     for (i = 0; i < 20; ++i) sample[i].error = 10;
     CHECK(guide_index(sample, RING_GUIDE, 0) == 0);
     sample[19].error = 2;
@@ -705,7 +739,7 @@ int main(int argc, char **argv)
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
-    if ((argc >= 10 && argc <= 12) || argc == 15 || argc == 16) {
+    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 17)) {
         t.timed = !strcmp(argv[5], "--time");
         if (argc >= 11) {
             const char *policies[] = {"stop", "keep", "reflect", "damp"};
@@ -738,13 +772,22 @@ int main(int argc, char **argv)
             else if (!strcmp(argv[13], "flat")) t.trigger = NO_PROGRESS;
             else CHECK(!strcmp(argv[13], "collapse"));
             t.local = !strcmp(argv[14], "coordinate");
-            if (argc == 16) {
+            if (argc >= 16) {
                 CHECK(!t.topology && !t.trigger);
                 if (!strcmp(argv[14], "simplex")) t.local = SIMPLEX_SEARCH;
                 if (!strcmp(argv[14], "hill")) t.local = HILL_SEARCH;
-                CHECK(t.local);
                 t.block = atoi(argv[15]);
-                CHECK(t.block == 400 || t.block == 2000);
+                if (argc == 17) {
+                    t.allocation = 1;
+                    t.adaptive = !strcmp(argv[16], "feedback");
+                    if (!strcmp(argv[16], "ten")) t.ratio = 9;
+                    if (!strcmp(argv[16], "half")) t.ratio = 1;
+                    CHECK(t.adaptive || t.ratio || !strcmp(argv[16], "fixed"));
+                    if (!strcmp(argv[14], "none")) CHECK(!t.block && !t.adaptive && !t.ratio);
+                    else CHECK(t.local == SIMPLEX_SEARCH &&
+                               (t.block == 400 || t.block == 1000 || t.block == 2000 ||
+                                t.block == 4000 || t.block == 8000 || t.block == 20000));
+                } else CHECK(t.local && (t.block == 400 || t.block == 2000));
             } else CHECK(t.local || !strcmp(argv[14], "none"));
         }
         if (t.controls) CHECK(t.count == 20 || t.count == 40);
@@ -761,7 +804,7 @@ int main(int argc, char **argv)
     }
     t.dim = atoi(argv[3]);
     seed = atoi(argv[4]);
-    CHECK(t.dim >= 2 && t.dim <= MAX_DIM && seed >= 0 && seed <= 60);
+    CHECK(t.dim >= 2 && t.dim <= MAX_DIM && seed >= 0 && seed <= 79);
     t.best = DBL_MAX;
     prepare(&t);
     start = t.clock_start = seconds();
