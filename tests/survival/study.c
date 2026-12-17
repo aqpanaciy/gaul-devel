@@ -132,6 +132,11 @@ static void replacement(void)
         verify(p, 4, cases[i].order);
     }
 
+    p = fixture(GA_ELITISM_PARENTS_SURVIVE, 1);
+    p->orig_size = 0;
+    ga_replace_by_fitness(p, p->entity_iarray[0]);
+    verify(p, 1, "");
+
     /* A pending child can be anywhere after the ranked parent prefix. */
     p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
     ga_replace_by_fitness(p, p->entity_array[ids[4]]);
@@ -331,7 +336,7 @@ static void check_rescore(enum backend backend)
         {3, 7, -1, "0123456"},
         {5, 7, -1, "3041256"},
         {7, 7, -1, "3045126"},
-        {3, 7,  1, "0234561"},
+        {3, 7,  1, "023456"},
         {3, 3, -1, "012"}
     };
     size_t c;
@@ -352,8 +357,8 @@ static void check_rescore(enum backend backend)
                 fprintf(stderr, "%d parents, tag %d: %d calls, expected %d\n",
                         cases[c].parents, i, calls[i], expected);
             CHECK(calls[i] == expected);
-            if (e) CHECK(e->fitness == (i == fail_tag ? GA_MIN_FITNESS :
-                                        scores[i] + 100 * expected));
+            if (i == fail_tag) CHECK(!e);
+            if (e) CHECK(e->fitness == scores[i] + 100 * expected);
         }
         verify(p, 7, cases[c].order);
     }

@@ -17,6 +17,50 @@ parents, even if adaptation changed them. The remaining entries are offspring.
 The combined array need not be sorted. A selector must run before any
 destructive parent filtering. The next iteration resets `orig_size`.
 
+## Survival rules for 0.1852
+
+All six modes maximize fitness by default. A custom `GArank` controls
+scalar order. Objective comparisons still maximize each component.
+`stable_size` is a target. Survival never seeds replacements to reach it.
+
+| GA_ELITISM suffix | Who can survive |
+| --- | --- |
+| PARENTS_SURVIVE | All eligible parents and offspring compete for the highest ranks. |
+| ONE_PARENT_SURVIVES | Only the first parent competes with offspring. It can lose. |
+| PARENTS_DIE | Only offspring compete. No eligible offspring means extinction. |
+| RESCORE_PARENTS | Evaluate each parent again once, retain offspring scores and rank the combined pool. |
+| BEST_SET_SURVIVE | Protect the first ranked maximum of each objective and fill remaining places by rank. Distinct winners can exceed the target. |
+| PARETO_SET_SURVIVE | When above target, retain every nondominated candidate, including ties. The front can be smaller or larger than the target. |
+
+Both set modes retain every eligible candidate at or below target. With
+no objectives they use scalar truncation. For valid inputs the default
+ranking retains incoming tie order. Custom ranking must provide a
+consistent order and callbacks must handle the actual population size.
+
+### Evaluation failure and extinction
+
+- A false evaluator result discards the candidate even if the callback
+  wrote a plausible score. A successful evaluation must supply a finite
+  scalar above `GA_MIN_FITNESS` and initialize every configured objective.
+  The sentinel marks an unevaluated entity on entry. After evaluation,
+  scores at or below it are excluded before ranking and objective scans.
+  NaNs, positive infinity and invalid vectors are outside this contract.
+  Public `ga_genocide_by_fitness` still uses a strict lower threshold.
+- Initial filling to a positive target still requires a seed callback.
+  A zero-size, zero-target population or an entirely failed initial
+  evaluation completes zero generations. Extinction during survival counts
+  that generation. There is no best/worst access or next generation hook
+  on an empty pool. A singleton may continue with compatible operators.
+- Steady-state evolution retains its early-stop return convention. Failed
+  children never reach replacement. With no parent to displace,
+  `ga_replace_by_fitness` discards the pending child.
+- Empty islands skip selection and can receive migrants. If all islands
+  are empty, evolution stops. Collective MPI ranks agree on extinction
+  and stop requests before the next migration. Use the same generation
+  limit on all ranks.
+
+## Historical behavior and changes since 0.1851-0
+
 ### Existing behavior at 8628e23
 
 The [fixture](../tests/survival/study.c) tags parents 0–2 with scores 9, 7,
@@ -63,7 +107,7 @@ With `GA_ELITISM_RESCORE_PARENTS`, survival now calls the evaluator once
 for each rank in [0, orig_size) before sorting or trimming. Offspring
 retain their evaluations. This can change the number of callback calls,
 random draws and subsequent generations. A failed evaluation still sets
-`GA_MIN_FITNESS`. The tail filter is unchanged.
+`GA_MIN_FITNESS`. Step 6.7 excludes this score before ranking.
 
 Serial, OpenMP and the MPI coordinator share the same loop. Fork
 uses the parent boundary both to start workers and to refill their slots.
@@ -100,7 +144,7 @@ and no objectives.
 With seed 23091975 the first visible change in `test_moga` occurs at
 generation 7. The test stores absolute errors as vector components.
 The selector maximizes them as supplied, independently of the scalar
-fitness formula. The test's scoring function is unchanged. The Pareto
+fitness formula. The Pareto
 section of the output is identical. GCC Release with OpenMP and Clang
 Debug with sanitizers produced identical 404-line output for the corrected
 run, stored in `tests/testout/test_moga_best.out`.
@@ -179,7 +223,7 @@ the weakest parent. A further case processes four pending children out of
 order and checks the parent prefix, pending ranks, ID slots and destruction
 counts after each replacement.
 
-## Proposed serial contract
+## Experimental callback contract
 
 [policy.c](../tests/survival/policy.c) exercises a single selection boundary.
 There is no new evolution entry point.
@@ -264,6 +308,34 @@ a serial run. They check the scores, vectors, owner IDs, callback trace
 and evaluation ranges. The best-set case includes a 128 KiB vector.
 The island case retains all six incomparable or equal vectors after
 migration at a target size of three. Both MPI tests start three ranks.
+
+## Release checks for step 9
+
+GCC Release with S-Lang on Linux was compared directly with a fresh build
+of `v0.1851-0`. Use [capture.py](../tests/baseline/capture.py) against both
+installed prefixes and compare `trace.txt` and `onemax_mt19937.txt` with
+`cmp`. Both files matched byte for byte, including the score and 64 bits
+at every generation from 0 to 100 with seed 12345678. The eight golden
+tests in [run_tests.py](../tests/run_tests.py), including both Simplex
+runs, and both S-Lang logs also matched the tag exactly.
+
+The corrected best-set run first differs from the tag at generation 7
+as described above. Its Pareto phase still matches. The scalar replay
+matches the entire tag output. During step 6.7, rejecting the sentinel
+exposed a collision in `test_moga`. Negative drift below the default
+`DBL_MIN` allele bound can wrap a coordinate to `DBL_MAX`. The linear
+term can then produce exactly `-DBL_MAX` for a successful evaluation.
+In the instrumented Linux run this happened 893 times across the two
+phases. The fixture moves only this finite endpoint one representable
+step toward zero with `nextafter`. The objectives and both 404-line
+reference files are unchanged.
+
+For release acceptance, repeat the standalone tests below and the strict
+regressions on the candidate. A matching seed cannot guarantee the old
+trajectory when a failed candidate was retained, parent evaluations or
+steady-state replacements changed, or objective winners and ties were
+lost. Parallel callbacks that consume shared randomness can also depend
+on scheduling. Rebuild all MPI peers before replay.
 
 ## Replay
 

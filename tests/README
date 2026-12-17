@@ -20,10 +20,17 @@ For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.
 The full generation cases compare all six modes with serial evolution.
+The survival_evolve_* cases include failed evaluations, explicit
+GA_MIN_FITNESS, short populations, singletons and PARENTS_DIE without
+offspring. They check completed generations and hook counts. Island
+tests include empty islands and migration from a single populated island.
 MPI jobs run both public evaluation protocols on three ranks.
 The regression runner checks test_moga against testout/test_moga_best.out.
 It also runs test_moga --legacy-best to replay scalar selection against the
 original testout/test_moga.out. Both checks require all 404 lines.
+The fixture maps a valid score equal to the failure sentinel to the next
+representable value toward zero. See docs/survival.md for the cause and
+the OneMax and historical comparisons against v0.1851-0.
 
 For CMake and CTest see INSTALL. To test the legacy solution, run
 these commands from the repository root in an x86 Native Tools Command

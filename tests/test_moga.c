@@ -37,6 +37,7 @@
  **********************************************************************/
 
 #include "gaul.h"
+#include <math.h>
 #include <string.h>
 
 
@@ -63,6 +64,12 @@ static boolean test_score(population *pop, entity *this_entity)
   this_entity->fitvector[3] = fabs(0.71-D);
 
   this_entity->fitness = -(fabs(0.75-A)+SQU(0.95-B)+fabs(CUBE(0.23-C))+FOURTH_POW(0.71-D));
+
+  /* A wrapped allele can be DBL_MAX. Reserve the exact negative
+   * endpoint for evaluation failure without changing the order of
+   * valid scores or the four objectives. */
+  if (this_entity->fitness == GA_MIN_FITNESS)
+    this_entity->fitness = nextafter(GA_MIN_FITNESS, 0.0);
 
   return TRUE;
   }

@@ -1221,6 +1221,19 @@ static boolean gaul_dominates(const double *a, const double *b, int dimensions)
   }
 
 
+/* Evaluators use GA_MIN_FITNESS for failure or missing scores. Remove
+ * those candidates before a custom ranker or objective scan can see them.
+ * The public ga_genocide_by_fitness() retains its strict threshold. */
+static void gaul_rank_evaluated(population *pop)
+  {
+  int i;
+  for (i=pop->size-1; i>=0; i--)
+    if (pop->entity_iarray[i]->fitness <= GA_MIN_FITNESS)
+      ga_entity_dereference_by_rank(pop, i);
+  if (pop->size > 1) sort_population(pop);
+  }
+
+
 /**********************************************************************
   gaul_select_survivors()
   synopsis:	Survival of the fittest.
@@ -1248,8 +1261,7 @@ static void gaul_select_survivors(population *pop)
       ga_entity_dereference_by_rank(pop, --pop->orig_size);
     }
 
-  sort_population(pop);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  gaul_rank_evaluated(pop);
   if (pop->size <= pop->stable_size) return;
 
   if (pop->fitness_dimensions <= 0 ||
@@ -1410,10 +1422,10 @@ GAULFUNC int ga_evolution(	population		*pop,
   if (pop->size < pop->stable_size)
     gaul_population_fill(pop, pop->stable_size - pop->size);
   gaul_ensure_evaluations(pop);
-  sort_population(pop);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  gaul_rank_evaluated(pop);
 
-  plog( LOG_VERBOSE,
+  if (pop->size > 0)
+    plog( LOG_VERBOSE,
         "Prior to the first generation, population has fitness scores between %f and %f",
         pop->entity_iarray[0]->fitness,
         pop->entity_iarray[pop->size-1]->fitness );
@@ -1424,7 +1436,7 @@ GAULFUNC int ga_evolution(	population		*pop,
  * Stop when (a) max_generations reached, or
  *           (b) "pop->generation_hook" returns FALSE.
  */
-  while ( (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
+  while ( pop->size > 0 && (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
            generation<max_generations )
     {
     generation++;
@@ -1458,7 +1470,8 @@ GAULFUNC int ga_evolution(	population		*pop,
 /*
  * End of generation.
  */
-    plog(LOG_VERBOSE,
+    if (pop->size > 0)
+      plog(LOG_VERBOSE,
           "After generation %d, population has fitness scores between %f and %f",
           generation,
           pop->entity_iarray[0]->fitness,
@@ -1527,10 +1540,10 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
   if (pop->size < pop->stable_size)
     gaul_population_fill(pop, pop->stable_size - pop->size);
   gaul_evaluate_forked(pop, max_processes, 0, pop->size, FALSE);
-  sort_population(pop);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  gaul_rank_evaluated(pop);
 
-  plog( LOG_VERBOSE,
+  if (pop->size > 0)
+    plog( LOG_VERBOSE,
         "Prior to the first generation, population has fitness scores between %f and %f",
         pop->entity_iarray[0]->fitness,
         pop->entity_iarray[pop->size-1]->fitness );
@@ -1541,7 +1554,7 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
  * Stop when (a) max_generations reached, or
  *           (b) "pop->generation_hook" returns FALSE.
  */
-  while ( (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
+  while ( pop->size > 0 && (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
            generation<max_generations )
     {
     generation++;
@@ -1572,7 +1585,8 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
  */
     gaul_survival_forked(pop, max_processes);
 
-    plog(LOG_VERBOSE,
+    if (pop->size > 0)
+      plog(LOG_VERBOSE,
           "After generation %d, population has fitness scores between %f and %f",
           generation,
           pop->entity_iarray[0]->fitness,
@@ -1656,10 +1670,10 @@ GAULFUNC int ga_evolution_threaded(	population		*pop,
   if (pop->size < pop->stable_size)
     gaul_population_fill(pop, pop->stable_size - pop->size);
   gaul_ensure_evaluations_threaded(pop, max_threads, threaddata);
-  sort_population(pop);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  gaul_rank_evaluated(pop);
 
-  plog( LOG_VERBOSE,
+  if (pop->size > 0)
+    plog( LOG_VERBOSE,
         "Prior to the first generation, population has fitness scores between %f and %f",
         pop->entity_iarray[0]->fitness,
         pop->entity_iarray[pop->size-1]->fitness );
@@ -1670,7 +1684,7 @@ GAULFUNC int ga_evolution_threaded(	population		*pop,
  * Stop when (a) max_generations reached, or
  *           (b) "pop->generation_hook" returns FALSE.
  */
-  while ( (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
+  while ( pop->size > 0 && (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
            generation<max_generations )
     {
     generation++;
@@ -1701,7 +1715,8 @@ GAULFUNC int ga_evolution_threaded(	population		*pop,
  */
     gaul_survival_threaded(pop, max_threads, threaddata);
 
-    plog(LOG_VERBOSE,
+    if (pop->size > 0)
+      plog(LOG_VERBOSE,
           "After generation %d, population has fitness scores between %f and %f",
           generation,
           pop->entity_iarray[0]->fitness,
@@ -2244,16 +2259,16 @@ GAULFUNC int ga_evolution_steady_state(	population		*pop,
   if (pop->size < pop->stable_size)
     gaul_population_fill(pop, pop->stable_size - pop->size);
   gaul_ensure_evaluations(pop);
-  sort_population(pop);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  gaul_rank_evaluated(pop);
 
-  plog( LOG_VERBOSE,
+  if (pop->size > 0)
+    plog( LOG_VERBOSE,
         "Prior to the first iteration, population has fitness scores between %f and %f",
         pop->entity_iarray[0]->fitness,
         pop->entity_iarray[pop->size-1]->fitness );
 
 /* Do all the iterations: */
-  while ( (pop->generation_hook?pop->generation_hook(iteration, pop):TRUE) &&
+  while ( pop->size > 0 && (pop->generation_hook?pop->generation_hook(iteration, pop):TRUE) &&
            iteration<max_iterations )
     {
     iteration++;
@@ -2291,12 +2306,12 @@ GAULFUNC int ga_evolution_steady_state(	population		*pop,
       son = ga_get_free_entity(pop);
       daughter = ga_get_free_entity(pop);
       pop->crossover(pop, mother, father, daughter, son);
-      if ( pop->evaluate(pop, daughter) == FALSE )
+      if (!pop->evaluate(pop, daughter) || daughter->fitness <= GA_MIN_FITNESS)
         {
         ga_entity_dereference(pop, daughter);
         daughter = NULL;
         }
-      if ( pop->evaluate(pop, son) == FALSE )
+      if (!pop->evaluate(pop, son) || son->fitness <= GA_MIN_FITNESS)
         {
         ga_entity_dereference(pop, son);
         son = NULL;
@@ -2329,7 +2344,7 @@ GAULFUNC int ga_evolution_steady_state(	population		*pop,
 
       child = ga_get_free_entity(pop);
       pop->mutate(pop, mother, child);
-      if ( pop->evaluate(pop, child) == FALSE )
+      if (!pop->evaluate(pop, child) || child->fitness <= GA_MIN_FITNESS)
         {
         ga_entity_dereference(pop, child);
         child = NULL;
@@ -2418,7 +2433,8 @@ GAULFUNC int ga_evolution_steady_state(	population		*pop,
  */
     plog(LOG_VERBOSE, "*** Analysis ***");
 
-    plog(LOG_VERBOSE,
+    if (pop->size > 0)
+      plog(LOG_VERBOSE,
           "After iteration %d, population has fitness scores between %f and %f",
           iteration,
           pop->entity_iarray[0]->fitness,
@@ -3319,6 +3335,37 @@ GAULFUNC entity *ga_simulated_annealling_mutation(population	*pop,
 #endif
 
 
+/* Migration may repopulate an empty island. Stop only when no island
+ * has a candidate left, or when a generation hook requests termination. */
+static boolean gaul_have_entities(int count, population **pops)
+  {
+  int i;
+  for (i=0; i<count; i++)
+    if (pops[i]->size) return TRUE;
+  return FALSE;
+  }
+
+static void gaul_log_island(population *pop, int generation)
+  {
+  if (pop->size > 0)
+    plog(LOG_VERBOSE,
+         "After generation %d, population %d has fitness scores between %f and %f",
+         generation, pop->island, pop->entity_iarray[0]->fitness,
+         pop->entity_iarray[pop->size-1]->fitness);
+  }
+
+#ifdef HAVE_MPI
+static boolean gaul_continue_mp(int count, population **pops, boolean complete)
+  {
+  int state[2], flags[2];
+  flags[0] = complete;
+  flags[1] = gaul_have_entities(count, pops);
+  MPI_Allreduce(flags, state, 2, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+  return !state[0] && state[1];
+  }
+#endif
+
+
 /**********************************************************************
   ga_evolution_archipelago()
   synopsis:	Main genetic algorithm routine.  Performs GA-based
@@ -3380,10 +3427,10 @@ GAULFUNC int ga_evolution_archipelago( const int num_pops,
     if (pop->size < pop->stable_size)
       gaul_population_fill(pop, pop->stable_size - pop->size);
     gaul_ensure_evaluations(pop);
-    sort_population(pop);
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+    gaul_rank_evaluated(pop);
   
-    plog( LOG_VERBOSE,
+    if (pop->size > 0)
+      plog( LOG_VERBOSE,
           "Prior to the first generation, population on current_island %d has fitness scores between %f and %f",
           current_island,
           pop->entity_iarray[0]->fitness,
@@ -3391,7 +3438,7 @@ GAULFUNC int ga_evolution_archipelago( const int num_pops,
     }
 
 /* Do all the generations: */
-  while ( generation<max_generations && complete==FALSE)
+  while (generation < max_generations && !complete && gaul_have_entities(num_pops, pops))
     {
     generation++;
     pop->generation = generation;
@@ -3407,6 +3454,7 @@ GAULFUNC int ga_evolution_archipelago( const int num_pops,
 
       plog( LOG_VERBOSE, "*** Evolution on current_island %d ***", current_island );
 
+      if (!pop->size) continue;
       if (pop->generation_hook?pop->generation_hook(generation, pop):TRUE)
         {
         pop->orig_size = pop->size;
@@ -3434,21 +3482,13 @@ GAULFUNC int ga_evolution_archipelago( const int num_pops,
  * Survival of the fittest.
  */
         gaul_survival(pop);
-
+        gaul_log_island(pop, generation);
         }
       else
         {
         complete = TRUE;
         }
       }
-
-    plog(LOG_VERBOSE,
-          "After generation %d, population %d has fitness scores between %f and %f",
-          generation,
-          current_island,
-          pop->entity_iarray[0]->fitness,
-          pop->entity_iarray[pop->size-1]->fitness );
-
     }	/* Generation loop. */
 
   return generation;
@@ -3533,6 +3573,11 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
  * Allocate a send buffer of the required length and an array to store
  * entity ids.
  */
+  /* Empty islands need no buffer and may receive immigrants later. */
+  for (current_island=0; current_island<num_pops; current_island++)
+    if (pops[current_island]->size) break;
+  if (current_island == num_pops) return 0;
+  pop = pops[current_island];
   buffer_len = pop->chromosome_to_bytes(pop, pop->entity_iarray[0], &buffer, &buffer_max);
   if (buffer_max == 0)
     {
@@ -3564,10 +3609,10 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
  * Score and sort the initial population members.
  */
     gaul_evaluate_mpi(pop, 0, FALSE, eid, buffer, buffer_len, buffer_max);
-    sort_population(pop);
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+    gaul_rank_evaluated(pop);
   
-    plog( LOG_VERBOSE,
+    if (pop->size > 0)
+      plog( LOG_VERBOSE,
           "Prior to the first generation, population on current_island %d has fitness scores between %f and %f",
           current_island,
           pop->entity_iarray[0]->fitness,
@@ -3575,7 +3620,7 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
     }
 
 /* Do all the generations: */
-  while ( generation<max_generations && complete==FALSE)
+  while (generation < max_generations && !complete && gaul_have_entities(num_pops, pops))
     {
     generation++;
     pop->generation = generation;
@@ -3591,6 +3636,7 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
 
       plog( LOG_VERBOSE, "*** Evolution on current_island %d ***", current_island );
 
+      if (!pop->size) continue;
       if (pop->generation_hook?pop->generation_hook(generation, pop):TRUE)
         {
         pop->orig_size = pop->size;
@@ -3618,30 +3664,13 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
  * Survival of the fittest.
  */
         gaul_survival(pop);
-
+        gaul_log_island(pop, generation);
         }
       else
         {
         complete = TRUE;
         }
       }
-
-    plog(LOG_VERBOSE,
-          "After generation %d, population %d has fitness scores between %f and %f",
-          generation,
-          current_island,
-          pop->entity_iarray[0]->fitness,
-          pop->entity_iarray[pop->size-1]->fitness );
-
-/*
- * End of generation.
- */
-    plog( LOG_VERBOSE,
-          "After generation %d, population has fitness scores between %f and %f",
-          generation,
-          pop->entity_iarray[0]->fitness,
-          pop->entity_iarray[pop->size-1]->fitness );
-
     }	/* Generation loop. */
 
 /*
@@ -3751,10 +3780,10 @@ GAULFUNC int ga_evolution_archipelago_threaded( const int num_pops,
     if (pop->size < pop->stable_size)
       gaul_population_fill(pop, pop->stable_size - pop->size);
     gaul_ensure_evaluations_threaded(pop, max_threads, threaddata);
-    sort_population(pop);
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+    gaul_rank_evaluated(pop);
   
-    plog( LOG_VERBOSE,
+    if (pop->size > 0)
+      plog( LOG_VERBOSE,
           "Prior to the first generation, population on current_island %d has fitness scores between %f and %f",
           current_island,
           pop->entity_iarray[0]->fitness,
@@ -3762,7 +3791,7 @@ GAULFUNC int ga_evolution_archipelago_threaded( const int num_pops,
     }
 
 /* Do all the generations: */
-  while ( generation<max_generations && complete==FALSE)
+  while (generation < max_generations && !complete && gaul_have_entities(num_pops, pops))
     {
     generation++;
     pop->generation = generation;
@@ -3781,6 +3810,7 @@ GAULFUNC int ga_evolution_archipelago_threaded( const int num_pops,
       for (i=0; i<max_threads; i++)
         threaddata[i].pop = pop;
 
+      if (!pop->size) continue;
       if (pop->generation_hook?pop->generation_hook(generation, pop):TRUE)
         {
         pop->orig_size = pop->size;
@@ -3808,21 +3838,13 @@ GAULFUNC int ga_evolution_archipelago_threaded( const int num_pops,
  * Survival of the fittest.
  */
         gaul_survival_threaded(pop, max_threads, threaddata);
-
+        gaul_log_island(pop, generation);
         }
       else
         {
         complete = TRUE;
         }
       }
-
-    plog(LOG_VERBOSE,
-          "After generation %d, population %d has fitness scores between %f and %f",
-          generation,
-          current_island,
-          pop->entity_iarray[0]->fitness,
-          pop->entity_iarray[pop->size-1]->fitness );
-
     }	/* Generation loop. */
 
 /* Free memory used for storing thread information. */
@@ -4125,10 +4147,10 @@ GAULFUNC int ga_evolution_archipelago_mp( const int num_pops,
     if (pop->size < pop->stable_size)
       gaul_population_fill(pop, pop->stable_size - pop->size);
     gaul_ensure_evaluations(pop);
-    sort_population(pop);
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+    gaul_rank_evaluated(pop);
 
-    plog( LOG_VERBOSE,
+    if (pop->size > 0)
+      plog( LOG_VERBOSE,
           "Prior to the first generation, population on current_island %d (process %d) has fitness scores between %f and %f",
           current_island, mpi_get_rank(),
           pop->entity_iarray[0]->fitness,
@@ -4142,7 +4164,7 @@ GAULFUNC int ga_evolution_archipelago_mp( const int num_pops,
     die("Unable to allocate memory");
 
 /* Do all the generations: */
-  while ( generation<max_generations && complete==FALSE)
+  while (generation < max_generations && gaul_continue_mp(num_pops, pops, complete))
     {
     generation++;
 
@@ -4230,9 +4252,9 @@ GAULFUNC int ga_evolution_archipelago_mp( const int num_pops,
  * Need this to ensure that new immigrants are ranked correctly.
  * ga_population_score_and_sort(pop) is needed if scores may change during migration.
  */
-      sort_population(pop);
-      ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+      gaul_rank_evaluated(pop);
 
+      if (!pop->size) continue;
       if (pop->generation_hook?pop->generation_hook(generation, pop):TRUE)
         {
         pop->orig_size = pop->size;
@@ -4260,21 +4282,13 @@ GAULFUNC int ga_evolution_archipelago_mp( const int num_pops,
  * Survival of the fittest.
  */
         gaul_survival(pop);
-
+        gaul_log_island(pop, generation);
         }
       else
         {
         complete = TRUE;
         }
       }
-
-    plog(LOG_VERBOSE,
-          "After generation %d, population %d has fitness scores between %f and %f",
-          generation,
-          current_island,
-          pop->entity_iarray[0]->fitness,
-          pop->entity_iarray[pop->size-1]->fitness );
-
     }	/* Generation loop. */
 
   /* Free the send_mask array. */
@@ -4386,6 +4400,8 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
  */
   if (pop->size < pop->stable_size)
     gaul_population_fill(pop, pop->stable_size - pop->size);
+  pop->generation = 0;
+  if (!pop->size) return 0;
 
 /*
  * Allocate a send buffer of the required length and an array to store
@@ -4406,16 +4422,14 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
  */
   gaul_bond_slaves_mpi(pop, buffer_len, buffer_max);
 
-  pop->generation = 0;
-
 /*
  * Score and sort the initial population members.
  */
   gaul_evaluate_mpi(pop, 0, FALSE, eid, buffer, buffer_len, buffer_max);
-  sort_population(pop);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  gaul_rank_evaluated(pop);
 
-  plog( LOG_VERBOSE,
+  if (pop->size > 0)
+    plog( LOG_VERBOSE,
         "Prior to the first generation, population has fitness scores between %f and %f",
         pop->entity_iarray[0]->fitness,
         pop->entity_iarray[pop->size-1]->fitness );
@@ -4426,7 +4440,7 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
  * Stop when (a) max_generations reached, or
  *           (b) "pop->generation_hook" returns FALSE.
  */
-  while ( (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
+  while ( pop->size > 0 && (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
            generation<max_generations )
     {
     generation++;
@@ -4460,7 +4474,8 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
 /*
  * End of generation.
  */
-    plog( LOG_VERBOSE,
+    if (pop->size > 0)
+      plog( LOG_VERBOSE,
           "After generation %d, population has fitness scores between %f and %f",
           generation,
           pop->entity_iarray[0]->fitness,

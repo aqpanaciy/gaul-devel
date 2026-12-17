@@ -62,7 +62,8 @@ GAULFUNC void ga_replace_by_fitness(population *pop, entity *child)
 
   if (i<pop->orig_size) die("Dodgy replacement requested.");
 
-  if (child->fitness >= pop->entity_iarray[pop->orig_size-1]->fitness)
+  if (pop->orig_size > 0 && child->fitness > GA_MIN_FITNESS &&
+      child->fitness >= pop->entity_iarray[pop->orig_size-1]->fitness)
     {
     tmp = pop->entity_iarray[pop->orig_size-1];
     pop->entity_iarray[pop->orig_size-1] = pop->entity_iarray[i];

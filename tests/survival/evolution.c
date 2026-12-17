@@ -6,7 +6,8 @@
 /* A full generation with a known parent prefix and four tagged children.
  * The custom best-set case exceeds a typical pipe or eager message. */
 static const double scores[] = {9, 7, 3, 10, 9, 8, 2};
-static int node, distributed;
+static int node, distributed, nodes = 1;
+static int failures, sentinels, hooks;
 static int comparisons[128], length, calls[7];
 
 static void check(int ok, int line)
@@ -34,6 +35,14 @@ static boolean evaluate(population *p, entity *e)
     e->fitness = scores[t] + (e->fitness == GA_MIN_FITNESS ? 0 : 100);
     for (i = 0; i < p->fitness_dimensions; ++i)
         e->fitvector[i] = i == 0 ? t : i == 1 ? 6 - t : i;
+    if (sentinels & (1 << t)) e->fitness = GA_MIN_FITNESS;
+    return !(failures & (1 << t));
+}
+
+static boolean count_hook(int generation, population *p)
+{
+    CHECK(p->size > 0 && generation == hooks);
+    ++hooks;
     return TRUE;
 }
 
@@ -53,6 +62,7 @@ static void mutate(population *p, entity *parent, entity *child)
 
 static int compare(population *a, entity *x, population *b, entity *y)
 {
+    CHECK(x->fitness > GA_MIN_FITNESS && y->fitness > GA_MIN_FITNESS);
     CHECK(a == b && length < 128);
     comparisons[length++] = 10 * tag(x) + tag(y);
     return (x->fitness > y->fitness) - (x->fitness < y->fitness);
@@ -85,22 +95,22 @@ static population *make_pool(ga_elitism_type mode, int dimensions, int custom)
     return p;
 }
 
-static void run_generation(population *p, enum backend backend)
+static void run_generations(population *p, enum backend backend, int limit, int expected)
 {
     switch (backend) {
-    case SERIAL: CHECK(ga_evolution(p, 1) == 1); break;
+    case SERIAL: CHECK(ga_evolution(p, limit) == expected); break;
 #ifdef HAVE_PTHREADS
-    case THREADED: CHECK(ga_evolution_threaded(p, 1) == 1); break;
+    case THREADED: CHECK(ga_evolution_threaded(p, limit) == expected); break;
 #endif
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
-    case FORKED: CHECK(ga_evolution_forked(p, 1) == 1); break;
+    case FORKED: CHECK(ga_evolution_forked(p, limit) == expected); break;
 #endif
 #ifdef HAVE_MPI
-    case COLLECTIVE_MP: CHECK(ga_evolution_mp(p, 1) == 1); break;
+    case COLLECTIVE_MP: CHECK(ga_evolution_mp(p, limit) == expected); break;
     case ATTACHED_MPI:
         if (node) ga_attach_mpi_slave(p);
         else {
-            CHECK(ga_evolution_mpi(p, 1) == 1);
+            CHECK(ga_evolution_mpi(p, limit) == expected);
             ga_detach_mpi_slaves();
         }
         break;
@@ -126,12 +136,82 @@ static void verify_result(population *p, const char *order, int *ids, int captur
     }
 }
 
-/* Each island starts with the same three incomparable vectors. All six
- * copies must remain on the front after migration, including immigrants. */
-static void check_migration(enum backend backend)
+/* Failure masks use one bit per tag. A failed evaluator has already
+ * written a plausible score and vector, neither of which may survive. */
+static void check_boundaries(enum backend backend)
+{
+    static const struct {
+        ga_elitism_type mode;
+        int target, fail, sentinel, offspring, limit, completed, hook_count;
+        const char *order;
+    } cases[] = {
+        {GA_ELITISM_PARENTS_SURVIVE, 0, 0, 0, 0, 2, 0, 0, ""},
+        {GA_ELITISM_PARENTS_SURVIVE, 3, 5, 2, 1, 2, 0, 0, ""},
+        {GA_ELITISM_PARENTS_SURVIVE, 3, 1, 2, 0, 2, 2, 3, "2"},
+        {GA_ELITISM_ONE_PARENT_SURVIVES, 1, 0, 0, 0, 2, 2, 3, "0"},
+        {GA_ELITISM_PARENTS_DIE, 3, 0, 0, 0, 2, 1, 1, ""},
+        {GA_ELITISM_PARENTS_DIE, 3, 40, 80, 1, 2, 1, 1, ""},
+        {GA_ELITISM_PARENTS_DIE, 3, 40, 64, 1, 1, 1, 2, "4"},
+        {GA_ELITISM_BEST_SET_SURVIVE, 3, 8, 64, 1, 1, 1, 2, "045"},
+        {GA_ELITISM_PARETO_SET_SURVIVE, 3, 8, 64, 1, 1, 1, 2, "04512"}
+    };
+    size_t i;
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        int ids[7];
+        population *p = make_pool(cases[i].mode, 2, 1);
+        p->stable_size = cases[i].target;
+        if (!node) ga_genocide(p, p->stable_size);
+        p->generation_hook = count_hook;
+        p->mutation_ratio = cases[i].offspring;
+        failures = cases[i].fail;
+        sentinels = cases[i].sentinel;
+        hooks = 0;
+        run_generations(p, backend, cases[i].limit, cases[i].completed);
+        if (!node) CHECK(hooks == cases[i].hook_count);
+        if (!node || backend == COLLECTIVE_MP)
+            verify_result(p, cases[i].order, ids, 1);
+        ga_extinction(p);
+    }
+    failures = sentinels = 0;
+}
+
+static void unexpected_replacement(population *p, entity *child)
+{
+    (void)p;
+    (void)child;
+    CHECK(0);
+}
+
+static void check_steady_state(void)
+{
+    population *p = make_pool(GA_ELITISM_PARENTS_SURVIVE, 0, 0);
+    p->replace = unexpected_replacement;
+    p->generation_hook = count_hook;
+    hooks = 0;
+    ga_genocide(p, 1);
+    p->stable_size = 1;
+    sentinels = 1 << 3;
+    CHECK(!ga_evolution_steady_state(p, 1));
+    CHECK(hooks == 2 && p->size == 1 && tag(p->entity_iarray[0]) == 0);
+    sentinels = 0;
+    hooks = 0;
+    p->entity_iarray[0]->fitness = GA_MIN_FITNESS;
+    failures = 1;
+    CHECK(ga_evolution_steady_state(p, 1));
+    CHECK(!hooks && !p->size);
+    failures = 0;
+    ga_extinction(p);
+}
+
+/* With one populated island, only its predecessor receives immigrants.
+ * Other empty ranks must still participate in the MPI exchange. */
+enum island_setup { ALL_POPULATED, ALL_EMPTY, ONE_POPULATED };
+
+static void check_migration(enum backend backend, enum island_setup setup)
 {
     int i, ids[7], count = backend == COLLECTIVE_MP ? 1 : 2;
     population *islands[2];
+    int expected = setup == ALL_EMPTY ? 0 : 1;
     random_seed(42);
     for (i = 0; i < count; ++i) {
         population *p = make_pool(GA_ELITISM_PARETO_SET_SURVIVE, 2, 0);
@@ -142,19 +222,23 @@ static void check_migration(enum backend backend)
         }
         p->mutation_ratio = 0;
         p->migration_ratio = 1;
+        if (setup == ALL_EMPTY || (setup == ONE_POPULATED && (i || node))) {
+            ga_genocide(p, 0);
+            p->stable_size = 0;
+        }
         islands[i] = p;
     }
     switch (backend) {
-    case SERIAL: CHECK(ga_evolution_archipelago(count, islands, 1) == 1); break;
+    case SERIAL: CHECK(ga_evolution_archipelago(count, islands, 1) == expected); break;
 #ifdef HAVE_PTHREADS
-    case THREADED: CHECK(ga_evolution_archipelago_threaded(count, islands, 1) == 1); break;
+    case THREADED: CHECK(ga_evolution_archipelago_threaded(count, islands, 1) == expected); break;
 #endif
 #ifdef HAVE_MPI
-    case COLLECTIVE_MP: CHECK(ga_evolution_archipelago_mp(count, islands, 1) == 1); break;
+    case COLLECTIVE_MP: CHECK(ga_evolution_archipelago_mp(count, islands, 1) == expected); break;
     case ATTACHED_MPI:
         if (node) ga_attach_mpi_slave(islands[0]);
         else {
-            CHECK(ga_evolution_archipelago_mpi(count, islands, 1) == 1);
+            CHECK(ga_evolution_archipelago_mpi(count, islands, 1) == expected);
             ga_detach_mpi_slaves();
         }
         break;
@@ -162,8 +246,11 @@ static void check_migration(enum backend backend)
     default: CHECK(0);
     }
     for (i = 0; i < count; ++i) {
+        const char *order = setup == ALL_POPULATED ? "001122" : "";
+        if (setup == ONE_POPULATED && (!node || node == nodes - 1))
+            order = "012";
         if (!node || backend == COLLECTIVE_MP)
-            verify_result(islands[i], "001122", ids, 1);
+            verify_result(islands[i], order, ids, 1);
         ga_extinction(islands[i]);
     }
 }
@@ -175,7 +262,6 @@ int evolution_check(enum backend backend, int argc, char **argv)
     distributed = backend == COLLECTIVE_MP || backend == ATTACHED_MPI;
 #ifdef HAVE_MPI
     if (distributed) {
-        int nodes;
         MPI_Init(&argc, &argv);
         MPI_Comm_rank(MPI_COMM_WORLD, &node);
         MPI_Comm_size(MPI_COMM_WORLD, &nodes);
@@ -192,7 +278,7 @@ int evolution_check(enum backend backend, int argc, char **argv)
             population *p;
             if (!node) {
                 p = make_pool((ga_elitism_type)mode, dimensions, custom);
-                run_generation(p, SERIAL);
+                run_generations(p, SERIAL, 1, 1);
                 verify_result(p, orders[mode], ids, 1);
                 n = length;
                 CHECK(!custom || n > 0);
@@ -200,7 +286,7 @@ int evolution_check(enum backend backend, int argc, char **argv)
                 ga_extinction(p);
             }
             p = make_pool((ga_elitism_type)mode, dimensions, custom);
-            run_generation(p, backend);
+            run_generations(p, backend, 1, 1);
             if (!node || backend == COLLECTIVE_MP)
                 verify_result(p, orders[mode], ids, 0);
             if (!node) CHECK(length == n && !memcmp(reference, comparisons, n * sizeof(int)));
@@ -221,7 +307,13 @@ int evolution_check(enum backend backend, int argc, char **argv)
             ga_extinction(p);
         }
     }
-    if (backend != FORKED) check_migration(backend);
+    check_boundaries(backend);
+    if (backend == SERIAL) check_steady_state();
+    if (backend != FORKED) {
+        check_migration(backend, ALL_POPULATED);
+        check_migration(backend, ALL_EMPTY);
+        check_migration(backend, ONE_POPULATED);
+    }
 #ifdef HAVE_MPI
     if (distributed) MPI_Finalize();
 #endif

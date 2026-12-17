@@ -1,4 +1,9 @@
 Changes since release 0.1851-0:
+- Discard failed evaluations and scores at or below GA_MIN_FITNESS
+  before survivor ranking. Short populations remain short. Stop safely
+  on extinction, including PARENTS_DIE without eligible offspring.
+  Empty islands may receive migrants while other islands remain active.
+  The public ga_genocide_by_fitness threshold remains strict.
 - Apply the same six survival rules in serial, OpenMP, pthreads, fork
   and MPI evolution. Preserve objective vectors during evaluation,
   adaptation and migration. Rebuild all MPI peers together for the
