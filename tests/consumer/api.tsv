@@ -97,6 +97,8 @@ dlink_size	public	linkedlist.h	linkedlist.c	yes	yes	yes	gaul_util
 dlink_sort	obsolete	linkedlist.h	-	-	-	-	-
 dlink_sort_merge	obsolete	linkedlist.h	-	-	-	-	-
 dpow	platform	compatibility.h	compatibility.c	yes	yes	yes	gaul_util
+ga_aco_tsp	public	gaul.h	ga_aco.c	yes	yes	yes	gaul
+ga_aco_tsp_defaults	public	gaul.h	ga_aco.c	yes	yes	yes	gaul
 ga_allele_search	public	gaul.h	ga_utility.c	yes	yes	yes	gaul
 ga_attach_mpi_slave	mpi-backend	gaul.h	ga_optim.c	yes	yes	yes	gaul
 ga_bit_clear	public	gaul.h	ga_bitstring.c	yes	yes	yes	gaul

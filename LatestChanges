@@ -1,4 +1,7 @@
 Changes since release 0.1851-0:
+- Add ga_aco_tsp and ga_aco_tsp_defaults for sequential ant colony
+  optimisation on symmetric graphs. Support missing edges, private
+  MT19937 streams and optional bounded 2-opt. See docs/aco-api.md.
 - Discard failed evaluations and scores at or below GA_MIN_FITNESS
   before survivor ranking. Short populations remain short. Stop safely
   on extinction, including PARENTS_DIE without eligible offspring.

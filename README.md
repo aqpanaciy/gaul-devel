@@ -11,6 +11,9 @@ and functions for handling and manipulation of the data required for a
 genetic algorithm. Additional stochastic algorithms are provided for
 comparison to the genetic algorithms.
 
+The 0.1852 development tree also provides [ant colony optimisation](docs/aco-api.md)
+for symmetric travelling salesman problems, with optional 2-opt search.
+
 ## GAUL 0.1851-0
 
 See [LatestChanges](LatestChanges) for compatibility changes. The binary

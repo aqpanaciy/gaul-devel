@@ -1148,6 +1148,42 @@ GAULFUNC int ga_steepestascent_double(    population              *pop,
 		entity                  *initial,
 	        const int               max_iterations );
 
+/* ga_aco.c: sequential ant colony search for a symmetric TSP. */
+typedef enum {
+  GA_ACO_OK = 0, GA_ACO_NO_TOUR = 1, GA_ACO_INVALID = 2, GA_ACO_NO_MEMORY = 3
+} ga_aco_status;
+
+typedef struct {
+  double evaporation;
+  uint32_t seed;
+  uint32_t ants;
+  uint32_t attempts;
+  uint32_t two_opt_tours;
+  uint32_t two_opt_probes;
+} ga_aco_tsp_options;
+
+typedef struct {
+  uint64_t cost;
+  uint64_t probes;
+  uint64_t moves;
+  uint32_t attempts;
+  uint32_t feasible;
+  uint32_t best_attempt;
+} ga_aco_tsp_result;
+
+/* Initialize before overriding fields. NULL options in ga_aco_tsp use
+ * seed 0, 8 ants per batch, 2048 attempts, evaporation 0.25 and no 2-opt. */
+GAULFUNC void ga_aco_tsp_defaults(ga_aco_tsp_options *options);
+
+/* Row-major n by n matrix, zero diagonal, -1 for missing edges.
+ * Counts are in elements. Supply distinct buffers. On success tour holds
+ * n zero-based cities with implicit return. NO_TOUR reports exhausted
+ * attempts, not proof of infeasibility. See docs/aco-api.md. */
+GAULFUNC ga_aco_status ga_aco_tsp(int n, const int *weights, size_t weight_count,
+                                 const ga_aco_tsp_options *options,
+                                 int *tour, size_t tour_capacity,
+                                 ga_aco_tsp_result *result);
+
 /* ga_randomsearch.c */
 GAULFUNC int ga_random_search(population *pop, entity *initial, const int max_iterations);
 

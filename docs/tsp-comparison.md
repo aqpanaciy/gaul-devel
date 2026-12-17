@@ -138,8 +138,6 @@ lists vertices with the return edge implicit.
 
 ## Recommendation
 
-Keep ACO as a candidate for the benchmark suite. Before introducing a
-public API, compare a GA with edge-preserving
-crossover, and the same budgeted 2-opt improvement for both methods.
-Use held-out graphs and larger external instances. Keep experimental
-operators and the optional exact solver outside the installed library.
+The [crossover](tsp-crossovers.md), [2-opt](tsp-local.md) and
+[TSPLIB](tsp-tsplib.md) studies informed the [public ACO API](aco-api.md).
+The experimental GA operators and exact solver remain outside the library.

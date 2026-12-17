@@ -46,13 +46,20 @@ def fingerprints(folder):
 
 def compare_headers(target, reference, candidate, expected, actual):
     """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
-    for key in ("headers.txt", "layout.txt", "declarations.txt"):
+    windows = target.startswith(("msvc-", "mingw-"))
+    exports = "gaul.dll.txt" if windows else "libgaul.so.txt"
+    for key in ("headers.txt", "layout.txt", "declarations.txt", exports):
         data = (reference / key).read_bytes()
         if sha(data) != expected[key]:
             raise SystemExit("Incorrect 0.1851 reference for " + key)
         lines = data.decode().splitlines()
         if key == "headers.txt" and target == "autotools":
             lines.append("gaul/ga_search.h")
+        if key == exports:
+            suffix = "" if windows else " T"
+            lines.extend(name + suffix for name in ("ga_aco_tsp", "ga_aco_tsp_defaults"))
+        if key == "layout.txt":
+            lines.extend(Path(__file__).with_name("aco-layout.txt").read_text().splitlines())
         if key == "declarations.txt":
             # The baseline captures use non-MPI builds.
             mpi = re.compile(r"\bga_population_(send_by_mask|send_every|append_receive|"
@@ -61,6 +68,13 @@ def compare_headers(target, reference, candidate, expected, actual):
             if target.startswith("msvc-"):
                 lines = [line.replace("__declspec (dllimport) typedef void (*log_func)",
                                       "typedef void (*log_func)") for line in lines]
+            prefix = ""
+            if target.startswith("msvc-"):
+                prefix = "__declspec (dllimport) "
+            elif windows:
+                prefix = "__attribute__((dllimport)) "
+            aco = Path(__file__).with_name("aco-declarations.txt").read_text()
+            lines.extend(aco.replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
         expected[key] = Counter(lines)

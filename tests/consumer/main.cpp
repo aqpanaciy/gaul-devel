@@ -3,6 +3,14 @@
 
 int main()
 {
+  const int weights[] = {0, 3, 5, 3, 0, 4, 5, 4, 0};
+  int tour[3];
+  ga_aco_tsp_options options;
+  ga_aco_tsp_result result;
+  ga_aco_tsp_defaults(&options);
+  options.attempts = 7;
+  if (ga_aco_tsp(3, weights, 9, &options, tour, 3, &result) != GA_ACO_OK ||
+      result.cost != 12 || result.feasible != 7) return 1;
   gaulbyte data[16] = {};
   ga_bit_encode_gray_real(data, 0, 64, 64, -0.375);
   boolean valid = ga_bit_decode_gray_real(data, 0, 64, 64) == -0.375;

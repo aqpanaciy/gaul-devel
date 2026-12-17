@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 597 rows cover functions declared by GAUL's installed headers, including
+The 599 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 515 | Common API available in all five reference installations |
+| public | 517 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,10 +53,11 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 546 names and MinGW-w64 exports 543. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 547
-names by default, 554 with MPI alone and 560 with S-Lang alone. The three
-default Autotools libraries export 307, 191 and 49 names respectively.
+MSVC exports 548 names and MinGW-w64 exports 545. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 549
+names by default, with seven additional MPI and thirteen additional S-Lang
+functions when enabled. The three default Autotools libraries export
+309, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
@@ -67,7 +68,8 @@ The installed consumer project compiles each of 30 API and compatibility
 headers twice in a single C translation unit and again in C++. It also
 compiles aggregate orders in both languages and links C++ references from
 the inventory through the umbrella and both header orders. The C consumer
-calls all nine MT19937 functions. Run `ci/verify.py` as described in INSTALL.
+calls all nine MT19937 functions. C and C++ clients also run the
+[ACO solver](aco-api.md). Run `ci/verify.py` as described in INSTALL.
 
 For the binary comparison, follow the [baseline setup](baseline-0.1851.md).
 Use the current probe scripts with the same extracted 0.1851-0 source tree
@@ -92,8 +94,10 @@ and layout entries with multiplicity independent of order. It accounts for
 the MPI guard, the removal of the DLL attribute from the MSVC log_func
 typedef since the tag, and the addition of ga_search.h to Autotools.
 The historical Autotools installation of gaul_config_win.h is retained.
-All export and trajectory hashes, offsets, enum values and signature text
-outside these changes must match.
+The comparison requires exactly two additional exports, `ga_aco_tsp`
+and `ga_aco_tsp_defaults`, and the ACO declarations and offsets recorded
+in `tests/baseline/aco-*.txt`. The existing symbols, signatures, layouts
+and trajectory hashes outside these changes must match.
 
 Replay copies the original executables into a new directory. It writes
 POPULATION 004, ENTITY 001, native random_state and portable MT19937

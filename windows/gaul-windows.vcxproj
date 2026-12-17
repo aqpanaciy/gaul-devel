@@ -124,6 +124,7 @@
     <ClInclude Include="..\util\gaul\timer_util.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\src\ga_aco.c" />
     <ClCompile Include="..\src\ga_bitstring.c" />
     <ClCompile Include="..\src\ga_chromo.c" />
     <ClCompile Include="..\src\ga_climbing.c" />

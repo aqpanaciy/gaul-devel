@@ -16,6 +16,8 @@ For the four-way comparison including Merge Sort and TimSort, its timing
 criteria and replay instructions, see docs/sort-comparison.md.
 For the separate Introsort trial against shuffle and Merge Sort, including
 depth exhaustion and heap usage, see docs/introsort.md.
+For the installed ACO solver, the aco_client checks and deterministic
+replay against the standalone study, see docs/aco-api.md.
 For the standalone ant colony and randomized nearest-neighbour study,
 see docs/aco.md. The aco_contract and aco_replay tests check edge cases,
 the exact tour optimum and deterministic replay over seeds 0 through 29.

@@ -113,6 +113,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\src\ga_aco.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\ga_bitstring.c">
       <Filter>Source Files</Filter>
     </ClCompile>

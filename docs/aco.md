@@ -8,8 +8,9 @@ Keep the sequential prototype in [tests/aco](../tests/aco). Both methods
 found the optimum on all 30 seeds. The randomized nearest-neighbour
 baseline needed fewer evaluations to get there on this instance.
 This result does not establish a general advantage for either method.
-Defer a public ACO API. The study adds no installed headers, exported
-symbols, population fields or library build dependencies.
+After the [TSPLIB comparison](tsp-tsplib.md), the library adopted the
+[symmetric TSP API](aco-api.md). The prototype remains an independent
+reference for deterministic replay.
 
 ## Reproduce
 
