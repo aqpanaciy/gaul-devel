@@ -3,9 +3,10 @@
 typedef double matrix[MAX_DIM][MAX_DIM];
 
 /* Cyclic Jacobi rotations for the symmetric covariance. */
-static void decompose(matrix cov, matrix basis, double *scale, int d)
+static int decompose(matrix cov, matrix basis, double *scale, int d)
 {
     matrix a;
+    double low, high, lift;
     int i, j, k, sweep;
     memcpy(a, cov, sizeof(a));
     for (i = 0; i < d; ++i)
@@ -14,7 +15,7 @@ static void decompose(matrix cov, matrix basis, double *scale, int d)
         int changed = 0;
         for (i = 0; i < d; ++i) for (j = i+1; j < d; ++j) {
             double q, u, c, s;
-            if (fabs(a[i][j]) <= 1e-13*sqrt(a[i][i]*a[j][j])) continue;
+            if (fabs(a[i][j]) <= 1e-13*sqrt(fabs(a[i][i]))*sqrt(fabs(a[j][j]))) continue;
             q = (a[j][j]-a[i][i])/(2*a[i][j]);
             u = copysign(1.0, q)/(fabs(q)+sqrt(1+q*q));
             c = 1/sqrt(1+u*u);
@@ -37,10 +38,21 @@ static void decompose(matrix cov, matrix basis, double *scale, int d)
         if (!changed) break;
     }
     CHECK(sweep < 40);
-    for (i = 0; i < d; ++i) {
-        CHECK(a[i][i] > 0);
-        scale[i] = sqrt(a[i][i]);
+    /* A long plateau can exhaust the precision of small eigenvalues.
+     * Shift C and its spectrum together, preserving the eigenvectors. */
+    low = high = a[0][0];
+    for (i = 1; i < d; ++i) {
+        low = fmin(low, a[i][i]);
+        high = fmax(high, a[i][i]);
     }
+    CHECK(high > 0 && low >= -1e-10*high);
+    lift = fmax(0, (high*1e-12-low)/(1-1e-12));
+    for (i = 0; i < d; ++i) {
+        cov[i][i] += lift;
+        CHECK(a[i][i]+lift > 0);
+        scale[i] = sqrt(a[i][i]+lift);
+    }
+    return lift > 0;
 }
 
 static void race_contract(void)
@@ -48,7 +60,7 @@ static void race_contract(void)
     matrix a = {{4, 1, -2}, {1, 3, 0}, {-2, 0, 5}}, basis;
     double scale[3];
     int i, j, k;
-    decompose(a, basis, scale, 3);
+    CHECK(!decompose(a, basis, scale, 3));
     for (i = 0; i < 3; ++i) for (j = 0; j < 3; ++j) {
         double value = 0, dot = 0;
         for (k = 0; k < 3; ++k) {
@@ -58,13 +70,18 @@ static void race_contract(void)
         }
         CHECK(fabs(dot-(i == j)) < 1e-12 && fabs(value-a[i][j]) < 1e-11);
     }
+    a[0][0] = 1;
+    a[0][1] = a[1][0] = 0;
+    a[1][1] = -1e-18;
+    CHECK(decompose(a, basis, scale, 2));
+    CHECK(scale[1] > 0 && fabs(scale[1]/scale[0]-1e-6) < 1e-15);
 }
 
 static void cma_search(trial *t, ga_mt19937 *rng)
 {
     matrix cov = {{0}}, basis = {{0}}, y, z;
     double mean[MAX_DIM], pc[MAX_DIM] = {0}, ps[MAX_DIM] = {0}, scale[MAX_DIM];
-    double score[MAX_DIM], w[MAX_DIM], total = 0, mass = 0, sigma = 1.0;
+    double score[MAX_DIM], w[MAX_DIM], total = 0, mass = 0, sigma = 1.0, longest = 1;
     int d = t->dim, lambda = 4+(int)(3*log((double)d)), mu = lambda/2;
     int rank[MAX_DIM], i, j, k, g;
     double cs, damp, cc, one, multi, chi;
@@ -89,7 +106,28 @@ static void cma_search(trial *t, ga_mt19937 *rng)
     for (g = 0; !t->test->done; ++g) {
         double dy[MAX_DIM] = {0}, dz[MAX_DIM] = {0}, norm = 0, keep;
         int gate;
-        if (g && g%10 == 0) decompose(cov, basis, scale, d);
+        if (g && g%10 == 0) {
+            t->test->lifts += decompose(cov, basis, scale, d);
+            longest = scale[0];
+            for (i = 1; i < d; ++i) longest = fmax(longest, scale[i]);
+            /* Keep sigma^2 C invariant and rescale its evolution path.
+             * The whitened step-size path is already dimensionless. */
+            if (longest > 1e10 || longest < 1e-10) {
+                for (i = 0; i < d; ++i) {
+                    scale[i] /= longest;
+                    pc[i] /= longest;
+                    for (j = 0; j < d; ++j) cov[i][j] /= longest*longest;
+                }
+                sigma *= longest;
+                longest = 1;
+            }
+        }
+        /* Ranking clipped points can reward ever larger unbounded steps.
+         * Keep the largest sampling standard deviation within the box half-width. */
+        if (sigma*longest > limit) {
+            sigma = limit/longest;
+            ++t->test->caps;
+        }
         for (k = 0; k < lambda; ++k) {
             double x[MAX_DIM];
             for (i = 0; i < d; i += 2) {
@@ -138,7 +176,7 @@ static void cma_search(trial *t, ga_mt19937 *rng)
     }
 }
 
-static int run_race(const char *method, int d, int seed)
+static int run_race(const char *method, int d, int seed, const char *function, int time_only)
 {
     const char *names[] = {"hill", "pso-hill", "hybrid", "cma"};
     trial t = {0};
@@ -149,11 +187,20 @@ static int run_race(const char *method, int d, int seed)
     CHECK((d == 20 || d == 40) && seed >= 130);
     while (r.method < 4 && strcmp(names[r.method], method)) ++r.method;
     CHECK(r.method < 4);
-    for (i = 0; i < d; ++i)
-        for (j = 0; j < d; ++j) CHECK(scanf("%lf", &r.rotation[i][j]) == 1);
+    r.time_only = time_only;
+    if (!function) {
+        t.function = ELLIPSOID;
+        for (i = 0; i < d; ++i)
+            for (j = 0; j < d; ++j) CHECK(scanf("%lf", &r.rotation[i][j]) == 1);
+    } else if (!strcmp(function, "rosenbrock")) t.function = ROSENBROCK;
+    else if (!strcmp(function, "rastrigin")) t.function = RASTRIGIN;
+    else if (!strcmp(function, "shifted")) t.function = SHIFTED;
+    else if (!strcmp(function, "ackley")) t.function = ACKLEY;
+    else if (!strcmp(function, "griewank")) t.function = GRIEWANK;
+    else if (!strcmp(function, "schwefel")) t.function = SCHWEFEL;
+    else CHECK(0);
     t.test = &r;
     t.dim = d;
-    t.function = ELLIPSOID;
     t.count = 20;
     t.best = DBL_MAX;
     t.budget = 2000000;
@@ -189,9 +236,10 @@ static int run_race(const char *method, int d, int seed)
         }
     }
     CHECK(r.done);
-    for (i = 0; i < 8; ++i) {
+    for (i = time_only ? 4 : 0; i < 8; ++i) {
         race_mark *m = &r.marks[i];
         CHECK(m->best == objective(&t, m->point));
+        if (function) printf("%d,%d,", r.lifts, r.caps);
         printf("%.17g,%d,%.17g,%d,%d,%d,%.17g,%.17g,", r.initial,
                r.hit_time ? t.hit : 0, r.hit_time, r.hill, r.simplex,
                m->calls, m->elapsed, m->best);

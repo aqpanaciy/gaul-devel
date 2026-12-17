@@ -35,6 +35,8 @@ The [search direction study](pso-geometry.md) tests Hill proposals with
 adaptive covariance and step scaling on the rotated ellipsoid.
 The [paired comparison](pso-race.md) tests standalone adaptive Hill
 Climbing, PSO with and without Simplex, and CMA-ES on fresh rotations.
+The [six-function study](pso-landscapes.md) compares these four
+methods under the same evaluation and time limits on other landscapes.
 
 ## Results
 

@@ -23,7 +23,16 @@ def unpack(d, values):
 
 def check(matrix, method, rows):
     d = len(matrix)
-    require(len(rows) == len(MARKS), "incomplete run")
+
+    def rotated(x):
+        y = [sum(a*b for a, b in zip(row, x)) for row in matrix]
+        return sum(1e6**(i/(d-1))*v*v for i, v in enumerate(y))
+
+    check_marks(d, method, rows, rotated, MARKS)
+
+
+def check_marks(d, method, rows, objective, marks):
+    require(len(rows) == len(marks), "incomplete run")
     first = rows[0]
     hit, when = int(first["hit"]), float(first["hit_time"])
     hill, simplex = int(first["hill"]), int(first["simplex"])
@@ -39,7 +48,7 @@ def check(matrix, method, rows):
         require(not hill, "unexpected Hill calls")
     previous = {}
     seen = {}
-    for (unit, limit), r in zip(MARKS, rows):
+    for (unit, limit), r in zip(marks, rows):
         require((r["unit"], int(r["limit"])) == (unit, limit), "budget labels")
         require(all(r[k] == first[k] for k in ("initial", "hit", "hit_time", "hill", "simplex")),
                 "inconsistent run")
@@ -65,8 +74,7 @@ def check(matrix, method, rows):
         require(seen.setdefault(n, value) == value, "different results at equal call counts")
         x = list(map(float, r["point"].split()))
         require(len(x) == d and all(-5 <= v <= 5 for v in x), "bounds")
-        y = [sum(a*b for a, b in zip(row, x)) for row in matrix]
-        score = sum(1e6**(i/(d-1))*v*v for i, v in enumerate(y))
+        score = objective(x)
         require(isclose(error, score, rel_tol=1e-8, abs_tol=1e-14), "objective")
     by_count = [seen[n] for n in sorted(seen)]
     require(all(a[0] <= b[0] and a[1] >= b[1] for a, b in zip(by_count, by_count[1:])),

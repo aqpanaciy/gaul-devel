@@ -41,7 +41,9 @@ add_test(NAME pso_geometry COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/geometry_report.py" --smoke "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_race COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/race_report.py" --smoke "$<TARGET_FILE:pso_study>")
-set_tests_properties(pso_geometry pso_race PROPERTIES TIMEOUT 300)
+add_test(NAME pso_landscapes COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/landscape_report.py" --smoke "$<TARGET_FILE:pso_study>")
+set_tests_properties(pso_geometry pso_race pso_landscapes PROPERTIES TIMEOUT 300)
 set_tests_properties(pso_contract pso_replay pso_extended pso_boundaries pso_diversity pso_hybrid
   pso_local_search pso_allocation pso_continuation pso_switching pso_joint pso_validation
   pso_million PROPERTIES TIMEOUT 120)

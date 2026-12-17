@@ -6,6 +6,8 @@ CMA-ES in 59 cases and took less time in all 60. For this rotated
 ellipsoid, keep the standalone solver as the reference for further work.
 Check other landscapes, especially multimodal ones, before changing
 the general PSO design.
+The [six-function follow-up](pso-landscapes.md) extends this comparison
+and documents numerical safeguards added after the ellipsoid study.
 
 ## Time and calls to reach error ≤ 1e-6
 

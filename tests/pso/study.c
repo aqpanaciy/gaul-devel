@@ -33,7 +33,7 @@ typedef struct {
 typedef struct {
     double rotation[MAX_DIM][MAX_DIM];
     race_mark marks[8];
-    int method, time_index, eval_index, done, hill, simplex;
+    int method, time_index, eval_index, done, hill, simplex, time_only, lifts, caps;
     double hit_time, initial;
 } race;
 
@@ -110,7 +110,8 @@ static double uniform(ga_mt19937 *rng)
 
 #include "geometry.h"
 
-enum { SPHERE, ROSENBROCK, RASTRIGIN, ACKLEY, ELLIPSOID, SHIFTED, NEAR_BOX, FACE };
+enum { SPHERE, ROSENBROCK, RASTRIGIN, ACKLEY, ELLIPSOID, SHIFTED, NEAR_BOX, FACE,
+       GRIEWANK, SCHWEFEL };
 static const int deadlines[] = {1, 5, 20};
 
 static void prepare(trial *t)
@@ -123,7 +124,7 @@ static void prepare(trial *t)
 static double objective(const trial *t, const double *x)
 {
     const double tau = 6.283185307179586;
-    double z[MAX_DIM], sum = 0, value = 0, wave = 0;
+    double z[MAX_DIM], sum = 0, value = 0, wave = 0, product = 1;
     int j;
     for (j = 0; j < t->dim; ++j) {
         CHECK(x[j] >= -limit && x[j] <= limit);
@@ -133,7 +134,7 @@ static double objective(const trial *t, const double *x)
         if (t->function == FACE) z[j] -= j < t->dim/2 ? (j % 2 ? -5 : 5) : 0;
         sum += z[j];
     }
-    if (t->test) {
+    if (t->test && t->function == ELLIPSOID) {
         int k;
         for (j = 0; j < t->dim; ++j) {
             double y = 0;
@@ -162,8 +163,19 @@ static double objective(const trial *t, const double *x)
             wave += cos(tau*v);
             break;
         case ELLIPSOID: value += t->scale[j]*v*v; break;
+        case GRIEWANK:
+            v *= 120;
+            value += v*v/4000;
+            product *= cos(v/sqrt(j+1.0));
+            break;
+        case SCHWEFEL:
+            v *= 100;
+            value += 418.9828872724337 - v*sin(sqrt(fabs(v)));
+            break;
         }
     }
+    if (t->function == GRIEWANK) return value+(1-product);
+    if (t->function == SCHWEFEL) return fmax(0, value);
     if (t->function == ACKLEY)
         return -20*expm1(-0.2*sqrt(value/t->dim)) - exp(1.0)*expm1(wave/t->dim - 1);
     return value;
@@ -221,7 +233,7 @@ static double evaluate(trial *t, const double *x)
             record_mark(t, r->eval_index++);
         if (t->hit)
             while (r->time_index < 4) record_mark(t, 4+r->time_index++);
-        r->done = r->time_index == 4 && r->eval_index == 4;
+        r->done = r->time_index == 4 && (r->time_only || r->eval_index == 4);
     }
     if (t->calls == 2000) t->at2000 = t->best;
     if (t->calls == 10000) t->at10000 = t->best;
@@ -976,6 +988,17 @@ static void contract(void)
     double x = 4.5, v = 10;
     hybrid_contract();
     geometry_contract();
+    {
+        double optimum[MAX_DIM] = {0};
+        int i;
+        t.dim = 40;
+        t.function = GRIEWANK;
+        CHECK(objective(&t, optimum) == 0);
+        for (i = 0; i < t.dim; ++i) optimum[i] = 4.20968746359982;
+        t.function = SCHWEFEL;
+        CHECK(objective(&t, optimum) < 1e-10);
+        memset(&t, 0, sizeof(t));
+    }
     continuation_contract();
     {
         particle sample[8] = {0};
@@ -1068,8 +1091,11 @@ int main(int argc, char **argv)
     geometry shape = {0};
     int i, j, seed, mode = 0;
     double start, elapsed;
-    if (argc == 5 && !strcmp(argv[1], "--race"))
-        return run_race(argv[2], atoi(argv[3]), atoi(argv[4]));
+    if ((argc == 5 || argc == 6 || argc == 7) && !strcmp(argv[1], "--race")) {
+        CHECK(argc != 7 || !strcmp(argv[6], "--time-only"));
+        return run_race(argv[2], atoi(argv[3]), atoi(argv[4]),
+                        argc >= 6 ? argv[5] : NULL, argc == 7);
+    }
     if (argc == 2 && !strcmp(argv[1], "--check")) {
         contract();
         race_contract();
