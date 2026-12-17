@@ -17,6 +17,8 @@ The [diversity study](pso-diversity.md) tests feedback on inertia and
 partial restarts when progress and population spread are both low.
 The [hybrid study](pso-hybrid.md) compares local neighbourhoods,
 alternative restart criteria and coordinate search on the selected profile.
+The [local solver comparison](pso-local.md) gives coordinate search,
+GAUL Simplex and GAUL Hill Climbing equal evaluation budgets.
 
 ## Results
 

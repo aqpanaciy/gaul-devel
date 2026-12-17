@@ -5,6 +5,9 @@ Rosenbrock runs, add coordinate refinement. Retain the plain variant
 for short budgets and ordinary Rastrigin. The winning combination
 depends on the objective, budget and success metric.
 
+The [local solver comparison](pso-local.md) tests longer blocks of
+coordinate refinement alongside GAUL Simplex and Hill Climbing.
+
 ## Results
 
 Entries are counts reaching error ≤ 1e-6 out of 360 cases. Each pair

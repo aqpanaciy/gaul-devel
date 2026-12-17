@@ -23,5 +23,8 @@ add_test(NAME pso_diversity COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/diversity_report.py" --smoke "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_hybrid COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/hybrid_report.py" --smoke "$<TARGET_FILE:pso_study>")
+add_test(NAME pso_local_search COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/local_report.py" --smoke "$<TARGET_FILE:pso_study>")
 set_tests_properties(pso_contract pso_replay pso_extended pso_boundaries pso_diversity pso_hybrid
+  pso_local_search
   PROPERTIES TIMEOUT 120)
