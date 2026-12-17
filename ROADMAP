@@ -17,7 +17,9 @@ These milestone requirements are subject to change ;)
  0.1852     |  Move prototypes for all public functions into src/gaul.h
             |  Ant colony optimisation?
             |  Particle swarm optimisation?
-            |  Use native qsort() function -- need to incorporate a patch that has been provided.
+            |  Integrate stable Merge Sort for population ranking.
+            |  Preserve tie order, the partially sorted tail and
+            |  evolution trajectories. Keep shuffle sort as a fallback.
             |  Callback for survival/elitism?
             |  Add a Windows build with MinGW-w64, including CI tests
             |  and a separate release package.
