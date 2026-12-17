@@ -24,6 +24,17 @@ def run(*args, cwd=None, env=None):
         result.check_returncode()
 
 
+def require_tests(report, required):
+    # A filtered CTest run can succeed even when a required test disappeared.
+    cases = ET.parse(report).findall(".//testcase")
+    passed = {case.get("name") for case in cases
+              if case.get("status") == "run" and not any(
+                  case.find(tag) is not None for tag in ("failure", "error", "skipped"))}
+    missing = required - passed
+    if missing:
+        raise SystemExit(f"{report.name}: missing or unsuccessful tests: {sorted(missing)}")
+
+
 def check_tests():
     cases = ET.parse(reports / "ctest.xml").findall(".//testcase")
     skipped = {case.get("name") for case in cases if case.find("skipped") is not None}
@@ -130,6 +141,8 @@ def consumer(prefix):
         raise SystemExit("Client DLL differs from installed GAUL")
     run(shutil.which("ctest"), "--test-dir", client, "--output-on-failure", "--no-tests=error",
         "--output-junit", reports / "consumer.xml", env=runtime)
+    require_tests(reports / "consumer.xml", {"pso_client", "pso_profiles", "pso_regression",
+                                             "pso_restart", "pso_context"})
     exe = client / ("saveload.exe" if os.name == "nt" else "saveload")
     original = reports / "original.dat"
     run(exe, "-n", "2", "-o", original, cwd=reports, env=runtime)
@@ -221,6 +234,7 @@ if args.sanitize:
     run("cmake", "--build", swarm, "--target", "pso_failures", "pso_study", "--parallel", "4")
     run("ctest", "--test-dir", swarm, "-R", "^pso_(failures|api_boundaries|api_diversity)$",
         "--no-tests=error", "--output-on-failure", "--output-junit", reports / "pso.xml")
+    require_tests(reports / "pso.xml", {"pso_failures", "pso_api_boundaries", "pso_api_diversity"})
 if args.sanitize or args.backend == "openmp" or args.backend in mpi_backends:
     survival = out / "survival"
     run("cmake", "-S", src / "tests/survival", "-B", survival, *options,

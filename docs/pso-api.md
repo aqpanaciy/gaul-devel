@@ -321,6 +321,28 @@ against the local [boundary](https://github.com/aqpanaciy/gaul-devel/blob/master
 [restart](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-diversity.md) studies. For the separate 240-run replay
 against archived GCC results, see [tests/README](../tests/README).
 
+## Integration and compatibility
+
+The GCC Release job compiles the archived replay client against the
+installed library. It checks all 240 Classic MT19937 trajectories for
+Sphere and Rosenbrock. This exact comparison applies to the reference
+build. On other platforms the installed clients compare deterministic
+runs within a build. The two examples also run against the legacy Win32
+DLL and the Autotools libraries.
+
+Local checks against the 0.1851 compatibility baseline covered Linux
+CMake, Linux Autotools, MSVC x86 and x64, and MinGW-w64 x64. MinGW uses
+its own pre-PSO candidate because the original release had no MinGW
+package. The comparison accepted the six PSO exports alongside the two
+ACO exports. Existing structure layouts and recorded trajectories
+matched. Within each ABI, unchanged client binaries read the original
+population, entity, built-in generator state and MT19937 records with
+both libraries. This check covers existing GAUL formats. A PSO context
+has no persistent representation.
+
+To repeat the comparison, follow the capture and replay instructions
+in `docs/public-api.md` in the source tree.
+
 ## Implementation acceptance
 
 - Test both profiles, both directions, ties, exact endpoints, independent

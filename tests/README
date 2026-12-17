@@ -46,7 +46,18 @@ Rosenbrock trials on the reference GCC build, run from the source root
   LD_LIBRARY_PATH="$PREFIX/lib" "$BUILD/api_replay" docs/pso/runs.csv
 
 For an Autotools installation, add -lgaul_util after -lgaul. The replay
-requires identical floating-point results. See docs/pso-api.md.
+requires identical floating-point results. The GCC Release matrix job
+runs this check against the installed library. Each combination of
+Sphere or Rosenbrock, 2, 5, 10 or 20 dimensions and seeds 0 through 29
+must occur once for PSO. Check the initial best and three later scores,
+evaluation counts, first hit and every final coordinate. Timing, memory
+and DE rows are outside this comparison. See docs/pso-api.md.
+
+For all CMake configurations ci/verify.py requires all five installed
+PSO clients to pass in reports/consumer.xml. The sanitizer configuration
+also requires all three isolated checks in reports/pso.xml. A missing
+or skipped PSO test fails verification. The legacy Win32 solution and
+Autotools run both examples through the same output checks as CMake.
 For the installed ACO solver, the aco_client checks and deterministic
 replay against the standalone study, see docs/aco-api.md.
 For the standalone ant colony and randomized nearest-neighbour study,

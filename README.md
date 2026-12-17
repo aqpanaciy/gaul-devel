@@ -51,10 +51,10 @@ GitHub Actions runs on branch pushes and pull requests.
 | --- | --- | --- |
 | Windows MSVC x86 and x64 | Debug and Release | CMake, CTest, installed C and C++ clients, save and resume |
 | Windows MinGW-w64 x64 | Debug and Release | Pinned w64devkit, CMake, CTest, installed clients, save and resume |
-| Windows MSVC Win32 | Debug and Release | Legacy solution, regressions and both all5s programs |
-| Linux x86_64 GCC and Clang | Debug and Release | CMake, CTest, installed clients, save and resume |
+| Windows MSVC Win32 | Debug and Release | Legacy solution, regressions, OneMax, both PSO and both all5s examples |
+| Linux x86_64 GCC and Clang | Debug and Release | CMake, CTest, installed clients, save and resume, 240 PSO trajectories on GCC Release |
 | Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
-| Linux x86_64 GCC | Autotools | Regeneration, build and regressions |
+| Linux x86_64 GCC | Autotools | Regeneration, build, regressions, OneMax and both PSO examples |
 
 All 50 examples build. The default CMake configuration runs 41 on
 Windows and 45 on Linux. Four require MPI and forked island evolution

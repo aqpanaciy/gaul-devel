@@ -49,6 +49,11 @@ jobs:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
         run: python ci/verify.py ${{ matrix.config }}
+      - name: Replay 240 archived PSO trajectories with the installed library
+        if: matrix.platform == 'gcc' && matrix.config == 'Release'
+        run: |
+          gcc -O2 -Ibuild/ci/prefix/include tests/pso/api_replay.c -Lbuild/ci/prefix/lib -lgaul -o build/ci/api_replay
+          LD_LIBRARY_PATH=build/ci/prefix/lib build/ci/api_replay docs/pso/runs.csv
       - name: Run paired generator pilot and collect portable snapshots
         if: matrix.config == 'Release' && matrix.platform != 'clang'
         run: python ci/prng.py collect build/ci build/streams
@@ -105,7 +110,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Build legacy solution, run regressions and both all5s programs
+      - name: Build legacy solution and run regressions, OneMax, PSO and all5s
         shell: cmd
         run: ci\legacy.cmd ${{ matrix.config }}
       - uses: actions/upload-artifact@v6

@@ -6,8 +6,10 @@ call "%vs%\VC\Auxiliary\Build\vcvarsall.bat" x86
 if errorlevel 1 exit /b 1
 call tests\build_win32.cmd %1
 if errorlevel 1 exit /b 1
-python tests\run_example.py windows\%1\onemax_mt19937.exe
-if errorlevel 1 exit /b 1
+for %%E in (onemax_mt19937 pso_sphere pso_fit) do (
+    python tests\run_example.py windows\%1\%%E.exe
+    if errorlevel 1 exit /b 1
+)
 python tests\run_tests.py --bin-dir windows\%1 --reports tests\reports\%1
 if errorlevel 1 exit /b 1
 for %%i in (all5s all5s_allele_ranges) do (
