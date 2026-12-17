@@ -1,0 +1,259 @@
+# Sequential particle swarm optimisation for GAUL 0.1852
+
+## Scope and status
+
+Step PSO 8.1 defines the public contract for a bounded, single-objective
+search on real vectors. The declarations below are a design for the
+implementation steps. They are not yet installed or exported. The
+[study](pso.md) and its archived outputs remain the experimental reference.
+
+Use a separate opaque context per swarm. The caller supplies the objective
+directly, without a population, chromosomes or a fitness sign conversion.
+The public declarations will live in `src/gaul.h` with C linkage and
+link through `GAUL::gaul`. Existing GAUL types and save formats stay intact.
+
+## Proposed declarations
+
+```c
+typedef struct ga_pso_context ga_pso_context;
+
+typedef enum {
+    GA_PSO_OK = 0, GA_PSO_TARGET, GA_PSO_CANCELLED, GA_PSO_EMPTY,
+    GA_PSO_INVALID, GA_PSO_NO_MEMORY, GA_PSO_OVERFLOW,
+    GA_PSO_BAD_SCORE, GA_PSO_NUMERIC_ERROR
+} ga_pso_status;
+
+typedef enum { GA_PSO_CLASSIC, GA_PSO_SELECTED } ga_pso_profile;
+typedef enum { GA_PSO_MINIMIZE, GA_PSO_MAXIMIZE } ga_pso_direction;
+typedef enum { GA_PSO_BUILTIN, GA_PSO_MT19937 } ga_pso_generator;
+typedef enum { GA_PSO_CLAMP, GA_PSO_REFLECT } ga_pso_boundary;
+typedef enum { GA_PSO_NO_RESTART, GA_PSO_PARTIAL } ga_pso_restart;
+
+typedef struct {
+    double best_value;
+    uint64_t evaluations;
+    uint64_t sweeps;
+    uint64_t best_evaluation;
+    uint64_t first_hit;
+    uint64_t restarts;
+    uint64_t replacements;
+} ga_pso_result;
+
+typedef double (*ga_pso_objective)(const double *position,
+                                   size_t dimensions, void *userdata);
+typedef int (*ga_pso_progress)(const ga_pso_result *result, void *userdata);
+
+typedef struct {
+    size_t particles;
+    double inertia;
+    double cognitive;
+    double social;
+    double velocity_limit;
+    double target;
+    int use_target;
+    uint32_t seed;
+    ga_pso_direction direction;
+    ga_pso_generator generator;
+    ga_pso_boundary boundary;
+    ga_pso_restart restart;
+    ga_pso_progress progress;
+} ga_pso_options;
+
+GAULFUNC ga_pso_status ga_pso_defaults(ga_pso_options *options,
+                                       ga_pso_profile profile);
+GAULFUNC ga_pso_status ga_pso_create(ga_pso_context **out, size_t dimensions,
+                                     const double *lower, const double *upper,
+                                     ga_pso_objective objective, void *userdata,
+                                     const ga_pso_options *options);
+GAULFUNC ga_pso_status ga_pso_run(ga_pso_context *ctx, uint64_t evaluations);
+GAULFUNC ga_pso_status ga_pso_step(ga_pso_context *ctx);
+GAULFUNC ga_pso_status ga_pso_get_result(const ga_pso_context *ctx,
+                                         ga_pso_result *result,
+                                         double *position, size_t capacity);
+GAULFUNC void ga_pso_destroy(ga_pso_context *ctx);
+```
+
+## Initialisation and ownership
+
+Call `ga_pso_defaults` before overriding individual fields. Profiles
+initialise values once. They do not override subsequent changes.
+
+| Field | Classic | Selected |
+|---|---:|---:|
+| particles | 40 | 20 |
+| inertia | 0.7298 | 0.7298 |
+| cognitive | 1.49618 | 2 |
+| social | 1.49618 | 1 |
+| velocity_limit | 0.2 | 0.5 |
+
+Both profiles minimise, use the built-in generator with seed 0, clamp
+overshoots, disable partial restarts and target stopping, set target to
+zero and progress to NULL. Passing NULL options to create selects Classic.
+Use explicit MT19937 to compare with the research runs.
+
+- Require a non-null output slot, objective and two arrays of at least
+  `dimensions` doubles. Both dimensions and particles must be positive.
+  Partial restart requires at least four particles. No study array limit
+  applies. Require finite, strictly ordered bounds and finite widths.
+- Require finite nonnegative inertia and acceleration coefficients,
+  a finite velocity limit in (0, 1], valid enumerators, use_target of
+  zero or one and a finite enabled target. Reject invalid arguments with
+  GA_PSO_INVALID. A zero seed is valid.
+- Create copies the options and bounds and owns the swarm, scratch space
+  and RNG. It invokes neither callback. Initialise the output slot to NULL
+  on failure when supplied. Check all allocation sizes before multiplying
+  or adding. Return GA_PSO_OVERFLOW on size overflow and GA_PSO_NO_MEMORY
+  on allocation failure, freeing any partial construction.
+- The application owns callback code and optional userdata for the context
+  lifetime. Each callback receives the same userdata. Callback inputs are
+  read-only and valid only during that call. Do not re-enter or destroy the
+  same context from a callback. Serialise access to each context.
+  Destroy releases the context once and accepts NULL.
+- Get_result requires distinct writable result and position buffers.
+  Capacity counts doubles and must be at least dimensions. Copy the best
+  vector and statistics on success. Return GA_PSO_EMPTY before the first
+  finite score. Leave both outputs unchanged on failure. Reading a result
+  never consumes random numbers or advances the search.
+
+## Evaluation and stopping
+
+Initialisation evaluates each starting point once in particle order.
+It is a separate pass and counts as zero completed movement sweeps.
+Thereafter a sweep evaluates one candidate per particle. A successful
+step finishes the current pass, starting a new pass only when already
+at a boundary. The first step on a fresh context thus costs N evaluations.
+
+Run accepts an **additional** objective-call budget. Zero is a no-op on
+a live context. Both drivers may stop in mid-pass. Retain the particle
+cursor, frozen guide, pending replacements and RNG state. For N = 20,
+run(7), step(), run(23) consume 7, 13 and 23 calls and leave one
+completed sweep plus three updates. With deterministic callbacks the
+result and next update must match run(43).
+
+| Event | Return and next call |
+|---|---|
+| Pass or requested budget completed | GA_PSO_OK. Continue at the next particle. |
+| Enabled target met | GA_PSO_TARGET. Success is terminal. |
+| Progress callback returns zero | GA_PSO_CANCELLED. Resume on the next driver call. |
+| Objective returns NaN or infinity | GA_PSO_BAD_SCORE. Count the call, discard its score and stop permanently. |
+| Nonfinite internal arithmetic | GA_PSO_NUMERIC_ERROR. Stop before invoking the objective on an invalid point. |
+| Counter would wrap | GA_PSO_OVERFLOW. Stop before the offending operation. |
+
+A terminal driver status repeats without new calls. Get_result can still
+retrieve the last finite best and current counters. Invalid arguments
+never advance the search. No internal time limit is required. Applications
+can check a clock in progress or between calls.
+
+Count evaluations from one, including initialisation and replacements.
+Record strict improvements only. Keep the earliest best on ties and
+report its one-based best_evaluation. Commit completed sweep statistics
+before testing the inclusive target (≤ for minimum, ≥ for maximum).
+Set first_hit to that evaluation or zero if absent. A hit takes priority
+over cancellation and budget exhaustion. Otherwise invoke progress once
+after each finite evaluation, including the last in a budget. A nonzero
+return continues. Never invoke progress after a failed score.
+
+## Update and replay rules
+
+1. Generate initial positions first, then velocities, in particle-major
+   order with increasing axes. For width W draw positions uniformly in
+   the box and initial velocities as 0.2 W times (2u − 1). The configured
+   velocity limit applies from the first movement update.
+2. Freeze the best position at the start of each movement sweep. For each
+   component draw independent r1 then r2. Use
+   `v = inertia*v + cognitive*r1*(personal-x) + social*r2*(guide-x)`.
+   Clip to ±velocity_limit times W. Update personal and reported bests
+   immediately. Only the next sweep sees a new guide.
+3. On strict overshoot, Clamp sets the coordinate to the crossed endpoint
+   and velocity to zero. Reflect mirrors the overshoot inward and reverses
+   velocity. The cap allows a single reflection. Landing exactly on an
+   endpoint preserves velocity. Keep all callback coordinates in bounds.
+4. Each context owns a private stream seeded by the specified 32-bit
+   value. The built-in option uses the same seed expansion and word
+   recurrence as random_seed and random_rand on private state. Map a
+   32-bit word to [0,1) by dividing by 2^32. MT19937 uses
+   ga_mt19937_uniform. Never seed, advance or temporarily swap the
+   application's global random state. Interleaving contexts must not
+   change their results. Require exact replay on the same build with
+   identical inputs and deterministic callbacks. Cross-platform floating
+   point identity is outside this guarantee.
+
+## Optional partial restart
+
+Use the [diversity study](pso-diversity.md) with direction-independent
+progress. After initialisation and every 100 completed sweeps remember
+the best value for the next window. At the end of each window, require
+both conditions below to schedule replacement.
+
+- RMS deviation from the per-axis swarm centroid, normalised by each
+  axis width before averaging squares across particles and axes, is
+  strictly below 0.001.
+- The absolute change in best value is at most 0.0001 times the absolute
+  previous best. At zero require no change. An enabled target already
+  stops the search. No known optimum is required.
+
+Protect the first particle with the best personal record. Select the
+worst floor(N/4) other personal records, breaking ties by increasing
+particle index. In the next sweep replace each selected particle in
+its normal slot. Use the two scheduled draws per axis for a new position
+and initial velocity, discard its personal record and evaluate once.
+Keep the frozen guide. Count a restart on the first replacement evaluated
+in that sweep and count each replacement evaluation separately. Pending
+work consumes no budget. Do not reselect on resume.
+
+## Example client for the planned API
+
+```c
+#include <gaul.h>
+
+static double sphere(const double *x, size_t n, void *data)
+{
+    size_t i;
+    double sum = 0;
+    (void)data;
+    for (i = 0; i < n; ++i) sum += x[i]*x[i];
+    return sum;
+}
+
+int main(void)
+{
+    const double lo[] = {-5, -2}, hi[] = {5, 2};
+    double point[2];
+    ga_pso_context *ctx = NULL;
+    ga_pso_options opt;
+    ga_pso_result result;
+    ga_pso_status status;
+    if (ga_pso_defaults(&opt, GA_PSO_SELECTED) != GA_PSO_OK) return 1;
+    opt.generator = GA_PSO_MT19937;
+    opt.seed = 42;
+    opt.boundary = GA_PSO_REFLECT;
+    opt.restart = GA_PSO_PARTIAL;
+    opt.use_target = 1;
+    opt.target = 1e-6;
+    status = ga_pso_create(&ctx, 2, lo, hi, sphere, NULL, &opt);
+    if (status != GA_PSO_OK) return 1;
+    status = ga_pso_run(ctx, 20000);
+    if (status == GA_PSO_OK || status == GA_PSO_TARGET)
+        status = ga_pso_get_result(ctx, &result, point, 2);
+    ga_pso_destroy(ctx);
+    return status == GA_PSO_OK ? 0 : 1;
+}
+```
+
+## Implementation acceptance
+
+- Test both profiles, both directions, ties, exact endpoints, independent
+  axis widths, single-particle search and dimensions above 40. Compare
+  the MT19937 update order with the [prototype](../tests/pso/study.c).
+- Split budgets inside initialisation, movement and replacement. Check
+  first hits, cancellation, zero budgets, terminal calls, short buffers,
+  allocation overflow, nonfinite values and cleanup under sanitizers.
+- Interleave two swarms and verify the global generator before and after
+  each run. Include the first private built-in words and an MT19937
+  replay, with neither stream depending on the other.
+- Check installed C and C++ clients, shared-library exports, the function
+  inventory, both build systems and existing saved-data regressions.
+  Keep the prototype available for independent comparisons.
+
+Local solver hooks, Elite and Jump, parallel evaluation, multi-swarm
+search and state serialisation are outside this first contract.

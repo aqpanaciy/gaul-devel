@@ -1,9 +1,13 @@
 # Particle swarm optimisation study for 0.1852
 
-## Decision
+## Public API decision
 
-Keep the sequential prototype in [tests/pso](../tests/pso) for further
-evaluation. Defer a public interface. The swarm reached the Sphere target
+The [sequential PSO contract](pso-api.md) specifies the planned 0.1852
+interface. The prototype remains the reference for implementation tests.
+
+## Initial study
+
+The sequential prototype in [tests/pso](../tests/pso) reached the Sphere target
 with fewer median evaluations at 5, 10 and 20 dimensions, but it never
 reached the Rosenbrock target above two dimensions. The study covers two
 functions and one parameter set per algorithm. It cannot establish general
@@ -119,12 +123,9 @@ for larger swarms.
   same integer for evolution. The evaluation callback clamps the trial
   chromosome to the domain and maximizes the negative objective. Identical
   initial points do not imply identical random draws during search.
-* A possible future interface would accept a bounded objective callback
-  with user data, per-axis bounds, evaluation budget, seed, swarm size,
-  inertia, two acceleration factors and velocity cap. Return the best
-  vector, objective, evaluations and first target hit. Before publication
-  specify partial sweeps, invalid bounds, nonfinite scores, cancellation
-  and memory ownership. The prototype exports no library symbols.
+* The [API contract](pso-api.md) defines partial sweeps, invalid bounds,
+  nonfinite scores, cancellation and ownership. The prototype exports
+  no library symbols.
 
 ## Reproduction
 
