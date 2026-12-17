@@ -17,7 +17,8 @@ These milestone requirements are subject to change ;)
  0.1852     |  Move prototypes for all public functions into src/gaul.h
             |  Ant colony optimisation for symmetric TSP instances
             |  with optional bounded 2-opt local search.
-            |  Particle swarm optimisation?
+            |  Evaluate sequential particle swarm optimisation
+            |  against differential evolution (see docs/pso.md).
             |  Integrate stable Merge Sort for population ranking.
             |  Preserve tie order, the partially sorted tail and
             |  evolution trajectories. Keep shuffle sort as a fallback.

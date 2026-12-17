@@ -34,6 +34,10 @@ GAs. See docs/tsp-local.md for exchange budgets and paired results.
 The offline aco_tsplib test checks distance rounding, reference tours
 and a generated 100-city case. See docs/tsp-tsplib.md for the separate
 TSPLIB95 download, checksums and ten-instance comparison.
+For the standalone sequential particle swarm study and the paired
+comparison against GAUL differential evolution, see docs/pso.md.
+The pso_contract and pso_replay tests cover update rules, boundaries,
+best-point retention, deterministic replay and evaluation budgets.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

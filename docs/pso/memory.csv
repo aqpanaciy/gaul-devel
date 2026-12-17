@@ -1,0 +1,17 @@
+function,dim,method,seed,peak_bytes
+sphere,2,pso,0,34152
+sphere,2,de,0,104592
+sphere,5,pso,0,34152
+sphere,5,de,0,107120
+sphere,10,pso,0,34104
+sphere,10,de,0,109672
+sphere,20,pso,0,34104
+sphere,20,de,0,116176
+rosenbrock,2,pso,0,34056
+rosenbrock,2,de,0,104592
+rosenbrock,5,pso,0,34056
+rosenbrock,5,de,0,107120
+rosenbrock,10,pso,0,34104
+rosenbrock,10,de,0,109672
+rosenbrock,20,pso,0,34104
+rosenbrock,20,de,0,116176

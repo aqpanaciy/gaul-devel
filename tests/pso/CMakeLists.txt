@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.20)
+project(GAULSwarmStudy LANGUAGES C CXX)
+include(CTest)
+find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+add_subdirectory(../.. library EXCLUDE_FROM_ALL)
+if(GAUL_OPENMP)
+  message(FATAL_ERROR "The DE comparison requires sequential evaluation")
+endif()
+add_executable(pso_study study.c)
+target_link_libraries(pso_study PRIVATE GAUL::gaul)
+if(WIN32)
+  add_custom_command(TARGET pso_study POST_BUILD COMMAND ${CMAKE_COMMAND} -E
+    copy_if_different "$<TARGET_FILE:gaul>" "$<TARGET_FILE_DIR:pso_study>")
+endif()
+add_test(NAME pso_contract COMMAND pso_study --check)
+add_test(NAME pso_replay COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/compare.py" "$<TARGET_FILE:pso_study>")
+set_tests_properties(pso_contract pso_replay PROPERTIES TIMEOUT 120)
