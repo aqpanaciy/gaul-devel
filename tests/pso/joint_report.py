@@ -13,7 +13,7 @@ from switching import run as control
 from switching_report import rank
 
 
-def verify(r):
+def verify(r, *, budget=200000):
     n, b, d, hit, probes = (int(r[k]) for k in
                            ("evaluations", "block", "dim", "first_hit", "probes"))
     last, error = float(r["initial"]), float(r["error"])
@@ -21,7 +21,7 @@ def verify(r):
     require(len(x) == d and all(-5 <= v <= 5 for v in x), "bounds")
     require(0 <= error <= last and isclose(error, objective(r["function"], x),
             rel_tol=1e-10, abs_tol=1e-14), "score")
-    require(n == 200000 and 0 <= hit <= n and bool(hit) == (error <= TARGET), "budget or hit")
+    require(n == budget and 0 <= hit <= n and bool(hit) == (error <= TARGET), "budget or hit")
     require(int(r["events"]) == int(r["resets"]) <= (n-probes-20)//2000, "restart")
     policy, first = r["method"].split("-")
     expected = first.upper()

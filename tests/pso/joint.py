@@ -20,17 +20,28 @@ def cases():
     return product(DIMS, FUNCTIONS, SEEDS, BLOCKS, VARIANTS)
 
 
-def run(exe, case):
+def checkpoints(exe, case, *, million=False):
     d, f, seed, block, (budget, method, state) = case
     args = [exe, "pso", f, str(d), str(seed), "--long", *map(str, PROFILES["selected"]),
             "reflect", "restart", "global", "collapse", method, str(block), budget, state]
-    line = subprocess.check_output(args, timeout=120, text=True).strip()
-    trace, *fields = line.split(",")
-    require(len(fields) == len(FIELDS), "output format")
-    row = dict(function=f, dim=d, seed=seed, block=block, budget=budget, method=method,
-               state=state, trace=trace.strip(), **dict(zip(FIELDS, fields)))
-    require(int(row["evaluations"]) == 200000, "total budget")
-    return row
+    if million:
+        args.append("--million")
+    lines = subprocess.check_output(args, timeout=120, text=True).splitlines()
+    targets = (200000, 500000, 1000000) if million else (200000,)
+    require(len(lines) == len(targets), "checkpoint count")
+    rows = []
+    for line, target in zip(lines, targets):
+        trace, *fields = line.split(",")
+        require(len(fields) == len(FIELDS), "output format")
+        row = dict(function=f, dim=d, seed=seed, block=block, budget=budget, method=method,
+                   state=state, trace=trace.strip(), **dict(zip(FIELDS, fields)))
+        require(int(row["evaluations"]) == target, "total budget")
+        rows.append(row)
+    return rows
+
+
+def run(exe, case):
+    return checkpoints(exe, case)[0]
 
 
 if __name__ == "__main__":

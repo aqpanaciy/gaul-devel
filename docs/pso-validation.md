@@ -9,6 +9,8 @@ improved hit counts over fixed alternation in those dimensions.
 For an early stopping experiment, try Hill first. It reached the target
 earlier in 84 of the 97 shared successes in 40D. Keep both orders and
 the simpler controls when comparing final quality at a fixed budget.
+The [larger budget study](pso-million.md) continues these comparisons
+to 500,000 and one million calls in 20D and 40D.
 
 ## Target attainment
 

@@ -276,7 +276,8 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     int report = t->calls == BUDGET || t->calls == 100000 || t->calls == LONG_BUDGET;
     double diversity;
     int j;
-    if (t->allocation) report = t->calls == LONG_BUDGET;
+    if (t->allocation) report = t->calls == LONG_BUDGET ||
+        (t->budget > LONG_BUDGET && (t->calls == 500000 || t->calls == t->budget));
     if (sweep % 10 && !report && t->calls != m->first+t->count) return;
     diversity = spread(t, particles);
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
@@ -610,6 +611,14 @@ static void joint_result(trial *t, joint_state *j, double middle)
     j->start = t->best;
 }
 
+/* A checkpoint can end either a swarm sweep or a complete local block.
+ * The swarm path already calls observe. Never interrupt a live solver. */
+static void joint_checkpoint(trial *t, exchange *e)
+{
+    if (t->calls < t->budget && (t->calls == LONG_BUDGET || t->calls == 500000))
+        observe(t, e->particles, e->progress, e->reset);
+}
+
 /* Advance to the next Simplex call or the end of the run. The first
  * swarm phase includes initialisation. Incomplete cycles go to PSO. */
 static void advance_to_simplex(trial *t, exchange *e)
@@ -628,6 +637,7 @@ static void advance_to_simplex(trial *t, exchange *e)
         t->local = HILL_SEARCH;
         refine(t, e->particles, NULL, &j->hill);
         joint_result(t, j, e->before);
+        joint_checkpoint(t, e);
     }
     t->local = SIMPLEX_SEARCH;
 }
@@ -641,6 +651,7 @@ static void joint_exchange(local_context *ctx)
     inject_best(t, e->particles, e->before);
     if (incumbent == e->before) ctx->radius = fmax(1e-10, ctx->radius*0.5);
     joint_result(t, e->joint, e->before);
+    joint_checkpoint(t, e);
     advance_to_simplex(t, e);
     ctx->end = t->calls;
     if (t->calls < t->budget && t->best == incumbent) ctx->end += t->block;
@@ -666,6 +677,7 @@ static void joint_search(trial *t, exchange *e, local_context *simplex)
         } else {
             refine(t, e->particles, NULL, simplex);
             joint_result(t, &j, e->before);
+            joint_checkpoint(t, e);
             advance_to_simplex(t, e);
         }
     }
@@ -991,7 +1003,7 @@ int main(int argc, char **argv)
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
-    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 18)) {
+    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 19)) {
         t.timed = !strcmp(argv[5], "--time");
         if (argc >= 11) {
             const char *policies[] = {"stop", "keep", "reflect", "damp"};
@@ -1030,14 +1042,18 @@ int main(int argc, char **argv)
                 if (!strcmp(argv[14], "hill")) t.local = HILL_SEARCH;
                 if (!strcmp(argv[14], "alternate-s") || !strcmp(argv[14], "alternate-h") ||
                     !strcmp(argv[14], "feedback-s") || !strcmp(argv[14], "feedback-h")) {
-                    CHECK(argc == 16 || argc == 18);
+                    CHECK(argc == 16 || argc >= 18);
                     t.switching = 1;
                     t.learning = argv[14][0] == 'f';
                     t.local = argv[14][strlen(argv[14])-1] == 's' ? SIMPLEX_SEARCH : HILL_SEARCH;
                 }
                 t.block = atoi(argv[15]);
-                if (argc == 18) {
+                if (argc >= 18) {
                     CHECK(t.switching && (t.block == 400 || t.block == 2000));
+                    if (argc == 19) {
+                        CHECK(t.block == 2000 && !strcmp(argv[18], "--million"));
+                        t.budget = 1000000;
+                    }
                     t.allocation = 1;
                     t.adaptive = !strcmp(argv[16], "feedback");
                     CHECK(t.adaptive || !strcmp(argv[16], "fixed"));
@@ -1062,7 +1078,7 @@ int main(int argc, char **argv)
             } else CHECK(t.local || !strcmp(argv[14], "none"));
         }
         if (t.controls) CHECK(t.count == 20 || t.count == 40);
-        if (t.budget == LONG_BUDGET) CHECK(t.cap > 0 && t.cap <= limit);
+        if (t.budget >= LONG_BUDGET) CHECK(t.cap > 0 && t.cap <= limit);
         if (!t.cap) t.cap = DBL_MAX;
     } else CHECK(argc == 5);
     t.best_de = !strcmp(argv[1], "best");
@@ -1103,7 +1119,7 @@ int main(int argc, char **argv)
         return 0;
     }
     CHECK(t.calls == t.budget && t.best == objective(&t, t.point));
-    if (t.budget == LONG_BUDGET) return 0;
+    if (t.budget >= LONG_BUDGET) return 0;
     printf("%.17g,%.17g,%.17g,%.17g,%d,%d,%.3f,%ld,",
            t.start, t.at2000, t.at10000, t.best, t.hit, t.calls, elapsed*1e6, peak_kib());
     for (j = 0; j < t.dim; ++j) printf("%s%.17g", j ? " " : "", t.point[j]);

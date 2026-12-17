@@ -29,6 +29,8 @@ The [joint study](pso-joint.md) combines budget feedback, solver choice
 and Simplex continuation with Rebase.
 The [independent seed validation](pso-validation.md) compares both
 starting orders against matched alternation controls at 10D, 20D and 40D.
+The [larger budget study](pso-million.md) follows the 20D and 40D runs
+to one million evaluations with a checkpoint at 500,000.
 
 ## Results
 
