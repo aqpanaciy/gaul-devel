@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Isolated synchronous global-best swarm and GAUL DE comparison. */
+/* Isolated synchronous swarm and GAUL DE comparison. */
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -15,6 +15,8 @@
 #endif
 
 enum { COUNT = 40, MAX_COUNT = 80, MAX_DIM = 20, BUDGET = 20000, LONG_BUDGET = 200000 };
+enum { GLOBAL_GUIDE, RING_GUIDE, GRID_GUIDE };
+enum { COLLAPSE, SLOW_PROGRESS, NO_PROGRESS };
 enum { STOP, KEEP, REFLECT, DAMP };
 enum { OBSERVE = 1, ADAPT = 2, RESTART = 4 };
 static const double limit = 5.0, vmax = 2.0, target = 1e-6;
@@ -22,6 +24,7 @@ static const double limit = 5.0, vmax = 2.0, target = 1e-6;
 typedef struct {
     int dim, function, seeded, calls, hit, count, timed, recorded, best_de;
     int policy, repairs, budget, controls;
+    int experiment, topology, trigger, local, probes, gains;
     double inertia;
     double c1, c2, cap, clock_start, last, scale[MAX_DIM];
     struct {
@@ -252,6 +255,15 @@ typedef struct {
     double first_error, first_spread, after, previous;
 } monitor;
 
+static int signal_restart(const trial *t, double previous, double diversity)
+{
+    if (t->trigger == SLOW_PROGRESS)
+        return t->best > target && previous-t->best <= 0.01*previous;
+    if (t->trigger == NO_PROGRESS)
+        return t->best > target && t->best == previous;
+    return stalled(previous, t->best, diversity);
+}
+
 static void observe(trial *t, particle *particles, monitor *m, int *reset)
 {
     int sweep = t->calls/t->count - 1;
@@ -262,6 +274,7 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     diversity = spread(t, particles);
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
     if (report) {
+        if (t->experiment) printf("%d,%d,", t->probes, t->gains);
         printf("%d,%.17g,%.17g,%d,%d,%.17g,%.17g,%d,%d,%d,%.17g,%.17g,%.17g,",
                t->calls, t->start, t->best, t->hit, t->repairs, diversity,
                t->inertia, m->events, m->resets, m->first, m->first_error,
@@ -272,7 +285,7 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     if (sweep % 10) return;
     if (t->controls & ADAPT) t->inertia = feedback(diversity);
     if (sweep % 100) return;
-    if (sweep && stalled(m->previous, t->best, diversity)) {
+    if (sweep && signal_restart(t, m->previous, diversity)) {
         if (m->events == 0) {
             m->first = t->calls;
             m->first_error = t->best;
@@ -287,13 +300,73 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     m->previous = t->best;
 }
 
+/* The experiment fixes the selected profile at 20 particles. */
+static int guide_index(const particle *particles, int topology, int i)
+{
+    int neighbours[4], k, best = i;
+    if (topology == RING_GUIDE) {
+        neighbours[0] = (i+19)%20;
+        neighbours[1] = (i+1)%20;
+    } else {
+        /* Four rows of five, with periodic boundaries in both directions. */
+        neighbours[0] = i/5*5 + (i+4)%5;
+        neighbours[1] = i/5*5 + (i+1)%5;
+        neighbours[2] = (i+15)%20;
+        neighbours[3] = (i+5)%20;
+    }
+    for (k = 0; k < (topology == RING_GUIDE ? 2 : 4); ++k) {
+        int n = neighbours[k];
+        if (particles[n].error < particles[best].error) best = n;
+    }
+    return best;
+}
+
+typedef struct {
+    int axis;
+    double step[MAX_DIM];
+} search_state;
+
+/* Replace a whole swarm sweep with paired probes from the same centre.
+ * The next coordinate sees the better of both probes and the incumbent. */
+static void refine(trial *t, particle *particles, search_state *state)
+{
+    double x[MAX_DIM], before = t->best;
+    int i, k, elite = 0;
+    for (i = 1; i < t->count; ++i)
+        if (particles[i].error < particles[elite].error) elite = i;
+    CHECK(particles[elite].error == before);
+    for (k = 0; k < t->count/2; ++k) {
+        int j = state->axis;
+        double centre = t->point[j], old = t->best, step = state->step[j];
+        memcpy(x, t->point, t->dim * sizeof(double));
+        x[j] = bound(centre+step, limit);
+        evaluate(t, x);
+        x[j] = bound(centre-step, limit);
+        evaluate(t, x);
+        t->probes += 2;
+        if (t->best < old) {
+            ++t->gains;
+            state->step[j] = fmin(1.0, 1.2*step);
+        } else state->step[j] = fmax(1e-10, 0.5*step);
+        state->axis = (j+1)%t->dim;
+    }
+    if (t->best < before) {
+        particle *p = &particles[elite];
+        memcpy(p->x, t->point, t->dim * sizeof(double));
+        memset(p->v, 0, t->dim * sizeof(double));
+        remember(p, t->best, t->dim);
+    }
+}
+
 static void swarm(trial *t, ga_mt19937 *rng)
 {
     particle particles[MAX_COUNT];
-    double global[MAX_DIM];
+    double global[MAX_DIM], guides[20][MAX_DIM];
+    search_state state = {0};
     monitor m = {0};
     int reset[MAX_COUNT] = {0};
     int i, j;
+    for (j = 0; j < t->dim; ++j) state.step[j] = 0.1;
     for (i = 0; i < t->count; ++i) {
         particle *p = &particles[i];
         memcpy(p->x, t->initial[i], t->dim * sizeof(double));
@@ -303,10 +376,22 @@ static void swarm(trial *t, ga_mt19937 *rng)
     }
     if (t->controls) observe(t, particles, &m, reset);
     while (t->timed ? t->recorded < 3 : t->calls < t->budget) {
+        if (t->local && (t->calls/t->count)%5 == 0) {
+            refine(t, particles, &state);
+            observe(t, particles, &m, reset);
+            continue;
+        }
         /* Improvements in this sweep only guide the next sweep. */
+        if (t->topology) {
+            for (i = 0; i < t->count; ++i) {
+                int best = guide_index(particles, t->topology, i);
+                memcpy(guides[i], particles[best].personal, t->dim * sizeof(double));
+            }
+        }
         memcpy(global, t->point, t->dim * sizeof(double));
         for (i = 0; i < t->count; ++i) {
             particle *p = &particles[i];
+            const double *guide = t->topology ? guides[i] : global;
             for (j = 0; j < t->dim; ++j) {
                 double r1 = uniform(rng);
                 double r2 = uniform(rng);
@@ -314,7 +399,7 @@ static void swarm(trial *t, ga_mt19937 *rng)
                     /* Reuse the two scheduled draws and the regular evaluation slot. */
                     p->x[j] = limit*(2*r1 - 1);
                     p->v[j] = vmax*(2*r2 - 1);
-                } else move_axis(t, &p->x[j], &p->v[j], p->personal[j], global[j], r1, r2);
+                } else move_axis(t, &p->x[j], &p->v[j], p->personal[j], guide[j], r1, r2);
             }
             if (reset[i]) p->error = DBL_MAX;
             reset[i] = 0;
@@ -372,11 +457,46 @@ static void differential(trial *t, unsigned seed)
     ga_extinction(pop);
 }
 
+static void hybrid_contract(void)
+{
+    trial t = {0};
+    particle sample[20] = {0};
+    search_state state = {0};
+    int i;
+    for (i = 0; i < 20; ++i) sample[i].error = 10;
+    CHECK(guide_index(sample, RING_GUIDE, 0) == 0);
+    sample[19].error = 2;
+    sample[4].error = 3;
+    CHECK(guide_index(sample, RING_GUIDE, 0) == 19);
+    CHECK(guide_index(sample, GRID_GUIDE, 0) == 4);
+    sample[15].error = 1;
+    CHECK(guide_index(sample, GRID_GUIDE, 0) == 15);
+    CHECK(guide_index(sample, RING_GUIDE, 5) == 4);
+    CHECK(guide_index(sample, GRID_GUIDE, 5) == 5);
+    t.trigger = SLOW_PROGRESS;
+    t.best = 0.995;
+    CHECK(signal_restart(&t, 1, 0.1) && !signal_restart(&t, 2, 0));
+    t.trigger = NO_PROGRESS;
+    CHECK(!signal_restart(&t, 1, 0) && signal_restart(&t, t.best, 0.1));
+    t.best = target;
+    CHECK(!signal_restart(&t, target, 0));
+    t.dim = t.count = t.budget = 20;
+    t.best = t.point[0] = 1;
+    sample[15].v[0] = 2;
+    for (i = 0; i < 20; ++i) state.step[i] = 0.5;
+    refine(&t, sample, &state);
+    CHECK(t.calls == 20 && t.probes == 20 && t.gains == 1 && state.axis == 10);
+    CHECK(t.best == 0.25 && sample[15].error == t.best && sample[15].v[0] == 0);
+    CHECK(sample[15].personal[0] == 0.5 && sample[15].x[0] == 0.5);
+    CHECK(state.step[1] == 0.25 && state.step[0] > 0.5);
+}
+
 static void contract(void)
 {
     trial t = {0};
     particle p = {0};
     double x = 4.5, v = 10;
+    hybrid_contract();
     {
         particle sample[8] = {0};
         int reset[8] = {0};
@@ -474,7 +594,7 @@ int main(int argc, char **argv)
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
-    if (argc >= 10 && argc <= 12) {
+    if ((argc >= 10 && argc <= 12) || argc == 15) {
         t.timed = !strcmp(argv[5], "--time");
         if (argc >= 11) {
             const char *policies[] = {"stop", "keep", "reflect", "damp"};
@@ -482,7 +602,7 @@ int main(int argc, char **argv)
             while (t.policy <= DAMP && strcmp(argv[10], policies[t.policy])) ++t.policy;
             CHECK(t.policy <= DAMP && (!t.policy || !strcmp(argv[1], "pso")));
             t.budget = LONG_BUDGET;
-            if (argc == 12) {
+            if (argc >= 12) {
                 CHECK(!strcmp(argv[1], "pso"));
                 t.controls = OBSERVE;
                 if (!strcmp(argv[11], "adaptive")) t.controls |= ADAPT;
@@ -497,6 +617,18 @@ int main(int argc, char **argv)
         t.cap = atof(argv[9]);
         CHECK(t.count >= 6 && t.count <= MAX_COUNT && BUDGET % t.count == 0);
         CHECK(t.c1 > 0 && t.c1 <= 4 && t.c2 > 0 && t.c2 <= 4 && t.cap >= 0);
+        if (argc == 15) {
+            CHECK(t.count == 20 && t.controls == (OBSERVE | RESTART) && t.policy == REFLECT);
+            t.experiment = 1;
+            if (!strcmp(argv[12], "ring")) t.topology = RING_GUIDE;
+            else if (!strcmp(argv[12], "grid")) t.topology = GRID_GUIDE;
+            else CHECK(!strcmp(argv[12], "global"));
+            if (!strcmp(argv[13], "slow")) t.trigger = SLOW_PROGRESS;
+            else if (!strcmp(argv[13], "flat")) t.trigger = NO_PROGRESS;
+            else CHECK(!strcmp(argv[13], "collapse"));
+            t.local = !strcmp(argv[14], "coordinate");
+            CHECK(t.local || !strcmp(argv[14], "none"));
+        }
         if (t.controls) CHECK(t.count == 20 || t.count == 40);
         if (t.budget == LONG_BUDGET) CHECK(t.cap > 0 && t.cap <= limit);
         if (!t.cap) t.cap = DBL_MAX;

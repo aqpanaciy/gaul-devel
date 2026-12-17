@@ -5,6 +5,9 @@ fixed inertia, reflection and a partial restart. Keep the unmodified
 profiles for replay. The particular feedback rule tested here slowed
 early convergence and did not add target hits to the best restart arm.
 
+The [follow-up experiment](pso-hybrid.md) retains the selected restart
+arm as its control and tests topology, stagnation and local refinement.
+
 ## Results on the six earlier functions
 
 Each entry counts hits out of 360 cases at error ≤ 1e-6. The last three
