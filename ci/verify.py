@@ -215,6 +215,11 @@ if args.sanitize:
     run("cmake", "--build", study, "--target", "sort_study", "--parallel", "4")
     run("ctest", "--test-dir", study, "-R", "^sort_contract$", "--no-tests=error",
         "--output-on-failure", "--output-junit", reports / "sort.xml")
+    swarm = out / "pso"
+    run("cmake", "-S", src / "tests/pso", "-B", swarm, *options, "-DGAUL_BUILD_EXAMPLES=OFF")
+    run("cmake", "--build", swarm, "--target", "pso_failures", "pso_study", "--parallel", "4")
+    run("ctest", "--test-dir", swarm, "-R", "^pso_(failures|api_boundaries|api_diversity)$",
+        "--no-tests=error", "--output-on-failure", "--output-junit", reports / "pso.xml")
 if args.sanitize or args.backend == "openmp" or args.backend in mpi_backends:
     survival = out / "survival"
     run("cmake", "-S", src / "tests/survival", "-B", survival, *options,

@@ -34,14 +34,19 @@ order, random draws and partial sweeps. The isolated pso_api_diversity
 test compares both profiles with the prototype. See docs/pso-diversity.md
 for the full replay of 960 archived runs.
 
-To compare
-the Classic MT19937 solver with the 240 archived Sphere and Rosenbrock
-trials on the reference GCC build, run from the source root
+The installed pso_regression client compares minimisation with maximisation
+of the negated objective at every evaluation. The sanitizer job runs the
+isolated pso_failures test for allocation failure and counter overflow,
+plus pso_api_boundaries and pso_api_diversity. See docs/pso-api.md.
+
+To compare the Classic MT19937 solver with the 240 archived Sphere and
+Rosenbrock trials on the reference GCC build, run from the source root
 
   cc -O2 -I"$PREFIX/include" tests/pso/api_replay.c -L"$PREFIX/lib" -lgaul -o "$BUILD/api_replay"
   LD_LIBRARY_PATH="$PREFIX/lib" "$BUILD/api_replay" docs/pso/runs.csv
 
-The replay requires identical floating-point results. See docs/pso-api.md.
+For an Autotools installation, add -lgaul_util after -lgaul. The replay
+requires identical floating-point results. See docs/pso-api.md.
 For the installed ACO solver, the aco_client checks and deterministic
 replay against the standalone study, see docs/aco-api.md.
 For the standalone ant colony and randomized nearest-neighbour study,

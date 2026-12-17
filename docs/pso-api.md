@@ -266,6 +266,41 @@ run. It uses exact comparisons within each build.
 These checks concern live contexts. Recreating a swarm from its seed
 starts a new run. The API does not serialize a paused swarm.
 
+## Contract and regression tests
+
+The installed [pso_regression client](../tests/consumer/pso_regression.c)
+minimises a shifted quadratic on three intervals of different widths.
+A second swarm maximises the negative of that function with the same
+seed. Exercise all eight combinations of profile, generator and boundary
+policy. The two searches must visit identical points on the same build.
+
+The client records the first strictly best point independently, rescores
+each returned vector and checks the counters after every evaluation.
+Each pair must reach a loss of at most 1e-10 within 20,000 calls for
+seed 42 and stay stopped. This is a regression bound for this fixture,
+not a convergence guarantee for other objectives.
+
+The standalone [pso_failures test](../tests/pso/failures.c) compiles
+private copies of the PSO and MT19937 sources. It fails each allocation
+in turn for both generators, checks cleanup and retries creation. It
+also advances the evaluation counter to one below UINT64_MAX. The last
+representable evaluation must succeed. The next evaluation must report
+terminal overflow without calling the objective or changing the best.
+No test hooks are exported by the shared library.
+
+From the source root, run the installed clients and isolated checks
+under Clang with a fresh output directory.
+
+```sh
+CC=clang CXX=clang++ ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 python3 ci/verify.py Debug --sanitize --out build/pso-sanitize
+```
+
+The sanitizer job writes the isolated test results to `reports/pso.xml`
+under the output directory. It includes the fault tests and comparisons
+against the local [boundary](pso-boundaries.md) and
+[restart](pso-diversity.md) studies. For the separate 240-run replay
+against archived GCC results, see [tests/README](../tests/README).
+
 ## Implementation acceptance
 
 - Test both profiles, both directions, ties, exact endpoints, independent
