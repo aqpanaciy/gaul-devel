@@ -47,6 +47,9 @@ These milestone requirements are subject to change ;)
             |  Parallel search heuristics (i.e., Parallel Tabu-search etc.)
             |  Genetic programming example.
             |  ES examples.
+            |  Generalise ACO to directed and sparse graphs for
+            |  tours and constrained paths (see docs/aco-plan.md).
+            |  Run reproducible parallel ACO batches with OpenMP.
 ------------+--------------------------------------------------------
  0.1855     |  Tidy and rationalise S-Lang interface, and provide examples.
             |  Checkpoint files.
