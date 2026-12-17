@@ -5,6 +5,9 @@ dimension. All four screen choices retained the lowest mean rank among
 the six fixed lengths on separate seeds. The 400-call choice is the
 lower edge of the grid. Shorter lengths remain untested here.
 
+The [continuation study](pso-continuation.md) extends the grid down to
+50 calls in 20 and 40 dimensions and tests reuse of the live simplex.
+
 ## Block length at a fixed 20% share
 
 Each cell is the mean rank of final error among the six lengths on

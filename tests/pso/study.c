@@ -15,6 +15,7 @@
 #endif
 
 enum { COUNT = 40, MAX_COUNT = 80, MAX_DIM = 40, BUDGET = 20000, LONG_BUDGET = 200000 };
+enum { FRESH = 1, RESUME, REBASE };
 enum { COORDINATE = 1, SIMPLEX_SEARCH, HILL_SEARCH };
 enum { GLOBAL_GUIDE, RING_GUIDE, GRID_GUIDE };
 enum { COLLAPSE, SLOW_PROGRESS, NO_PROGRESS };
@@ -28,6 +29,7 @@ typedef struct {
     int experiment, topology, trigger, local, probes, gains;
     int block, skipped, improved_blocks, local_hits;
     int allocation, adaptive, ratio;
+    int continuity, starts, overtakes;
     double inertia;
     double c1, c2, cap, clock_start, last, scale[MAX_DIM];
     struct {
@@ -278,6 +280,7 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     diversity = spread(t, particles);
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
     if (report) {
+        if (t->continuity) printf("%d,%d,", t->starts, t->overtakes);
         if (t->block || t->allocation) printf("%d,%d,%d,", t->skipped, t->improved_blocks, t->local_hits);
         if (t->experiment) printf("%d,%d,", t->probes, t->gains);
         printf("%d,%.17g,%.17g,%d,%d,%.17g,%.17g,%d,%d,%d,%.17g,%.17g,%.17g,",
@@ -354,8 +357,48 @@ static void coordinate_search(trial *t, search_state *state)
     }
 }
 
+static void swarm_sweep(trial *t, particle *particles, ga_mt19937 *rng, int *reset)
+{
+    double global[MAX_DIM], guides[20][MAX_DIM];
+    int i, j;
+    /* Improvements in this sweep only guide the next sweep. */
+    if (t->topology) {
+        for (i = 0; i < t->count; ++i) {
+            int best = guide_index(particles, t->topology, i);
+            memcpy(guides[i], particles[best].personal, t->dim * sizeof(double));
+        }
+    }
+    memcpy(global, t->point, t->dim * sizeof(double));
+    for (i = 0; i < t->count; ++i) {
+        particle *p = &particles[i];
+        const double *guide = t->topology ? guides[i] : global;
+        for (j = 0; j < t->dim; ++j) {
+            double r1 = uniform(rng);
+            double r2 = uniform(rng);
+            if (reset[i]) {
+                /* Reuse the two scheduled draws and the regular evaluation slot. */
+                p->x[j] = limit*(2*r1 - 1);
+                p->v[j] = vmax*(2*r2 - 1);
+            } else move_axis(t, &p->x[j], &p->v[j], p->personal[j], guide[j], r1, r2);
+        }
+        if (reset[i]) p->error = DBL_MAX;
+        reset[i] = 0;
+        remember(p, evaluate(t, p->x), t->dim);
+    }
+}
+
+typedef struct {
+    particle *particles;
+    ga_mt19937 *rng;
+    int *reset;
+    monitor *progress;
+    double before;
+} exchange;
+
 typedef struct {
     trial *run;
+    exchange *bridge;
+    double *test_path;
     int end, axis, sign[MAX_DIM], failed[MAX_DIM];
     double step[MAX_DIM], radius;
 } local_context;
@@ -363,6 +406,8 @@ typedef struct {
 /* The GAUL iteration hook lacks userdata. The sequential study runs one
  * solver in each process and never nests calls to the local solvers. */
 static local_context *active_local;
+
+static void exchange_block(local_context *ctx);
 
 static boolean continue_local(int iteration, entity *best)
 {
@@ -386,9 +431,15 @@ static boolean score_local(population *pop, entity *candidate)
         return FALSE;
     }
     for (i = 0; i < t->dim; ++i) x[i] = bound(x[i], limit);
+    if (ctx->test_path) {
+        double *point = ctx->test_path + t->probes*t->dim;
+        if (ctx->bridge) CHECK(memcmp(point, x, t->dim * sizeof(double)) == 0);
+        else memcpy(point, x, t->dim * sizeof(double));
+    }
     candidate->fitness = -evaluate(t, x);
     ++t->probes;
     if (t->best < previous) ++t->gains;
+    if (ctx->bridge && t->calls == ctx->end) exchange_block(ctx);
     if (t->local == HILL_SEARCH) {
         int j = ctx->axis;
         if (t->best < previous) {
@@ -434,8 +485,9 @@ static void gaul_search(trial *t, local_context *ctx)
     start->fitness = -t->best;
     if (t->local == SIMPLEX_SEARCH) {
         ga_population_set_simplex_parameters(pop, t->dim, ctx->radius, NULL, NULL);
-        ga_simplex_double(pop, start, t->block);
-        if (t->best == before) ctx->radius = fmax(1e-10, ctx->radius*0.5);
+        ++t->starts;
+        ga_simplex_double(pop, start, ctx->bridge ? t->budget : t->block);
+        if (!ctx->bridge && t->best == before) ctx->radius = fmax(1e-10, ctx->radius*0.5);
     } else {
         ga_population_set_hillclimbing_parameters(pop, move_allele);
         CHECK(ga_next_ascent_hillclimbing(pop, start, t->block) == t->block);
@@ -445,17 +497,12 @@ static void gaul_search(trial *t, local_context *ctx)
     active_local = NULL;
 }
 
-static void refine(trial *t, particle *particles, search_state *state, local_context *ctx)
+static void inject_best(trial *t, particle *particles, double before)
 {
-    double before = t->best;
-    int i, elite = 0, calls = t->calls, hit = t->hit;
+    int i, elite = 0;
     for (i = 1; i < t->count; ++i)
         if (particles[i].error < particles[elite].error) elite = i;
     CHECK(particles[elite].error == before);
-    if (t->local <= COORDINATE) coordinate_search(t, state);
-    else gaul_search(t, ctx);
-    CHECK(t->calls-calls == (t->block ? t->block : t->count));
-    if (!hit && t->hit) ++t->local_hits;
     if (t->best < before) {
         particle *p = &particles[elite];
         ++t->improved_blocks;
@@ -463,6 +510,46 @@ static void refine(trial *t, particle *particles, search_state *state, local_con
         memset(p->v, 0, t->dim * sizeof(double));
         remember(p, t->best, t->dim);
     }
+}
+
+static void refine(trial *t, particle *particles, search_state *state, local_context *ctx)
+{
+    double before = t->best;
+    int calls = t->calls, hit = t->hit;
+    if (t->local <= COORDINATE) coordinate_search(t, state);
+    else gaul_search(t, ctx);
+    CHECK(t->calls-calls == (t->block ? t->block : t->count));
+    if (!hit && t->hit) ++t->local_hits;
+    inject_best(t, particles, before);
+}
+
+/* Suspend GAUL inside the last evaluation of a block. The callback has
+ * already scored the candidate. Keep the entire solver frame alive while
+ * PSO runs, including pending expansion, contraction or shrink operations. */
+static void exchange_block(local_context *ctx)
+{
+    trial *t = ctx->run;
+    exchange *e = ctx->bridge;
+    double incumbent;
+    int stop;
+    if (t->hit > t->calls-t->block) ++t->local_hits;
+    inject_best(t, e->particles, e->before);
+    if (t->best == e->before) ctx->radius = fmax(1e-10, ctx->radius*0.5);
+    if (t->calls == t->budget) return;
+    observe(t, e->particles, e->progress, e->reset);
+    incumbent = t->best;
+    stop = t->calls + 4*t->block;
+    while (t->calls < stop) {
+        swarm_sweep(t, e->particles, e->rng, e->reset);
+        observe(t, e->particles, e->progress, e->reset);
+    }
+    CHECK(t->calls == stop);
+    if (t->best < incumbent) ++t->overtakes;
+    e->before = t->best;
+    /* Leave the cutoff at the current call to finish and rebuild. */
+    ctx->end = t->calls;
+    if (t->continuity == RESUME || (t->continuity == REBASE && t->best == incumbent))
+        ctx->end += t->block;
 }
 
 /* Compare log error reductions per evaluation in the last two phases.
@@ -479,7 +566,6 @@ static int swarm_blocks(double start, double middle, double end, int blocks)
 static void swarm(trial *t, ga_mt19937 *rng)
 {
     particle particles[MAX_COUNT];
-    double global[MAX_DIM], guides[20][MAX_DIM];
     search_state state = {0};
     monitor m = {0};
     local_context ctx = {0};
@@ -505,6 +591,16 @@ static void swarm(trial *t, ga_mt19937 *rng)
         if (t->local && (t->block ? t->calls == next_local && t->calls+t->block <= t->budget
                                   : (t->calls/t->count)%5 == 0)) {
             double middle = t->best;
+            if (t->continuity) {
+                exchange e = {particles, rng, reset, &m, middle};
+                ctx.bridge = &e;
+                do {
+                    gaul_search(t, &ctx);
+                } while (t->calls < t->budget);
+                ctx.bridge = NULL;
+                observe(t, particles, &m, reset);
+                break;
+            }
             refine(t, particles, &state, &ctx);
             if (t->adaptive) {
                 printf("%d:%.17g:%.17g:%.17g ", blocks, phase_start, middle, t->best);
@@ -521,30 +617,7 @@ static void swarm(trial *t, ga_mt19937 *rng)
             observe(t, particles, &m, reset);
             continue;
         }
-        /* Improvements in this sweep only guide the next sweep. */
-        if (t->topology) {
-            for (i = 0; i < t->count; ++i) {
-                int best = guide_index(particles, t->topology, i);
-                memcpy(guides[i], particles[best].personal, t->dim * sizeof(double));
-            }
-        }
-        memcpy(global, t->point, t->dim * sizeof(double));
-        for (i = 0; i < t->count; ++i) {
-            particle *p = &particles[i];
-            const double *guide = t->topology ? guides[i] : global;
-            for (j = 0; j < t->dim; ++j) {
-                double r1 = uniform(rng);
-                double r2 = uniform(rng);
-                if (reset[i]) {
-                    /* Reuse the two scheduled draws and the regular evaluation slot. */
-                    p->x[j] = limit*(2*r1 - 1);
-                    p->v[j] = vmax*(2*r2 - 1);
-                } else move_axis(t, &p->x[j], &p->v[j], p->personal[j], guide[j], r1, r2);
-            }
-            if (reset[i]) p->error = DBL_MAX;
-            reset[i] = 0;
-            remember(p, evaluate(t, p->x), t->dim);
-        }
+        swarm_sweep(t, particles, rng, reset);
         if (t->allocation && t->calls == t->budget) putchar(',');
         if (t->controls) observe(t, particles, &m, reset);
     }
@@ -636,12 +709,63 @@ static void hybrid_contract(void)
     CHECK(state.step[1] == 0.25 && state.step[0] > 0.5);
 }
 
+/* Compare every scored point with a single uninterrupted GAUL call. */
+static void continuation_contract(void)
+{
+    enum { PROBES = 4000, STEP = 50 };
+    trial t = {0};
+    local_context ctx = {0};
+    particle particles[20] = {0};
+    monitor m = {0};
+    int reset[20] = {0};
+    ga_mt19937 *rng = ga_mt19937_create(60);
+    exchange e = {particles, rng, reset, &m, 0};
+    int i, j;
+    t.dim = 40;
+    t.count = 20;
+    t.function = ROSENBROCK;
+    t.policy = REFLECT;
+    t.local = SIMPLEX_SEARCH;
+    t.inertia = 0.7298;
+    t.c1 = 2;
+    t.c2 = 1;
+    t.cap = limit;
+    t.block = t.budget = PROBES;
+    t.best = objective(&t, t.point);
+    ctx.test_path = malloc(PROBES*t.dim*sizeof(double));
+    CHECK(ctx.test_path && rng);
+    ctx.radius = 0.1;
+    random_seed(60);
+    gaul_search(&t, &ctx);
+    CHECK(t.probes == PROBES);
+
+    t.calls = t.probes = t.hit = t.starts = 0;
+    t.continuity = RESUME;
+    t.block = STEP;
+    t.budget = 5*PROBES - 4*STEP;
+    memset(t.point, 0, sizeof(t.point));
+    t.best = e.before = m.previous = objective(&t, t.point);
+    for (i = 0; i < t.count; ++i) {
+        particles[i].error = DBL_MAX;
+        remember(&particles[i], t.best, t.dim);
+        for (j = 0; j < t.dim; ++j) particles[i].v[j] = uniform(rng);
+    }
+    ctx.radius = 0.1;
+    ctx.bridge = &e;
+    random_seed(60);
+    gaul_search(&t, &ctx);
+    CHECK(t.starts == 1 && t.probes == PROBES && t.calls == t.budget);
+    free(ctx.test_path);
+    ga_mt19937_destroy(rng);
+}
+
 static void contract(void)
 {
     trial t = {0};
     particle p = {0};
     double x = 4.5, v = 10;
     hybrid_contract();
+    continuation_contract();
     {
         particle sample[8] = {0};
         int reset[8] = {0};
@@ -778,12 +902,17 @@ int main(int argc, char **argv)
                 if (!strcmp(argv[14], "hill")) t.local = HILL_SEARCH;
                 t.block = atoi(argv[15]);
                 if (argc == 17) {
-                    t.allocation = 1;
+                    if (!strcmp(argv[16], "fresh")) t.continuity = FRESH;
+                    if (!strcmp(argv[16], "resume")) t.continuity = RESUME;
+                    if (!strcmp(argv[16], "rebase")) t.continuity = REBASE;
+                    t.allocation = !t.continuity;
                     t.adaptive = !strcmp(argv[16], "feedback");
                     if (!strcmp(argv[16], "ten")) t.ratio = 9;
                     if (!strcmp(argv[16], "half")) t.ratio = 1;
-                    CHECK(t.adaptive || t.ratio || !strcmp(argv[16], "fixed"));
-                    if (!strcmp(argv[14], "none")) CHECK(!t.block && !t.adaptive && !t.ratio);
+                    CHECK(t.continuity || t.adaptive || t.ratio || !strcmp(argv[16], "fixed"));
+                    if (t.continuity) CHECK(t.local == SIMPLEX_SEARCH &&
+                        (t.block == 50 || t.block == 100 || t.block == 200 || t.block == 400));
+                    else if (!strcmp(argv[14], "none")) CHECK(!t.block && !t.adaptive && !t.ratio);
                     else CHECK(t.local == SIMPLEX_SEARCH &&
                                (t.block == 400 || t.block == 1000 || t.block == 2000 ||
                                 t.block == 4000 || t.block == 8000 || t.block == 20000));

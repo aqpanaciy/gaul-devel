@@ -50,6 +50,8 @@ The pso_local_search test checks equal objective budgets and replay for
 coordinate search, GAUL Simplex and Hill Climbing. See docs/pso-local.md.
 The pso_allocation test checks fixed and adaptive Simplex schedules at
 up to 40 dimensions. See docs/pso-allocation.md for the full comparison.
+The pso_continuation test checks short Simplex blocks with and without
+state retention. See docs/pso-continuation.md for details.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.
