@@ -111,7 +111,9 @@ static void stream(ga_pso_generator generator, uint32_t seed)
     for (double x : t.points[i]) CHECK(x == unit());
   for (size_t i = 0; i < o.particles; ++i)
     for (size_t j = 0; j < 3; ++j) {
-      double v = 0.2*(2*unit()-1);
+      // The swarm stores velocity as a double before the first sweep.
+      // Round here too, so the addition cannot fuse with the product.
+      const volatile double v = 0.2*(2*unit()-1);
       double next = t.points[i][j]+v;
       CHECK(t.points[i+o.particles][j] == std::max(0.0, std::min(1.0, next)));
     }
