@@ -27,6 +27,8 @@ typedef struct {
 int draw(ga_mt19937 *rng, int bound);
 int nearest(graph g, int n, ga_mt19937 *rng, int u, const int *seen);
 double assess(graph g, int n, const int *path, result *r);
-void genetic(graph g, int n, uint32_t seed, int greedy, result *r, timeline *timing);
+enum crossover { OX, PMX, CX, ERX };
+void genetic(graph g, int n, uint32_t seed, int greedy, enum crossover op,
+             result *r, timeline *timing);
 void permutation_checks(void);
 #endif

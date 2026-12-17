@@ -19,3 +19,6 @@ set_tests_properties(aco_permutations PROPERTIES TIMEOUT 120)
 add_test(NAME aco_timed COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/timed.py" "$<TARGET_FILE:aco_study>")
 set_tests_properties(aco_timed PROPERTIES TIMEOUT 60)
+add_test(NAME aco_crossovers COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/crossovers.py" "$<TARGET_FILE:aco_study>")
+set_tests_properties(aco_crossovers PROPERTIES TIMEOUT 120)

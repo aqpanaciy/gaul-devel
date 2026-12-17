@@ -16,9 +16,29 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def trial(exe, g, optimum, seeds):
+def check_trial(row, g, optimum):
+    valid, first = int(row["valid"]), int(row["first_best"])
+    require(int(row["evaluations"]) == 2048 and 0 <= valid <= 2048, "budget")
+    best = int(row["cost"])
+    if valid:
+        path = list(map(int, row["tour"].split()))
+        require(cost(g, path) == best >= optimum and 1 <= first <= 2048, "invalid tour")
+    else:
+        require(not row["tour"] and best == -1 and first == 0, "infeasible record")
+    previous = float("inf")
+    for limit, field in [(128, "at128"), (512, "at512"), (2048, "cost")]:
+        value = int(row[field])
+        require(value == -1 or value >= optimum, "below optimum")
+        value = float("inf") if value == -1 else value
+        require(value <= previous, "incumbent lost")
+        require(not valid or (value == best) == (first <= limit), "wrong first best")
+        previous = value
+
+
+def trial(exe, g, optimum, seeds, methods=METHODS):
     data = [f"{len(g)} {seeds}"] + [" ".join(map(str, row)) for row in g]
-    output = subprocess.check_output([exe, "--compare"], input="\n".join(data) + "\n",
+    mode = "--compare" if methods == METHODS else "--cross"
+    output = subprocess.check_output([exe, mode], input="\n".join(data) + "\n",
                                      text=True, timeout=180)
     results, times = {}, {}
     for row in csv.DictReader(io.StringIO(output)):
@@ -26,24 +46,9 @@ def trial(exe, g, optimum, seeds):
         require(key not in results, "duplicate trial")
         times[key] = float(row.pop("elapsed_us"))
         require(times[key] >= 0, "negative time")
-        valid, first = int(row["valid"]), int(row["first_best"])
-        require(int(row["evaluations"]) == 2048 and 0 <= valid <= 2048, "budget")
-        best = int(row["cost"])
-        if valid:
-            path = list(map(int, row["tour"].split()))
-            require(cost(g, path) == best >= optimum and 1 <= first <= 2048, "invalid tour")
-        else:
-            require(not row["tour"] and best == -1 and first == 0, "infeasible record")
-        previous = float("inf")
-        for limit, field in [(128, "at128"), (512, "at512"), (2048, "cost")]:
-            value = int(row[field])
-            require(value == -1 or value >= optimum, "below optimum")
-            value = float("inf") if value == -1 else value
-            require(value <= previous, "incumbent lost")
-            require(not valid or (value == best) == (first <= limit), "wrong first best")
-            previous = value
+        check_trial(row, g, optimum)
         results[key] = row
-    require(set(results) == {(s, m) for s in range(seeds) for m in METHODS}, "missing run")
+    require(set(results) == {(s, m) for s in range(seeds) for m in methods}, "missing run")
     return results, times
 
 

@@ -277,9 +277,11 @@ static void contract(void)
     }
 }
 
-static void compare(int timed)
+static void compare(int timed, int extended)
 {
-    const char *names[] = {"aco", "greedy", "ga", "ga_greedy"};
+    const char *names[] = {"aco", "greedy", "ga", "ga_greedy", "pmx", "pmx_greedy",
+                           "cx", "cx_greedy", "erx", "erx_greedy"};
+    int methods = extended ? 10 : 4;
     graph g;
     int n, seeds, seed, i, j, k, repeat = 0;
     CHECK(scanf("%d%d", &n, &seeds) == 2 && n >= 3 && n <= LIMIT && seeds > 0 && seeds <= 30);
@@ -291,8 +293,8 @@ static void compare(int timed)
         puts("seed,method,ms,cost,valid,evaluations,last_us,elapsed_us,tour");
     } else puts("seed,method,at128,at512,cost,valid,evaluations,first_best,elapsed_us,tour");
     for (seed = timed ? -1 : 0; seed < seeds; ++seed) {
-        for (k = 0; k < 4; ++k) {
-            int m = (seed + k + repeat + 4) % 4;
+        for (k = 0; k < methods; ++k) {
+            int m = (seed + k + repeat + methods) % methods;
             result r;
             timeline t = {0};
             double start = seconds(), elapsed;
@@ -303,7 +305,7 @@ static void compare(int timed)
                     CHECK(run_search(g, n, (enum method)m, stream, 100000000,
                                      ANTS, 0.25, &r, &t));
                 else
-                    genetic(g, n, stream, m == 3, &r, &t);
+                    genetic(g, n, stream, m % 2, (enum crossover)((m - 2) / 2), &r, &t);
                 elapsed = seconds() - start;
                 CHECK(t.count == TSP_DEADLINES);
                 if (seed < 0) continue;
@@ -320,7 +322,7 @@ static void compare(int timed)
             if (m < 2) {
                 CHECK(search(g, n, (enum method)m, seed, TRIAL, ANTS, 0.25, &r));
             } else {
-                genetic(g, n, seed, m == 3, &r, NULL);
+                genetic(g, n, seed, m % 2, (enum crossover)((m - 2) / 2), &r, NULL);
             }
             elapsed = seconds() - start;
             CHECK(r.evaluations == TRIAL);
@@ -342,7 +344,11 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc == 2 && (!strcmp(argv[1], "--compare") || !strcmp(argv[1], "--timed"))) {
-        compare(!strcmp(argv[1], "--timed"));
+        compare(!strcmp(argv[1], "--timed"), 0);
+        return 0;
+    }
+    if (argc == 2 && (!strcmp(argv[1], "--cross") || !strcmp(argv[1], "--cross-time"))) {
+        compare(!strcmp(argv[1], "--cross-time"), 1);
         return 0;
     }
     CHECK(argc == 1);

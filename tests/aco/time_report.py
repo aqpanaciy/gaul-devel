@@ -16,11 +16,12 @@ def key(row):
             int(row["seed"]), row["method"])
 
 
-def load(path, reference):
-    with reference.open(encoding="ascii") as f:
+def load(path, reference, methods=METHODS):
+    opener = gzip.open if reference.suffix == ".gz" else open
+    with opener(reference, "rt", encoding="ascii") as f:
         baseline = {key(r): r for r in csv.DictReader(f)}
     graphs = {(fam, n, i): g for fam, n, i, g in instances()}
-    expected = {graph + (seed, m) for graph in graphs for seed in range(30) for m in METHODS}
+    expected = {graph + (seed, m) for graph in graphs for seed in range(30) for m in methods}
     require(set(baseline) == expected, "incomplete evaluation baseline")
     samples = defaultdict(dict)
     with gzip.open(path, "rt", encoding="ascii") as f:
@@ -46,7 +47,8 @@ def load(path, reference):
         # belong to the same deterministic search trajectory.
         prefix = [(count, int(base[field])) for count, field in
                   [(128, "at128"), (512, "at512"), (2048, "cost")]]
-        prefix.append((int(base["first_best"]), int(base["cost"])))
+        if int(base["first_best"]):
+            prefix.append((int(base["first_best"]), int(base["cost"])))
         for ms in BUDGETS:
             rows = samples[k, ms]
             require(len(rows) == 3, "missing repetition")

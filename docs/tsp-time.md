@@ -39,10 +39,9 @@ nearest-neighbour baseline reached the optimum in 269 of 270 trials.
 
 Across the three separate passes, mean gaps at 20 ms ranged from
 5.590% to 5.599% for ACO, 14.647% to 14.657% for the greedy-start GA
-and 26.281% to 26.323% for the random GA. The next comparison should
-vary the crossover while keeping the initialization, mutation,
-budgets and validation unchanged. The results apply to the current
-OX implementation and these instances.
+and 26.281% to 26.323% for the random GA. These results apply to OX
+on these instances. The [crossover study](tsp-crossovers.md) compares
+OX, PMX, CX and ERX under both evaluation and time budgets.
 
 ## What changed
 

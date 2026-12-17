@@ -25,6 +25,8 @@ two permutation GAs on 12 graphs. See docs/tsp-comparison.md for the full
 The aco_timed test checks wall-clock snapshots on two sparse graphs.
 See docs/tsp-time.md for the 1, 5 and 20 ms study. Timing and search
 quality are measurements, not fixed thresholds for passing CTest.
+The aco_crossovers test covers OX, PMX, CX and ERX with both starts
+and both budgets. See docs/tsp-crossovers.md for results and replay.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

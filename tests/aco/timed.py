@@ -12,18 +12,19 @@ from instances import cost, instances
 BUDGETS = (1, 5, 20)
 
 
-def measure(exe, g, optimum, seeds, repeat):
+def measure(exe, g, optimum, seeds, repeat, methods=METHODS):
     data = [f"{len(g)} {seeds}"] + [" ".join(map(str, row)) for row in g] + [str(repeat)]
-    raw = subprocess.check_output([exe, "--timed"], input="\n".join(data) + "\n",
+    mode = "--timed" if methods == METHODS else "--cross-time"
+    raw = subprocess.check_output([exe, mode], input="\n".join(data) + "\n",
                                   text=True, timeout=120)
     results = {}
     for row in csv.DictReader(io.StringIO(raw)):
         key = int(row["seed"]), row["method"], int(row["ms"])
         require(key not in results, "duplicate snapshot")
         results[key] = row
-    require(len(results) == seeds * len(METHODS) * len(BUDGETS), "snapshot count")
+    require(len(results) == seeds * len(methods) * len(BUDGETS), "snapshot count")
     for seed in range(seeds):
-        for method in METHODS:
+        for method in methods:
             previous, valid, attempts, last = float("inf"), 0, 0, 0
             for ms in BUDGETS:
                 row = results[seed, method, ms]
