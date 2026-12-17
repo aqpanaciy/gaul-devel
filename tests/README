@@ -29,6 +29,9 @@ The aco_crossovers test covers OX, PMX, CX and ERX with both starts
 and both budgets. See docs/tsp-crossovers.md for results and replay.
 The aco_local test exercises bounded 2-opt in ACO and the ERX and OX
 GAs. See docs/tsp-local.md for exchange budgets and paired results.
+The offline aco_tsplib test checks distance rounding, reference tours
+and a generated 100-city case. See docs/tsp-tsplib.md for the separate
+TSPLIB95 download, checksums and ten-instance comparison.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

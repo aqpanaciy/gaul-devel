@@ -16,11 +16,12 @@ def key(row):
             int(row["seed"]), row["method"])
 
 
-def load(path, reference, methods=METHODS):
+def load(path, reference, methods=METHODS, graphs=None):
     opener = gzip.open if reference.suffix == ".gz" else open
     with opener(reference, "rt", encoding="ascii") as f:
         baseline = {key(r): r for r in csv.DictReader(f)}
-    graphs = {(fam, n, i): g for fam, n, i, g in instances()}
+    if graphs is None:
+        graphs = {(fam, n, i): g for fam, n, i, g in instances()}
     expected = {graph + (seed, m) for graph in graphs for seed in range(30) for m in methods}
     require(set(baseline) == expected, "incomplete evaluation baseline")
     samples = defaultdict(dict)

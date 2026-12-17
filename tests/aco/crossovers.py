@@ -15,16 +15,20 @@ CROSS = METHODS + ("pmx", "pmx_greedy", "cx", "cx_greedy", "erx", "erx_greedy")
 
 
 def run(args):
-    with Path(__file__).with_name("optima.csv").open() as f:
-        refs = list(csv.DictReader(f))
-    graphs = list(instances())
-    require(len(graphs) == len(refs) == 36, "missing graphs")
+    if args.tsplib:
+        from tsplib_cases import cases
+        graphs, refs = cases(args.tsplib)
+    else:
+        with Path(__file__).with_name("optima.csv").open() as f:
+            refs = list(csv.DictReader(f))
+        graphs = list(instances())
+        require(len(graphs) == len(refs) == 36, "missing graphs")
     cpus = args.cpus or [None]
     require(len(set(cpus)) == len(cpus), "duplicate CPU")
     if args.cpus:
         require(hasattr(os, "sched_setaffinity"), "--cpus requires Linux affinity support")
         require(set(cpus) <= os.sched_getaffinity(0), "unavailable CPU")
-    methods = LOCAL if args.local else CROSS
+    methods = LOCAL if args.local or args.tsplib else CROSS
     seeds = 30 if args.out else 1
 
     def batch(worker, repeat):
@@ -36,7 +40,7 @@ def run(args):
         for (family, n, index, g), ref in zip(graphs, refs):
             if (index + repeat) % len(cpus) != worker:
                 continue
-            if not args.out and (index or n not in (10, 64) or family != "sparse"):
+            if not args.out and not args.tsplib and (index or n not in (10, 64) or family != "sparse"):
                 continue
             optimum = int(ref["optimum"])
             require((family, n, index) == (ref["family"], int(ref["n"]), int(ref["instance"]))
@@ -59,8 +63,11 @@ def run(args):
 
     if args.out:
         args.out.mkdir()
+    phases = [("timed", range(3 if args.out else 1))]
+    if not args.timed_only:
+        phases.insert(0, ("fixed", [-1]))
     with ThreadPoolExecutor(len(cpus)) as pool:
-        for name, rounds in [("fixed", [-1]), ("timed", range(3 if args.out else 1))]:
+        for name, rounds in phases:
             rows = []
             for repeat in rounds:
                 jobs = [pool.submit(batch, i, repeat) for i in range(len(cpus))]
@@ -77,6 +84,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe")
     parser.add_argument("--local", action="store_true", help="compare 2-opt hybrids and controls")
+    parser.add_argument("--tsplib", type=Path, help="run the 2-opt comparison on TSPLIB files")
     parser.add_argument("--out", type=Path, help="new directory for the complete series")
+    parser.add_argument("--timed-only", action="store_true", help="repeat only the timed series")
     parser.add_argument("--cpus", type=int, nargs="+", help="Linux CPU IDs for parallel batches")
     run(parser.parse_args())

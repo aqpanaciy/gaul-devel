@@ -12,8 +12,7 @@ from time_report import aggregate, key, load
 from timed import BUDGETS
 
 
-def fixed_records(path, reference, controls=METHODS):
-    graphs = {(fam, n, i): g for fam, n, i, g in instances()}
+def read_trials(path, graphs):
     records = {}
     with gzip.open(path, "rt", encoding="ascii") as f:
         for row in csv.DictReader(f):
@@ -22,6 +21,12 @@ def fixed_records(path, reference, controls=METHODS):
             check_trial(row, graphs[k[:3]], int(row["optimum"]))
             require(float(row["elapsed_us"]) >= 0, "negative time")
             records[k, 0] = row
+    return records
+
+
+def fixed_records(path, reference, controls=METHODS):
+    graphs = {(fam, n, i): g for fam, n, i, g in instances()}
+    records = read_trials(path, graphs)
     opener = gzip.open if reference.suffix == ".gz" else open
     with opener(reference, "rt", encoding="ascii") as f:
         baseline = {key(r): r for r in csv.DictReader(f) if r["method"] in controls}

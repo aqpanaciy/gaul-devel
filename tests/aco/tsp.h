@@ -3,7 +3,7 @@
 #define GAUL_TSP_STUDY_H
 #include <gaul.h>
 
-enum { LIMIT = 64, POP = 32, TRIAL = 2048 };
+enum { LIMIT = 100, POP = 32, TRIAL = 2048 };
 typedef int graph[LIMIT][LIMIT];
 typedef struct { int path[LIMIT], cost; } tour;
 enum { TSP_DEADLINES = 3 };

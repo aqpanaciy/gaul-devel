@@ -64,7 +64,8 @@ The six methods ran sequentially per graph with rotating order and a
 warm-up seed. Each [deadline](tsp-time.md) selects the middle attempt
 count from three passes. These observations concern the tested synthetic
 graphs and host. Replicate on independent instances before choosing
-an operator for a public API.
+an operator for a public API. The [TSPLIB95 comparison](tsp-tsplib.md)
+repeats these experiments on ten independent benchmark inputs.
 
 ## Protocol
 
