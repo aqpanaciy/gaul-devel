@@ -8,7 +8,7 @@ find_package(Threads REQUIRED)
 set(root "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 add_subdirectory("${root}" library EXCLUDE_FROM_ALL)
 set_source_files_properties("${root}/src/ga_qsort.c" TARGET_DIRECTORY gaul
-  PROPERTIES COMPILE_DEFINITIONS "sort_population=shuffle_population")
+  PROPERTIES HEADER_FILE_ONLY TRUE)
 target_sources(gaul PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/candidate.c")
 add_executable(sort_study study.cpp)
 target_compile_features(sort_study PRIVATE cxx_std_11)

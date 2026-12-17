@@ -144,6 +144,13 @@ if(BUILD_TESTING)
     gaul_program(test_${test} tests/test_${test}.c)
   endforeach()
   add_test(NAME diagnostics COMMAND gaul_diagnostics)
+  # Isolated comparison builds can substitute a different sorting algorithm.
+  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    gaul_program(rank_arrays tests/baseline/sort.c)
+    add_test(NAME rank_arrays COMMAND Python3::Interpreter -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/baseline/check.py" cmake
+      "$<TARGET_FILE:rank_arrays>" --sort-probe)
+  endif()
   if(GAUL_PTHREADS OR GAUL_OPENMP OR GAUL_FORK)
     gaul_program(parallel_check tests/parallel_check.c)
     target_compile_features(parallel_check PRIVATE c_std_11)

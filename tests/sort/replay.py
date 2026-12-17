@@ -1,4 +1,4 @@
-"""Run existing baseline probes against the isolated study library."""
+"""Run existing baseline probes against the study or production library."""
 import argparse
 import hashlib
 import os
@@ -13,6 +13,7 @@ def main():
     parser.add_argument("target", choices=["msvc-x86", "msvc-x64", "mingw-x64", "cmake"])
     parser.add_argument("clients", type=Path, help="build directory from baseline/capture.py")
     parser.add_argument("build", type=Path, help="standalone sort study build directory")
+    parser.add_argument("--production", action="store_true", help="use a normal CMake build directory")
     args = parser.parse_args()
     expected = {}
     manifest = Path(__file__).resolve().parents[1] / "baseline/expected.tsv"
@@ -25,7 +26,7 @@ def main():
         if hashlib.sha256(data.encode()).hexdigest() != expected.pop(key):
             raise ValueError("Mismatch: " + key)
 
-    library = args.build.resolve() / "library"
+    library = args.build.resolve() if args.production else args.build.resolve() / "library"
     env = os.environ.copy()
     with tempfile.TemporaryDirectory() as work:
         if os.name == "nt":
@@ -50,8 +51,12 @@ def main():
                 if duplicates != expected.pop(key + "/duplicates"):
                     raise ValueError("Changed input for " + key)
                 changed += calls != expected.pop(key + "/calls")
-            if not changed or any("/" in key for key in expected):
-                raise ValueError("Missing cases or baseline algorithm still active")
+            if any("/" in key for key in expected):
+                raise ValueError("Missing rank cases")
+            if args.production and changed:
+                raise ValueError("Custom rank call count changed")
+            if not args.production and not changed:
+                raise ValueError("Study candidate did not change rank call counts")
     print(args.target, "rank arrays and both OneMax trajectories match")
 
 

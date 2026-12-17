@@ -7,8 +7,6 @@
 #include <limits.h>
 #include <string.h>
 
-void shuffle_population(population *pop);
-
 typedef struct {
   entity *item;
   population *owner;
@@ -25,6 +23,25 @@ typedef struct {
 static LOCAL enum study_mode mode = AUTO_MODE;
 static LOCAL study_stats stats;
 static LOCAL size_t live_bytes;
+
+/* Compile the production sort here only in the standalone study. Keep
+ * both private paths accessible without exporting testing hooks in GAUL. */
+static void *study_buffer(size_t bytes)
+{
+  void *buffer = mode == FAIL_INTEGRATED ? NULL : malloc(bytes);
+  if (buffer) {
+    ++stats.allocations;
+    live_bytes += bytes;
+    if (live_bytes > stats.peak) stats.peak = live_bytes;
+  }
+  return buffer;
+}
+
+#define sort_population library_sort_population
+#define malloc study_buffer
+#include "../../src/ga_qsort.c"
+#undef malloc
+#undef sort_population
 
 GAULFUNC void study_reset(enum study_mode next)
 {
@@ -77,6 +94,13 @@ void sort_population(population *pop)
   ++stats.sorts;
   if (mode == SHUFFLE) {
     shuffle_population(pop);
+    return;
+  }
+  if (mode == INTEGRATED || mode == FAIL_INTEGRATED) {
+    size_t saved = live_bytes;
+    int sorted = merge_population(pop);
+    live_bytes = saved;
+    if (!sorted) goto fallback;
     return;
   }
   if (n < 2) return;

@@ -5,6 +5,11 @@ For the 0.1852 compatibility checks against 0.1851-0, including native
 layout probes and saved population replay, see docs/baseline-0.1851.md.
 For installed header tests, the API inventory and running old client
 binaries against a replacement library, see docs/public-api.md.
+The rank_arrays CTest checks all 14 original ID permutations, including
+the partial tail, duplicate counts and custom rank call counts. The
+sanitizer job also runs the isolated sort_contract test for allocation
+failure, nested and concurrent calls, and callback order. See
+docs/merge-sort.md for the integrated implementation and timing runs.
 For the isolated comparison of shuffle sort and native qsort, including
 the ordering contract and paired Release runs, see docs/sort-study.md.
 For the four-way comparison including Merge Sort and TimSort, its timing

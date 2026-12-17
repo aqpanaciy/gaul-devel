@@ -44,8 +44,8 @@ def check_tests():
             parallel.update({"pthreads_1", "pthreads_2"})
     print(len(cases), "checks, skipped:", sorted(skipped), flush=True)
     names = {case.get("name") for case in cases}
-    if (len(names) != 52 + len(parallel) or not parallel <= names or skipped != expected
-            or not {"struggle_mpi", "onemax_mt19937"} <= names):
+    if (len(names) != 53 + len(parallel) or not parallel <= names or skipped != expected
+            or not {"struggle_mpi", "onemax_mt19937", "rank_arrays"} <= names):
         raise SystemExit("Unexpected CTest coverage or skips")
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
@@ -207,6 +207,14 @@ run("cmake", "--build", build, "--parallel", "4")
 run("ctest", "--test-dir", build, "-j2", "--output-on-failure", "--no-tests=error",
     "--output-junit", reports / "ctest.xml")
 check_tests()
+if args.sanitize:
+    # Exercise allocation failure and concurrent calls in the isolated
+    # instrumented build, without adding test hooks to the installed ABI.
+    study = out / "sort"
+    run("cmake", "-S", src / "tests/sort", "-B", study, *options)
+    run("cmake", "--build", study, "--target", "sort_study", "--parallel", "4")
+    run("ctest", "--test-dir", study, "-R", "^sort_contract$", "--no-tests=error",
+        "--output-on-failure", "--output-junit", reports / "sort.xml")
 prefix = out / "prefix"
 run("cmake", "--install", build, "--prefix", prefix)
 consumer(package(prefix) if args.package else prefix)

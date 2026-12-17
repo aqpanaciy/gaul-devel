@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -10,19 +11,25 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def rank_fingerprints(lines):
+    result = {}
+    # Preserve the ID contract separately from the cost of the old algorithm.
+    for line in lines:
+        mode, n, keep, levels, duplicates, calls, ids = line.split(" ", 6)
+        key = f"{mode}/{n}/{keep}/{levels}"
+        if key in result or sorted(map(int, ids.split())) != list(range(int(n))):
+            raise ValueError("Invalid rank permutation " + key)
+        result[key] = sha(ids.encode())
+        result[key + "/duplicates"] = duplicates
+        result[key + "/calls"] = calls
+    return result
+
+
 def fingerprints(folder):
     result = {}
     for path in sorted(folder.glob("*.txt")):
         if path.name == "sort.txt":
-            # Preserve the ID contract separately from the cost of the old algorithm.
-            for line in path.read_text().splitlines():
-                mode, n, keep, levels, duplicates, calls, ids = line.split(" ", 6)
-                key = f"{mode}/{n}/{keep}/{levels}"
-                if key in result or sorted(map(int, ids.split())) != list(range(int(n))):
-                    raise ValueError("Invalid rank permutation " + key)
-                result[key] = sha(ids.encode())
-                result[key + "/duplicates"] = duplicates
-                result[key + "/calls"] = calls
+            result.update(rank_fingerprints(path.read_text().splitlines()))
         else:
             result[path.name] = sha(path.read_bytes())
     for name in ("original", "resumed", "verified"):
@@ -64,6 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target")
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--sort-probe", action="store_true", help="run only the rank array client")
     parser.add_argument("--reference", type=Path,
                         help="compare 0.1852 headers against this original 0.1851 capture")
     args = parser.parse_args()
@@ -74,7 +82,14 @@ def main():
             expected[key] = value
     if not expected:
         parser.error("Unknown target " + args.target)
-    actual = fingerprints(args.folder)
+    if args.sort_probe:
+        if args.reference or args.target == "slang":
+            parser.error("Select a rank baseline without header comparison")
+        expected = {key: value for key, value in expected.items() if "/" in key}
+        data = subprocess.check_output([args.folder.resolve()], text=True, timeout=60)
+        actual = rank_fingerprints(data.splitlines())
+    else:
+        actual = fingerprints(args.folder)
     if args.reference:
         if args.target == "slang":
             parser.error("S-Lang trajectories have no header inventory")

@@ -1,4 +1,8 @@
 Changes since release 0.1851-0:
+- Use stable bottom-up Merge Sort for finite built-in fitness rankings
+  when full ordering preserves the original tail. Retain shuffle sort for
+  custom rank callbacks, partial cutoffs, nonfinite fitness and unavailable
+  scratch storage. See docs/merge-sort.md for checks and measurements.
 - Measured an index-based Introsort against shuffle and Merge Sort in
   the isolated experiment. See docs/introsort.md.
 - Extended the isolated comparison to stable Merge Sort and TimSort.
@@ -6,7 +10,7 @@ Changes since release 0.1851-0:
 - Added an isolated comparison of the population shuffle sort with a
   stable ordering built on native qsort. The study is an independent
   implementation of the ROADMAP idea. The original patch was not located.
-  The library still uses shuffle sort. See docs/sort-study.md.
+  See docs/sort-study.md for the original comparison.
 
 Changes since release 0.1850:
 - GAUL 0.1851-0 adds application-owned MT19937 streams, portable binary

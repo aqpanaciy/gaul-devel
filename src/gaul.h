@@ -201,7 +201,9 @@ typedef void    (*GAcrossover)(population *pop, entity *mother, entity *father, 
 /* GAreplace inserts a new entity into the population. */
 typedef void    (*GAreplace)(population *pop, entity *child);
 /* GArank Compare two entities and return 1, 0, or -1, if alpha should rank higher,
- * they should have equal rank, or beta should rank higher. */
+ * they should have equal rank, or beta should rank higher. Population
+ * sorting retains the historical shuffle passes for custom callbacks.
+ * Only ga_rank_fitness selects the built-in stable merge path. */
 typedef int	(*GArank)(population *alphapop, entity *alpha, population *betapop, entity *beta);
 
 /*

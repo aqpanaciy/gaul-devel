@@ -72,7 +72,7 @@ static int nested(population *a, entity *x, population *b, entity *y)
 {
   population *inner = static_cast<population *>(a->data);
   /* Wait until the candidate is active, past the ordered-input preflight. */
-  if (inner && counters().allocations) {
+  if (inner && (counters().allocations || counters().fallbacks)) {
     a->data = nullptr;
     CHECK(ga_population_sort(inner));
   }
@@ -112,6 +112,28 @@ static void check_runs(study_mode mode, GArank rank)
   }
 }
 
+static int record_pair(population *p, entity *a, population *q, entity *b)
+{
+  Order &calls = *static_cast<Order *>(p->data);
+  calls.push_back(a);
+  calls.push_back(b);
+  return low_first(p, a, q, b);
+}
+
+static void check_callback_order()
+{
+  for (int keep : {4, 97}) {
+    Fixture f(97, keep, record_pair);
+    Order baseline, actual;
+    f.pop.data = &baseline;
+    Order expected = f.sorted(SHUFFLE);
+    f.pop.data = &actual;
+    CHECK(f.sorted(INTEGRATED) == expected);
+    CHECK(!baseline.empty() && actual == baseline);
+    CHECK(counters().allocations == 0 && counters().fallbacks == 1);
+  }
+}
+
 static void contract(study_mode mode)
 {
   /* MinGW can put an import thunk in a constant initializer list. GAUL
@@ -119,7 +141,8 @@ static void contract(study_mode mode)
   for (int policy = 0; policy < 3; ++policy) {
     GArank rank = policy == 0 ? ga_rank_fitness : policy == 1 ? rank3 : low_first;
     CHECK((rank == ga_rank_fitness) == (policy == 0));
-    check_runs(mode, rank);
+    bool legacy = mode == INTEGRATED && policy != 0;
+    if (!legacy) check_runs(mode, rank);
     for (int n = 0; n <= 40; ++n) {
       for (int k = 0; k <= n; ++k) {
         Fixture f(n, k, rank);
@@ -151,12 +174,15 @@ static void contract(study_mode mode)
     old = f.sorted(SHUFFLE);
     Fixture large(129, 129, rank);
     Order want = large.sorted(SHUFFLE);
-    CHECK(large.sorted(mode) == want && counters().allocations == 1);
+    CHECK(large.sorted(mode) == want);
+    CHECK(counters().allocations == (legacy ? 0u : 1u));
+    CHECK(counters().fallbacks == (legacy ? 1u : 0u));
     if (mode == INTRO) {
       CHECK(large.sorted(FORCE_HEAP) == want && counters().heaps == 1);
       CHECK(counters().peak == 129*sizeof(int));
     }
-    auto failure = mode == INTRO ? FAIL_INTRO :
+    auto failure = mode == INTEGRATED ? FAIL_INTEGRATED :
+                   mode == INTRO ? FAIL_INTRO :
                    mode == TIM ? FAIL_TIM : mode == MERGE ? FAIL_MERGE : FAIL_ALLOC;
     CHECK(large.sorted(failure) == want && counters().fallbacks == 1);
     for (double bad : {std::numeric_limits<double>::quiet_NaN(), HUGE_VAL, -HUGE_VAL}) {
@@ -165,7 +191,7 @@ static void contract(study_mode mode)
       CHECK(f.sorted(mode) == old && counters().fallbacks == 1);
     }
   }
-  Fixture outer(80, 80, nested), inner(84, 84, low_first);
+  Fixture outer(80, 80, nested), inner(84, 84, mode == INTEGRATED ? ga_rank_fitness : low_first);
   Order expected = outer.sorted(SHUFFLE);
   CHECK(outer.sorted(mode) == expected);
   size_t outer_bytes = counters().peak;
@@ -175,9 +201,9 @@ static void contract(study_mode mode)
   std::copy(inner.ids.begin(), inner.ids.end(), inner.order.begin());
   outer.pop.data = &inner.pop;
   CHECK(outer.sorted(mode) == expected && inner.order == inside);
-  CHECK(counters().allocations == 2);
+  CHECK(counters().allocations == (mode == INTEGRATED ? 1u : 2u));
   CHECK(counters().peak == outer_bytes + inner_bytes);
-  std::thread a(concurrent, mode, rank3), b(concurrent, mode, low_first);
+  std::thread a(concurrent, mode, mode == INTEGRATED ? ga_rank_fitness : rank3), b(concurrent, mode, low_first);
   a.join();
   b.join();
 }
@@ -299,7 +325,7 @@ static uint64_t evolve(int n, int generations, GArank rank, Trace *log)
   return best;
 }
 
-static void measure(int n, int gens, bool custom, bool compare, bool intro = false)
+static void measure(int n, int gens, bool custom, bool compare, bool intro = false, bool integrated = false)
 {
   const bool evolution = gens > 0;
   const int repeat = evolution ? 1 : n == 16 ? 1000 : n == 100 ? 100 : 1;
@@ -307,15 +333,18 @@ static void measure(int n, int gens, bool custom, bool compare, bool intro = fal
   Fixture f(n, n, counted);
   const study_mode original[] = {SHUFFLE, GUARDED, MERGE, TIM};
   const study_mode trial[] = {SHUFFLE, MERGE, INTRO};
-  const auto modes = intro ? trial : original;
-  const int count = intro ? 3 : compare ? 4 : 2;
+  const study_mode library[] = {SHUFFLE, INTEGRATED};
+  const auto modes = integrated ? library : intro ? trial : original;
+  const int count = integrated ? 2 : intro ? 3 : compare ? 4 : 2;
   Trace logs[4];
   study_stats stats[4];
   Order order[4];
   uint64_t best[4] = {};
   for (int i = 0; i < count; ++i) {
+    const bool direct = modes[i] == INTEGRATED && !custom;
     study_reset(modes[i]);
-    if (evolution) best[i] = evolve(n, gens, counted, &logs[i]);
+    f.pop.rank = direct ? ga_rank_fitness : counted;
+    if (evolution) best[i] = evolve(n, gens, f.pop.rank, &logs[i]);
     else {
       f.pop.data = &logs[i];
       order[i] = f.sorted(modes[i]);
@@ -323,6 +352,25 @@ static void measure(int n, int gens, bool custom, bool compare, bool intro = fal
     stats[i] = counters();
     CHECK(logs[0].events == logs[i].events && best[0] == best[i] && order[0] == order[i]);
     CHECK(stats[0].sorts == stats[i].sorts);
+    if (direct) {
+      /* The integrated comparator never calls a callback. Count comparisons
+       * with the equivalent prototype in a separate, untimed pass. */
+      Trace proxy;
+      study_reset(MERGE);
+      if (evolution) {
+        CHECK(evolve(n, gens, counted, &proxy) == best[i]);
+        CHECK(proxy.events == logs[i].events);
+      } else {
+        f.pop.rank = counted;
+        f.pop.data = &proxy;
+        CHECK(f.sorted(MERGE) == order[i]);
+      }
+      logs[i].comparisons = proxy.comparisons;
+    }
+    if (modes[i] == INTEGRATED && custom) {
+      CHECK(stats[i].fallbacks == stats[i].sorts);
+      CHECK(logs[i].comparisons == logs[0].comparisons);
+    }
   }
   f.pop.rank = rank;
   f.pop.data = nullptr;
@@ -346,11 +394,12 @@ static void measure(int n, int gens, bool custom, bool compare, bool intro = fal
       }
       CHECK(counters().sorts == stats[i].sorts * repeat);
       CHECK(counters().allocations == stats[i].allocations * repeat);
+      CHECK(counters().fallbacks == stats[i].fallbacks * repeat);
       CHECK(counters().heaps == stats[i].heaps * repeat);
     }
     if (pair < 0) continue;
     if (compare) {
-      const char *names[] = {"shuffle", "qsort", "merge", "tim", "intro"};
+      const char *names[] = {"shuffle", "qsort", "merge", "tim", "intro", "integrated"};
       for (int i = 0; i < count; ++i) {
         std::printf("%s,%s,%d,%d,%d,%s,%.3f,%llu,%zu,%u,%u,%u",
             evolution ? "evolution" : "sort", custom ? "custom" : "default",
@@ -371,7 +420,8 @@ static void measure(int n, int gens, bool custom, bool compare, bool intro = fal
 int main(int argc, char **argv)
 {
   check_intro();
-  for (auto mode : {GUARDED, MERGE, TIM, INTRO}) {
+  check_callback_order();
+  for (auto mode : {GUARDED, MERGE, TIM, INTRO, INTEGRATED}) {
     contract(mode);
     if (argc != 1) continue;
     Trace a, b;
@@ -385,7 +435,9 @@ int main(int argc, char **argv)
   CHECK(argc == 2);
   const bool recheck = !std::strcmp(argv[1], "--recheck");
   const bool intro = !std::strcmp(argv[1], "--intro");
-  const bool compare = intro || !std::strcmp(argv[1], "--compare") || recheck;
+  const bool repeat_small = !std::strcmp(argv[1], "--integrated-small");
+  const bool integrated = repeat_small || !std::strcmp(argv[1], "--integrated");
+  const bool compare = integrated || intro || !std::strcmp(argv[1], "--compare") || recheck;
   const bool small = !std::strcmp(argv[1], "--small");
   CHECK(compare || small || !std::strcmp(argv[1], "--bench"));
   if (compare)
@@ -394,15 +446,23 @@ int main(int argc, char **argv)
   else
     std::puts("case,rank,n,generations,pair,shuffle_ns,guarded_ns,shuffle_comparisons,"
               "guarded_comparisons,peak_bytes,sorts,allocations,fallbacks");
+  if (repeat_small) {
+    for (bool custom : {false, true}) {
+      measure(16, 3, custom, true, false, true);
+      measure(16, 100, custom, true, false, true);
+      measure(100, 100, custom, true, false, true);
+    }
+    return 0;
+  }
   if (recheck) {
     measure(16, 3, false, true);
     measure(100, 100, false, true);
     return 0;
   }
   if (small || compare)
-    for (bool custom : {false, true}) measure(16, 100, custom, compare, intro);
+    for (bool custom : {false, true}) measure(16, 100, custom, compare, intro, integrated);
   if (!small)
     for (int n : {16, 100, 1000, 10000})
       for (int gens : {0, n == 100 ? 100 : 3})
-        for (bool custom : {false, true}) measure(n, gens, custom, compare, intro);
+        for (bool custom : {false, true}) measure(n, gens, custom, compare, intro, integrated);
 }

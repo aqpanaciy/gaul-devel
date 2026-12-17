@@ -29,16 +29,9 @@
 
 		These functions aren't intended for public use.
 
-		Two versions exist.  (1) The older version uses the
-		quicksort algorithm, but since it is inefficient for
-		small arrays we use a shuffle sort to sort blocks of
-		less than 8 elements.  Unfortunately, platform
-		precision seems to be critical to the final ordering
-		with degenerate fitness scores - resulting in different
-		evolution results on different types of computer, which
-		is unacceptable.  (2) The newer, low-tech, shuffle
-		sort which sucks from a 'fanciness' perspective... but
-		it works.
+                Use stable bottom-up merging for full rankings. Keep the
+                historical shuffle passes when their stopping point
+                matters or a merge buffer is unavailable.
 
  **********************************************************************/
 
@@ -253,22 +246,70 @@ void quicksort_population(population *pop)
 #endif
 
 
-/*
- * New, shuffle sort function.
- * Fairly efficient when much of the population is already in order.
- */
-void sort_population(population *pop)
+/* Copy the left run only. The output cannot catch the unread right run
+ * until the left one is exhausted. Take the left entry on ties. */
+static void merge_runs(population *pop, entity **tmp, size_t start,
+                       size_t mid, size_t end)
+  {
+  entity **a = pop->entity_iarray;
+  size_t left = 0, right = mid, out = start, count = mid-start;
+
+  if (a[mid]->fitness <= a[mid-1]->fitness) return;
+  memcpy(tmp, a+start, count*sizeof(*tmp));
+  while (left < count && right < end)
+    {
+    if (a[right]->fitness > tmp[left]->fitness)
+      a[out++] = a[right++];
+    else
+      a[out++] = tmp[left++];
+    }
+  if (left < count)
+    memcpy(a+out, tmp+left, (count-left)*sizeof(*tmp));
+  }
+
+/* Return FALSE before writing any pointers if shuffle sort is needed.
+ * The initial backward pass fixes one entry. Each subsequent round
+ * closes the interval by two. An earlier cutoff can expose a partial
+ * tail even if all survivors are already in the correct order. */
+static boolean merge_population(population *pop)
+  {
+  entity **a = pop->entity_iarray, **tmp;
+  size_t n, width, i;
+
+  if (pop->size < 2) return TRUE;
+  /* Even an ordered-input check would change custom callback history. */
+  if (pop->rank != ga_rank_fitness || pop->stable_size < (pop->size-1)/2)
+    return FALSE;
+  n = (size_t)pop->size;
+  if (n > (size_t)-1 / sizeof(*tmp)) return FALSE;
+  for (i = 0; i < n; ++i)
+    if (!isfinite(a[i]->fitness)) return FALSE;
+  for (i = 1; i < n; ++i)
+    if (a[i]->fitness > a[i-1]->fitness) break;
+  if (i == n) return TRUE;
+
+  /* The largest left run is the greatest power of two below n.
+   * Use a fallible allocation so the original order survives failure. */
+  for (width = 1; width <= (n-1)/2; width *= 2) {}
+  tmp = malloc(width*sizeof(*tmp));
+  if (!tmp) return FALSE;
+  for (width = 1; width < n; width *= 2)
+    for (i = 0; i < n-width; i += 2*width)
+      {
+      size_t end = i+2*width;
+      merge_runs(pop, tmp, i, i+width, end < n ? end : n);
+      }
+  free(tmp);
+  return TRUE;
+  }
+
+/* Historical bidirectional shuffle sort, including its partial tail. */
+static void shuffle_population(population *pop)
   {
   int		k;		/* Loop variable. */
   int		first=0, last=pop->size-1;	/* Indices into population. */
   entity	**array_of_ptrs=pop->entity_iarray;
   boolean	done=TRUE;	/* Whether shuffle sort is complete. */
-
-  plog(LOG_VERBOSE, "Sorting population with %d members.", pop->size);
-
-#ifdef GA_QSORT_TIME
-  timer_start();
-#endif
 
   if (pop->rank == ga_rank_fitness)
     {
@@ -371,17 +412,26 @@ void sort_population(population *pop)
       }
     }
 
+  }
+
+void sort_population(population *pop)
+  {
+  plog(LOG_VERBOSE, "Sorting population with %d members.", pop->size);
+
+#ifdef GA_QSORT_TIME
+  timer_start();
+#endif
+
+  if (!merge_population(pop)) shuffle_population(pop);
+
 #if GA_QSORT_DEBUG>1
-/* Check that the population is correctly sorted. */
-  printf("rank 0 id %d fitness %f.\n", ga_get_entity_id_from_rank(pop, 0), array_of_ptrs[0]->fitness);
-  for (k = 1 ; k < pop->stable_size ; k++)
-    {
-    printf("rank %d id %d fitness %f.\n", k, ga_get_entity_id_from_rank(pop, k), array_of_ptrs[k]->fitness);
-    if ( pop->rank(pop, array_of_ptrs[k-1]->fitness, pop, array_of_ptrs[k]->fitness) < 0 )
-      {
+  {
+  int k;
+  for (k = 1; k < pop->stable_size && k < pop->size; ++k)
+    if (pop->rank == ga_rank_fitness &&
+        pop->entity_iarray[k]->fitness > pop->entity_iarray[k-1]->fitness)
       plog(LOG_WARNING, "Population is incorrectly ordered.");
-      }
-    }
+  }
 #endif
 
 #ifdef GA_QSORT_TIME
