@@ -19,6 +19,9 @@ depth exhaustion and heap usage, see docs/introsort.md.
 For the standalone ant colony and randomized nearest-neighbour study,
 see docs/aco.md. The aco_contract and aco_replay tests check edge cases,
 the exact tour optimum and deterministic replay over seeds 0 through 29.
+The aco_permutations test compares ACO, randomized nearest neighbour and
+two permutation GAs on 12 graphs. See docs/tsp-comparison.md for the full
+36-instance run, exact reference cycles and per-seed measurements.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

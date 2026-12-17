@@ -1,5 +1,9 @@
 # Ant colony optimisation study for 0.1852
 
+The [extended comparison](tsp-comparison.md) covers 36 additional graphs,
+two permutation GAs and a larger evaluation budget. The measurements below
+describe the original ten-vertex fixture only.
+
 Keep the sequential prototype in [tests/aco](../tests/aco). Both methods
 found the optimum on all 30 seeds. The randomized nearest-neighbour
 baseline needed fewer evaluations to get there on this instance.
@@ -87,12 +91,11 @@ deposits, evaporation endpoints, invalid parameters and a partial batch.
 The study stores dense costs and trails, a batch of paths and linear
 scratch space. For n vertices and m ants this takes O(n² + mn) space
 and O(mn²) work per batch. With four-byte integers and eight-byte doubles
-the two matrices here occupy 1,200 bytes. The fixed arrays are sized for
-this experiment only.
+the active part of the two matrices here occupies 1,200 bytes. The extended
+runner reserves space for up to 64 vertices (49,152 bytes for both matrices).
 
-Before proposing a reusable interface, compare several instance sizes,
-sparse graphs and metric distances, and a permutation GA on equal budgets.
-Specify ownership of graph storage, handling of infeasible tours, directed
+Before proposing a reusable interface, specify ownership of graph
+storage, handling of infeasible tours, directed
 edges, memory limits and stream selection. Keep the existing GAUL default
 generator unchanged. The TSP comparison is a possible extension to the
 0.1853 benchmark suite.
