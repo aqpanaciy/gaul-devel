@@ -1,4 +1,7 @@
 Changes since release 0.1851-0:
+- Add sequential particle swarm optimisation with independent random
+  streams, resumable evaluation budgets and optional partial restarts.
+  See docs/pso-api.md.
 - Add ga_aco_tsp and ga_aco_tsp_defaults for sequential ant colony
   optimisation on symmetric graphs. Support missing edges, private
   MT19937 streams and optional bounded 2-opt. See docs/aco-api.md.

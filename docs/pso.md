@@ -2,7 +2,7 @@
 
 ## Public API decision
 
-The [sequential PSO contract](pso-api.md) specifies the planned 0.1852
+The [sequential PSO contract](pso-api.md) describes the 0.1852
 interface. The prototype remains the reference for implementation tests.
 
 ## Initial study

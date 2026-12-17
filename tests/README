@@ -16,6 +16,15 @@ For the four-way comparison including Merge Sort and TimSort, its timing
 criteria and replay instructions, see docs/sort-comparison.md.
 For the separate Introsort trial against shuffle and Merge Sort, including
 depth exhaustion and heap usage, see docs/introsort.md.
+The installed pso_client tests partial passes, cancellation, private
+random streams, restarts, invalid inputs and terminal status. To compare
+the Classic MT19937 solver with the 240 archived Sphere and Rosenbrock
+trials on the reference GCC build, run from the source root
+
+  cc -O2 -I"$PREFIX/include" tests/pso/api_replay.c -L"$PREFIX/lib" -lgaul -o "$BUILD/api_replay"
+  LD_LIBRARY_PATH="$PREFIX/lib" "$BUILD/api_replay" docs/pso/runs.csv
+
+The replay requires identical floating-point results. See docs/pso-api.md.
 For the installed ACO solver, the aco_client checks and deterministic
 replay against the standalone study, see docs/aco-api.md.
 For the standalone ant colony and randomized nearest-neighbour study,

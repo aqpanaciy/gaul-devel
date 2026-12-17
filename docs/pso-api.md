@@ -2,17 +2,16 @@
 
 ## Scope and status
 
-Step PSO 8.1 defines the public contract for a bounded, single-objective
-search on real vectors. The declarations below are a design for the
-implementation steps. They are not yet installed or exported. The
-[study](pso.md) and its archived outputs remain the experimental reference.
+GAUL 0.1852 provides a bounded, single-objective search on real vectors.
+The [sequential kernel](../src/ga_pso.c) implements the step 8.1 contract.
+The [study](pso.md) and its archived outputs remain the experimental reference.
 
 Use a separate opaque context per swarm. The caller supplies the objective
 directly, without a population, chromosomes or a fitness sign conversion.
-The public declarations will live in `src/gaul.h` with C linkage and
+The public declarations live in `src/gaul.h` with C linkage and
 link through `GAUL::gaul`. Existing GAUL types and save formats stay intact.
 
-## Proposed declarations
+## Public declarations
 
 ```c
 typedef struct ga_pso_context ga_pso_context;
@@ -201,7 +200,7 @@ Keep the frozen guide. Count a restart on the first replacement evaluated
 in that sweep and count each replacement evaluation separately. Pending
 work consumes no budget. Do not reselect on resume.
 
-## Example client for the planned API
+## Example client
 
 ```c
 #include <gaul.h>

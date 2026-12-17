@@ -58,8 +58,11 @@ def compare_headers(target, reference, candidate, expected, actual):
         if key == exports:
             suffix = "" if windows else " T"
             lines.extend(name + suffix for name in ("ga_aco_tsp", "ga_aco_tsp_defaults"))
+            lines.extend("ga_pso_" + name + suffix for name in
+                         ("defaults", "create", "destroy", "step", "run", "get_result"))
         if key == "layout.txt":
             lines.extend(Path(__file__).with_name("aco-layout.txt").read_text().splitlines())
+            lines.extend(Path(__file__).with_name("pso-layout.txt").read_text().splitlines())
         if key == "declarations.txt":
             # The baseline captures use non-MPI builds.
             mpi = re.compile(r"\bga_population_(send_by_mask|send_every|append_receive|"
@@ -74,7 +77,8 @@ def compare_headers(target, reference, candidate, expected, actual):
             elif windows:
                 prefix = "__attribute__((dllimport)) "
             aco = Path(__file__).with_name("aco-declarations.txt").read_text()
-            lines.extend(aco.replace("GAULFUNC ", prefix).splitlines())
+            pso = Path(__file__).with_name("pso-declarations.txt").read_text()
+            lines.extend((aco + pso).replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
         expected[key] = Counter(lines)

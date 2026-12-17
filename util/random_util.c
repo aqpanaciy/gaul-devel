@@ -101,14 +101,7 @@
 #include "gaul/random_util.h"
 #include <stdint.h>
 
-/*
- * PRNG constants.  Don't mess with these values willie-nillie.
- */
-#define RANDOM_MM_ALPHA	55
-#define RANDOM_MM_BETA	24
-#define RANDOM_LC_ALPHA	3
-#define RANDOM_LC_BETA	257
-#define RANDOM_LC_GAMMA	RANDOM_RAND_MAX
+#include "random_stream.h"
 
 static random_state	current_state;
 static boolean		is_initialised=FALSE;
@@ -152,12 +145,7 @@ GAULFUNC unsigned int random_rand(void)
     ready = is_initialised;
     if (ready)
       {
-      val = (current_state.v[current_state.j]+current_state.v[current_state.k])
-            & RANDOM_RAND_MAX;
-      current_state.x = (current_state.x+1) % RANDOM_NUM_STATE_VALS;
-      current_state.j = (current_state.j+1) % RANDOM_NUM_STATE_VALS;
-      current_state.k = (current_state.k+1) % RANDOM_NUM_STATE_VALS;
-      current_state.v[current_state.x] = val;
+      val = gaul_stream_next(&current_state);
       }
     }
   STATE_END;
@@ -179,17 +167,8 @@ GAULFUNC unsigned int random_rand(void)
 
 GAULFUNC void random_seed(const unsigned int seed)
   { 
-  int	i; 
-
   random_state state;
-  state.v[0]=(seed & RANDOM_RAND_MAX);
-
-  for(i=1; i<RANDOM_NUM_STATE_VALS; i++)
-    state.v[i] = (RANDOM_LC_ALPHA * state.v[i-1] + RANDOM_LC_BETA) & RANDOM_RAND_MAX;
-
-  state.j = 0;
-  state.k = RANDOM_MM_ALPHA-RANDOM_MM_BETA;
-  state.x = RANDOM_MM_ALPHA;
+  gaul_stream_seed(&state, seed);
   random_set_state(state);
   } 
 

@@ -235,7 +235,7 @@ target_vendor = @target_vendor@
 
 # require automake 1.4
 AUTOMAKE_OPTIONS = 1.4
-EXTRA_DIST = gaul/gaul_config.h.in
+EXTRA_DIST = gaul/gaul_config.h.in random_stream.h
 lib_LTLIBRARIES = libgaul_util.la \
 	libnn_util.la
 

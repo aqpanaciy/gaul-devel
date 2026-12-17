@@ -38,6 +38,7 @@ noinst_HEADERS = ga_select_sus.h
 
 libgaul_la_SOURCES = \
     ga_aco.c \
+    ga_pso.c \
     ga_bitstring.c \
     ga_chromo.c \
     ga_climbing.c \

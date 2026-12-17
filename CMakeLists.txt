@@ -52,7 +52,7 @@ configure_file(cmake/gaul_config.h.in "${generated}/gaul/gaul_config.h" @ONLY)
 
 # One shared library, matching the layout of the Visual Studio solution.
 add_library(gaul SHARED
-  src/ga_aco.c src/ga_bitstring.c src/ga_chromo.c src/ga_climbing.c src/ga_compare.c
+  src/ga_aco.c src/ga_pso.c src/ga_bitstring.c src/ga_chromo.c src/ga_climbing.c src/ga_compare.c
   src/ga_core.c src/ga_crossover.c src/ga_de.c src/ga_deterministiccrowding.c
   src/ga_gradient.c src/ga_intrinsics.c src/ga_io.c src/ga_mutate.c
   src/ga_optim.c src/ga_qsort.c src/ga_randomsearch.c src/ga_rank.c

@@ -3,6 +3,9 @@
 
 int main()
 {
+  ga_pso_options swarm;
+  if (ga_pso_defaults(&swarm, GA_PSO_SELECTED) != GA_PSO_OK ||
+      swarm.particles != 20 || swarm.direction != GA_PSO_MINIMIZE) return 1;
   const int weights[] = {0, 3, 5, 3, 0, 4, 5, 4, 0};
   int tour[3];
   ga_aco_tsp_options options;
