@@ -60,6 +60,9 @@ The pso_validation test checks both starting orders and the matching
 fixed controls at the new seed limits. See docs/pso-validation.md.
 The pso_million test checks uninterrupted trajectories at 200,000,
 500,000 and 1,000,000 calls. See docs/pso-million.md.
+The pso_geometry test exercises adaptive Hill proposals on the rotated
+ellipsoid, including covariance updates and step control. See
+docs/pso-geometry.md.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

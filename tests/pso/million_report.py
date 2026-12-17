@@ -33,6 +33,12 @@ def check(rows, ref):
         # contraction and D shrink evaluations. At least one was charged.
         require(first["state"] == "rebase" and ":S:" in first["trace"]
                 and 0 < extra <= 2*int(first["dim"])+1, "unexpected skipped requests")
+    check_trajectory(rows, ref)
+    return bool(extra)
+
+
+def check_trajectory(rows, ref):
+    require(len(rows) == len(BUDGETS), "missing checkpoint")
     cumulative = []
     previous = None
     final_hit = int(rows[-1]["first_hit"])
@@ -49,7 +55,6 @@ def check(rows, ref):
         cumulative.extend(segment)
         verify(dict(r, trace=" ".join(cumulative)), budget=n)
         previous = r
-    return bool(extra)
 
 
 def load(folder, archive, functions=FUNCTIONS):

@@ -31,6 +31,8 @@ The [independent seed validation](pso-validation.md) compares both
 starting orders against matched alternation controls at 10D, 20D and 40D.
 The [larger budget study](pso-million.md) follows the 20D and 40D runs
 to one million evaluations with a checkpoint at 500,000.
+The [search direction study](pso-geometry.md) tests Hill proposals with
+adaptive covariance and step scaling on the rotated ellipsoid.
 
 ## Results
 

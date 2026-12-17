@@ -23,8 +23,11 @@ enum { STOP, KEEP, REFLECT, DAMP };
 enum { OBSERVE = 1, ADAPT = 2, RESTART = 4 };
 static const double limit = 5.0, vmax = 2.0, target = 1e-6;
 
+typedef struct geometry_state geometry;
+
 typedef struct {
     int dim, function, seeded, calls, hit, count, timed, recorded, best_de;
+    geometry *shape;
     int policy, repairs, budget, controls;
     int experiment, topology, trigger, local, probes, gains;
     int block, skipped, improved_blocks, local_hits;
@@ -91,6 +94,8 @@ static double uniform(ga_mt19937 *rng)
     CHECK(ga_mt19937_uniform(rng, &x));
     return x;
 }
+
+#include "geometry.h"
 
 enum { SPHERE, ROSENBROCK, RASTRIGIN, ACKLEY, ELLIPSOID, SHIFTED, NEAR_BOX, FACE };
 static const int deadlines[] = {1, 5, 20};
@@ -283,6 +288,7 @@ static void observe(trial *t, particle *particles, monitor *m, int *reset)
     if (m->first && t->calls == m->first+t->count) m->after = diversity;
     if (report) {
         if (t->switching) putchar(',');
+        if (t->shape) geometry_report(t->shape);
         if (t->continuity) printf("%d,%d,", t->starts, t->overtakes);
         if (t->block || t->allocation) printf("%d,%d,%d,", t->skipped, t->improved_blocks, t->local_hits);
         if (t->experiment) printf("%d,%d,", t->probes, t->gains);
@@ -448,7 +454,9 @@ static boolean score_local(population *pop, entity *candidate)
         if (t->joint) joint_exchange(ctx);
         else exchange_block(ctx);
     }
-    if (t->local == HILL_SEARCH) {
+    if (t->local == HILL_SEARCH && t->shape) {
+        geometry_score(t->shape, x, t->best < previous);
+    } else if (t->local == HILL_SEARCH) {
         int j = ctx->axis;
         if (t->best < previous) {
             ctx->failed[j] = 0;
@@ -470,6 +478,10 @@ static boolean move_allele(population *pop, entity *parent, entity *child,
     local_context *ctx = ga_population_get_data(pop);
     double *x = child->chromosome[0];
     CHECK(chromosome == 0 && axis >= 0 && axis < ctx->run->dim);
+    if (ctx->run->shape) {
+        geometry_propose(ctx->run->shape, parent->chromosome[0], x);
+        return TRUE;
+    }
     ctx->axis = axis;
     memcpy(x, parent->chromosome[0], ctx->run->dim * sizeof(double));
     x[axis] += ctx->sign[axis]*ctx->step[axis];
@@ -905,6 +917,7 @@ static void contract(void)
     particle p = {0};
     double x = 4.5, v = 10;
     hybrid_contract();
+    geometry_contract();
     continuation_contract();
     {
         particle sample[8] = {0};
@@ -992,7 +1005,8 @@ int main(int argc, char **argv)
 {
     trial t = {0};
     ga_mt19937 *rng;
-    int i, j, seed;
+    geometry shape = {0};
+    int i, j, seed, mode = 0;
     double start, elapsed;
     if (argc == 2 && !strcmp(argv[1], "--check")) {
         contract();
@@ -1003,7 +1017,7 @@ int main(int argc, char **argv)
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
-    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 19)) {
+    if ((argc >= 10 && argc <= 12) || (argc >= 15 && argc <= 20)) {
         t.timed = !strcmp(argv[5], "--time");
         if (argc >= 11) {
             const char *policies[] = {"stop", "keep", "reflect", "damp"};
@@ -1050,7 +1064,7 @@ int main(int argc, char **argv)
                 t.block = atoi(argv[15]);
                 if (argc >= 18) {
                     CHECK(t.switching && (t.block == 400 || t.block == 2000));
-                    if (argc == 19) {
+                    if (argc >= 19) {
                         CHECK(t.block == 2000 && !strcmp(argv[18], "--million"));
                         t.budget = 1000000;
                     }
@@ -1059,6 +1073,14 @@ int main(int argc, char **argv)
                     CHECK(t.adaptive || !strcmp(argv[16], "fixed"));
                     t.joint = !strcmp(argv[17], "rebase") ? REBASE : FRESH;
                     CHECK(t.joint == REBASE || !strcmp(argv[17], "fresh"));
+                    if (argc == 20) {
+                        const char *names[] = {"", "isotropic", "diagonal", "direction",
+                                               "full", "scheduled"};
+                        CHECK(t.learning && t.adaptive && t.joint == REBASE);
+                        for (mode = ISOTROPIC; mode <= SCHEDULED; ++mode)
+                            if (!strcmp(argv[19], names[mode])) break;
+                        CHECK(mode <= SCHEDULED);
+                    }
                 } else if (argc == 17) {
                     if (!strcmp(argv[16], "fresh")) t.continuity = FRESH;
                     if (!strcmp(argv[16], "resume")) t.continuity = RESUME;
@@ -1094,6 +1116,10 @@ int main(int argc, char **argv)
     CHECK(t.dim >= 2 && t.dim <= MAX_DIM && seed >= 0 && seed <= 129);
     t.best = DBL_MAX;
     prepare(&t);
+    if (mode) {
+        geometry_init(&shape, t.dim, mode, seed);
+        t.shape = &shape;
+    }
     start = t.clock_start = seconds();
     if (t.local == SIMPLEX_SEARCH || t.switching) random_seed(seed);
     rng = ga_mt19937_create(seed);
@@ -1103,6 +1129,7 @@ int main(int argc, char **argv)
             t.initial[i][j] = limit*(2*uniform(rng) - 1);
     if (!strcmp(argv[1], "pso")) swarm(&t, rng);
     else differential(&t, seed);
+    if (t.shape) ga_mt19937_destroy(shape.rng);
     ga_mt19937_destroy(rng);
     elapsed = seconds() - start;
     if (t.timed) {

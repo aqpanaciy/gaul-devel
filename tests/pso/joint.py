@@ -20,21 +20,27 @@ def cases():
     return product(DIMS, FUNCTIONS, SEEDS, BLOCKS, VARIANTS)
 
 
-def checkpoints(exe, case, *, million=False):
+def checkpoints(exe, case, *, million=False, shape=None):
     d, f, seed, block, (budget, method, state) = case
     args = [exe, "pso", f, str(d), str(seed), "--long", *map(str, PROFILES["selected"]),
             "reflect", "restart", "global", "collapse", method, str(block), budget, state]
     if million:
         args.append("--million")
+    columns = FIELDS
+    if shape:
+        args.append(shape)
+        columns = ["attempts", "accepted", "sigma", "effective_rank", "off_diagonal"] + FIELDS
     lines = subprocess.check_output(args, timeout=120, text=True).splitlines()
     targets = (200000, 500000, 1000000) if million else (200000,)
     require(len(lines) == len(targets), "checkpoint count")
     rows = []
     for line, target in zip(lines, targets):
         trace, *fields = line.split(",")
-        require(len(fields) == len(FIELDS), "output format")
+        require(len(fields) == len(columns), "output format")
         row = dict(function=f, dim=d, seed=seed, block=block, budget=budget, method=method,
-                   state=state, trace=trace.strip(), **dict(zip(FIELDS, fields)))
+                   state=state, trace=trace.strip(), **dict(zip(columns, fields)))
+        if shape:
+            row["shape"] = shape
         require(int(row["evaluations"]) == target, "total budget")
         rows.append(row)
     return rows

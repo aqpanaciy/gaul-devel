@@ -80,6 +80,8 @@ sum of squares into two equal groups of axes. Weights range from 1 to
 with weights below 1,000 exceeded 99.9% at 1M. A useful next experiment
 would adapt search directions and step scales to the observed geometry.
 This diagnostic does not establish which operator caused the imbalance.
+The [search direction study](pso-geometry.md) follows up with
+isotropic, diagonal and full covariance proposals.
 
 ## All six functions
 
