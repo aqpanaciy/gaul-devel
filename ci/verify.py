@@ -55,8 +55,9 @@ def check_tests():
             parallel.update({"pthreads_1", "pthreads_2"})
     print(len(cases), "checks, skipped:", sorted(skipped), flush=True)
     names = {case.get("name") for case in cases}
-    if (len(names) != 55 + len(parallel) or not parallel <= names or skipped != expected
-            or not {"struggle_mpi", "onemax_mt19937", "pso_sphere", "pso_fit", "rank_arrays"} <= names):
+    if (len(names) != 56 + len(parallel) or not parallel <= names or skipped != expected
+            or not {"struggle_mpi", "onemax_mt19937", "pso_sphere", "pso_fit",
+                    "rank_arrays", "polynomial_bounds"} <= names):
         raise SystemExit("Unexpected CTest coverage or skips")
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())

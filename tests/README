@@ -433,9 +433,11 @@ pso_fit                                   Repeat the fit twice. Check the pause
                                           five samples. Require identical output.
 royalroad, royalroad_bitstring,           Final score and highest level.
 royalroad_ss, royalroad_mutation_prob_demo
-polynomial_ga, polynomial_moga,           Finite final fitness.
-polynomial_simplex, polynomial_sd,
-polynomial_de, polynomial_sa
+polynomial_bounds                        Periodic repair across multiple widths.
+polynomial_ga, polynomial_moga,           Check [0,2] before every evaluation
+polynomial_sa                            and require finite final fitness.
+polynomial_simplex, polynomial_sd,        Finite final fitness.
+polynomial_de
 fitting, fitting_simplex, fitting_sd      Six stdin pairs (x, x+0.1) for
                                           x=0,0.1,...,0.5. Finite final fitness.
 pingpong, pingpong9                       Permutation of 25 or 9 players.

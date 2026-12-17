@@ -111,7 +111,7 @@ mixed_SOURCES = mixed.c
 struggle_cpp_SOURCES = struggle_cpp.cpp
 
 noinst_HEADERS = \
-	example_limits.h goldberg1.h goldberg2.h pingpong.h wildfire.h
+	example_limits.h goldberg1.h goldberg2.h pingpong.h polynomial_bounds.h wildfire.h
 
 EXTRA_DIST = \
 	chromostubs.c \

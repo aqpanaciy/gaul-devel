@@ -21,6 +21,13 @@ goldberg{1,2}	Ports of the examples from Goldberg's book.
 
 dejong		Port of DeJong's GA test suite.
 
+polynomial_ga, polynomial_moga, polynomial_sa
+                Each of the four coefficients lies in [0,2]. Set both
+                allele bounds before seeding. Gaussian drift wraps once,
+                so polynomial_bounds.h finishes any longer jumps using
+                the same period. Check every candidate before raising
+                residuals to powers. Both endpoints are valid.
+
 royalroad	Port of Holland's royal road problem.
 
 struggle*	A set of fairly lean examples, showing how little

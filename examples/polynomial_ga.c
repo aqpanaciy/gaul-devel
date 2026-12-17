@@ -34,6 +34,7 @@
  **********************************************************************/
 
 #include "gaul.h"
+#include "polynomial_bounds.h"
 
 
 /**********************************************************************
@@ -48,6 +49,7 @@ boolean polynomial_score(population *pop, entity *entity)
   {
   double		A, B, C, D;	/* Parameters. */
 
+  polynomial_check_bounds(entity);
   A = ((double *)entity->chromosome[0])[0];
   B = ((double *)entity->chromosome[0])[1];
   C = ((double *)entity->chromosome[0])[2];
@@ -86,32 +88,6 @@ boolean polynomial_generation_callback(int generation, population *pop)
 
 
 /**********************************************************************
-  polynomial_seed()
-  synopsis:	Seed genetic data.
-  parameters:	population *pop
-		entity *adam
-  return:	success
-  last updated: 25 Nov 2002
- **********************************************************************/
-
-boolean polynomial_seed(population *pop, entity *adam)
-  {
-
-/* Checks. */
-  if (!pop) die("Null pointer to population structure passed.");
-  if (!adam) die("Null pointer to entity structure passed.");
-
-/* Seeding. */
-  ((double *)adam->chromosome[0])[0] = random_double(2.0);
-  ((double *)adam->chromosome[0])[1] = random_double(2.0);
-  ((double *)adam->chromosome[0])[2] = random_double(2.0);
-  ((double *)adam->chromosome[0])[3] = random_double(2.0);
-
-  return TRUE;
-  }
-
-
-/**********************************************************************
   main()
   synopsis:	Main function.
   parameters:
@@ -134,16 +110,17 @@ int main(int argc, char **argv)
        NULL,			/* GAdata_destructor      data_destructor */
        NULL,			/* GAdata_ref_incrementor data_ref_incrementor */
        polynomial_score,		/* GAevaluate             evaluate */
-       polynomial_seed,		/* GAseed                 seed */
+       ga_seed_double_random,		/* GAseed                 seed */
        NULL,			/* GAadapt                adapt */
        ga_select_one_bestof2,	/* GAselect_one           select_one */
        ga_select_two_bestof2,	/* GAselect_two           select_two */
-       ga_mutate_double_singlepoint_drift,	/* GAmutate               mutate */
+       polynomial_mutate,		/* GAmutate               mutate */
        ga_crossover_double_doublepoints,	/* GAcrossover            crossover */
        NULL,			/* GAreplace              replace */
        NULL			/* vpointer	User data */
             );
 
+  polynomial_set_bounds(pop);
   ga_population_set_parameters(
        pop,				/* population      *pop */
        GA_SCHEME_DARWIN,		/* const ga_scheme_type     scheme */
