@@ -28,13 +28,18 @@ typedef struct geometry_state geometry;
 typedef struct {
     int calls;
     double elapsed, best, point[MAX_DIM];
+    int resets, jumps, gains;
 } race_mark;
+
+enum { BASELINE, FRESH_START, KEEP_BEST, JUMP };
 
 typedef struct {
     double rotation[MAX_DIM][MAX_DIM];
     race_mark marks[8];
     int method, time_index, eval_index, done, hill, simplex, time_only, lifts, caps;
     double hit_time, initial;
+    int policy, progress, resets, jumps, gains, probing, pending;
+    double anchor, saved, elite[MAX_DIM];
 } race;
 
 typedef struct {
@@ -200,11 +205,18 @@ static const double race_times[] = {0.025, 0.100, 0.250, 0.500};
 
 static void record_mark(trial *t, int index)
 {
-    race_mark *m = &t->test->marks[index];
+    race *r = t->test;
+    race_mark *m = &r->marks[index];
     m->calls = t->calls;
     m->elapsed = t->last;
     m->best = t->best;
-    memcpy(m->point, t->point, t->dim*sizeof(double));
+    m->resets = r->resets;
+    m->jumps = r->jumps;
+    m->gains = r->gains;
+    if (r->saved < m->best) {
+        m->best = r->saved;
+        memcpy(m->point, r->elite, t->dim*sizeof(double));
+    } else memcpy(m->point, t->point, t->dim*sizeof(double));
 }
 
 static double evaluate(trial *t, const double *x)
@@ -216,6 +228,14 @@ static double evaluate(trial *t, const double *x)
         while (r->time_index < 4 && elapsed > race_times[r->time_index])
             record_mark(t, 4+r->time_index++);
         t->last = elapsed;
+        if (r->pending) {
+            ++r->resets;
+            r->pending = 0;
+        }
+        if (r->probing) {
+            ++r->jumps;
+            if (value < t->best) ++r->gains;
+        }
     }
     if (t->timed) snapshot(t, seconds() - t->clock_start);
     ++t->calls;
@@ -227,6 +247,10 @@ static double evaluate(trial *t, const double *x)
     }
     if (t->calls == t->count) t->start = t->best;
     if (r && !r->done) {
+        if (r->policy && t->best < r->anchor*(1-1e-6)) {
+            r->anchor = t->best;
+            r->progress = t->calls;
+        }
         if (t->calls == t->count) r->initial = t->best;
         if (t->hit) r->hit_time = t->last;
         while (r->eval_index < 4 && (t->hit || t->calls == race_calls[r->eval_index]))
@@ -697,6 +721,11 @@ static void joint_checkpoint(trial *t, exchange *e)
         observe(t, e->particles, e->progress, e->reset);
 }
 
+static int restart_due(const trial *t)
+{
+    return t->test && t->test->policy && t->calls-t->test->progress >= 10000;
+}
+
 /* Advance to the next Simplex call or the end of the run. The first
  * swarm phase includes initialisation. Incomplete cycles go to PSO. */
 static void advance_to_simplex(trial *t, exchange *e)
@@ -707,7 +736,7 @@ static void advance_to_simplex(trial *t, exchange *e)
         if (stop+t->block > t->budget) stop = t->budget;
         while (t->calls < stop) {
             swarm_sweep(t, e->particles, e->rng, e->reset);
-            if (t->test && t->test->done) {
+            if ((t->test && t->test->done) || restart_due(t)) {
                 stop = t->budget = t->calls;
                 break;
             }
@@ -1091,10 +1120,16 @@ int main(int argc, char **argv)
     geometry shape = {0};
     int i, j, seed, mode = 0;
     double start, elapsed;
+    if ((argc == 7 || argc == 8) && !strcmp(argv[1], "--restart")) {
+        int policy = atoi(argv[6]);
+        CHECK(policy >= BASELINE && policy <= JUMP);
+        CHECK(argc != 8 || !strcmp(argv[7], "--time-only"));
+        return run_race(argv[2], atoi(argv[3]), atoi(argv[4]), argv[5], argc == 8, policy);
+    }
     if ((argc == 5 || argc == 6 || argc == 7) && !strcmp(argv[1], "--race")) {
         CHECK(argc != 7 || !strcmp(argv[6], "--time-only"));
         return run_race(argv[2], atoi(argv[3]), atoi(argv[4]),
-                        argc >= 6 ? argv[5] : NULL, argc == 7);
+                        argc >= 6 ? argv[5] : NULL, argc == 7, -1);
     }
     if (argc == 2 && !strcmp(argv[1], "--check")) {
         contract();

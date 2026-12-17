@@ -17,8 +17,11 @@ These milestone requirements are subject to change ;)
  0.1852     |  Move prototypes for all public functions into src/gaul.h
             |  Ant colony optimisation for symmetric TSP instances
             |  with optional bounded 2-opt local search.
-            |  Evaluate sequential particle swarm optimisation
-            |  against differential evolution (see docs/pso.md).
+            |  Add a public API for sequential particle swarm
+            |  optimisation (PSO) with Classic and Selected profiles.
+            |  Support reproducible runs and maintain swarm diversity
+            |  with partial restarts. Add tests, examples and
+            |  documentation (see docs/pso.md for the studies).
             |  Integrate stable Merge Sort for population ranking.
             |  Preserve tie order, the partially sorted tail and
             |  evolution trajectories. Keep shuffle sort as a fallback.
@@ -32,6 +35,10 @@ These milestone requirements are subject to change ;)
             |  Cover binary, continuous and multiobjective problems.
             |  Provide reproducible C trials, Python analysis and
             |  smoke, regression and research runs.
+            |  Benchmark PSO against GA, DE and local optimisers.
+            |  Add a common local search interface for PSO hybrids
+            |  and support Elite and Jump restart strategies.
+            |  Study problems with coupled variables.
             |  Boolean chromosome example from Mitchell book.
             |  More on-line/off-line statistics options.
             |  User data in array, not list.
@@ -51,6 +58,10 @@ These milestone requirements are subject to change ;)
             |  Generalise ACO to directed and sparse graphs for
             |  tours and constrained paths (see docs/aco-plan.md).
             |  Run reproducible parallel ACO batches with OpenMP.
+            |  Parallelise particle evaluation and add multi-swarm PSO.
+            |  Adapt the search covariance and explore directions
+            |  in rotated coordinate systems.
+            |  Evaluate adding CMA-ES to the public API.
 ------------+--------------------------------------------------------
  0.1855     |  Tidy and rationalise S-Lang interface, and provide examples.
             |  Checkpoint files.

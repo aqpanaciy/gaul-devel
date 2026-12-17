@@ -106,6 +106,7 @@ static void cma_search(trial *t, ga_mt19937 *rng)
     for (g = 0; !t->test->done; ++g) {
         double dy[MAX_DIM] = {0}, dz[MAX_DIM] = {0}, norm = 0, keep;
         int gate;
+        if (restart_due(t)) return;
         if (g && g%10 == 0) {
             t->test->lifts += decompose(cov, basis, scale, d);
             longest = scale[0];
@@ -176,7 +177,7 @@ static void cma_search(trial *t, ga_mt19937 *rng)
     }
 }
 
-static int run_race(const char *method, int d, int seed, const char *function, int time_only)
+static int run_race(const char *method, int d, int seed, const char *function, int time_only, int policy)
 {
     const char *names[] = {"hill", "pso-hill", "hybrid", "cma"};
     trial t = {0};
@@ -187,6 +188,9 @@ static int run_race(const char *method, int d, int seed, const char *function, i
     CHECK((d == 20 || d == 40) && seed >= 130);
     while (r.method < 4 && strcmp(names[r.method], method)) ++r.method;
     CHECK(r.method < 4);
+    CHECK(policy < 0 || r.method == 1 || r.method == 3);
+    r.policy = policy < 0 ? BASELINE : policy;
+    r.anchor = r.saved = DBL_MAX;
     r.time_only = time_only;
     if (!function) {
         t.function = ELLIPSOID;
@@ -222,23 +226,62 @@ static int run_race(const char *method, int d, int seed, const char *function, i
         geometry_init(&shape, d, COVARIANCE, seed);
         t.shape = &shape;
     }
-    for (i = 0; i < t.count; ++i)
-        for (j = 0; j < d; ++j) t.initial[i][j] = limit*(2*uniform(rng)-1);
-    if (r.method == 1 || r.method == 2) {
-        random_seed(seed);
-        swarm(&t, rng);
-    } else {
-        for (i = 0; i < t.count; ++i) evaluate(&t, t.initial[i]);
-        if (r.method == 3) cma_search(&t, rng);
-        else {
-            local_context ctx = {0};
-            while (!r.done) gaul_search(&t, &ctx);
+    do {
+        t.budget = 2000000;
+        CHECK(t.calls < t.budget);
+        if (t.calls) {
+            CHECK(restart_due(&t));
+            if (t.best < r.saved) {
+                r.saved = t.best;
+                memcpy(r.elite, t.point, d*sizeof(double));
+            }
+            /* Charge a restart only when its first evaluation finishes.
+             * The archive survives even an entirely independent start. */
+            r.pending = 1;
+            t.best = DBL_MAX;
+            r.anchor = DBL_MAX;
+            if (r.policy == JUMP) {
+                double x[MAX_DIM];
+                r.probing = 1;
+                t.best = r.saved;
+                memcpy(t.point, r.elite, d*sizeof(double));
+                for (i = 0; i < 2000 && !r.done; ++i) {
+                    memcpy(x, t.point, d*sizeof(double));
+                    x[i%d] = limit*(2*uniform(rng)-1);
+                    evaluate(&t, x);
+                }
+                r.probing = 0;
+                if (r.done) break;
+            }
+            if (t.shape) {
+                ga_mt19937_destroy(shape.rng);
+                memset(&shape, 0, sizeof(shape));
+                geometry_init(&shape, d, COVARIANCE, seed+(r.resets+r.pending)*1009u);
+            }
+            t.local = HILL_SEARCH;
+            r.progress = t.calls;
         }
-    }
+        for (i = 0; i < t.count; ++i)
+            for (j = 0; j < d; ++j) t.initial[i][j] = limit*(2*uniform(rng)-1);
+        if (t.calls && r.policy >= KEEP_BEST)
+            memcpy(t.initial[0], r.policy == JUMP ? t.point : r.elite, d*sizeof(double));
+        if (r.method == 1 || r.method == 2) {
+            random_seed(seed+(r.resets+r.pending)*1009u);
+            swarm(&t, rng);
+        } else {
+            for (i = 0; i < t.count; ++i) evaluate(&t, t.initial[i]);
+            if (r.method == 3) cma_search(&t, rng);
+            else {
+                local_context ctx = {0};
+                while (!r.done) gaul_search(&t, &ctx);
+            }
+        }
+    } while (!r.done);
     CHECK(r.done);
     for (i = time_only ? 4 : 0; i < 8; ++i) {
         race_mark *m = &r.marks[i];
         CHECK(m->best == objective(&t, m->point));
+        if (policy >= 0) printf("%d,%d,%d,", m->resets, m->jumps, m->gains);
         if (function) printf("%d,%d,", r.lifts, r.caps);
         printf("%.17g,%d,%.17g,%d,%d,%d,%.17g,%.17g,", r.initial,
                r.hit_time ? t.hit : 0, r.hit_time, r.hill, r.simplex,

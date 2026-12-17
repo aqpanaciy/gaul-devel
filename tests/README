@@ -68,6 +68,8 @@ and CMA-ES on fresh rotations under call and elapsed-time limits.
 See docs/pso-race.md for the serial benchmark protocol.
 The pso_landscapes test covers six objectives and a long CMA-ES
 regression on Schwefel. See docs/pso-landscapes.md.
+The pso_restarts test checks baseline replay and three restart policies
+for PSO with Hill Climbing and CMA-ES. See docs/pso-restarts.md.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.

@@ -31,7 +31,7 @@ def check(matrix, method, rows):
     check_marks(d, method, rows, rotated, MARKS)
 
 
-def check_marks(d, method, rows, objective, marks):
+def check_marks(d, method, rows, objective, marks, *, abs_tol=1e-14):
     require(len(rows) == len(marks), "incomplete run")
     first = rows[0]
     hit, when = int(first["hit"]), float(first["hit_time"])
@@ -75,7 +75,8 @@ def check_marks(d, method, rows, objective, marks):
         x = list(map(float, r["point"].split()))
         require(len(x) == d and all(-5 <= v <= 5 for v in x), "bounds")
         score = objective(x)
-        require(isclose(error, score, rel_tol=1e-8, abs_tol=1e-14), "objective")
+        require(isclose(error, score, rel_tol=1e-8, abs_tol=abs_tol), "objective")
+        require((score <= TARGET) == success, "recomputed target")
     by_count = [seen[n] for n in sorted(seen)]
     require(all(a[0] <= b[0] and a[1] >= b[1] for a, b in zip(by_count, by_count[1:])),
             "incompatible budgets")

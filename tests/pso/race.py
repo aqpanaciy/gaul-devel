@@ -35,14 +35,19 @@ def rotation(d, seed):
     return " ".join(str(a) for row in matrix for a in row)
 
 
-def run(exe, matrix, d, seed, method, function=None, time_only=False):
+def run(exe, matrix, d, seed, method, function=None, time_only=False, policy=None):
     args = [exe, "--race", method, str(d), str(seed)]
     if function:
         args.append(function)
+    if policy is not None:
+        args[1] = "--restart"
+        args.append(str(policy))
     if time_only:
         args.append("--time-only")
     marks = MARKS[4:] if time_only else MARKS
     fields = ["lifts", "caps", *FIELDS] if function else FIELDS
+    if policy is not None:
+        fields = ["resets", "jumps", "gains", *fields]
     lines = subprocess.check_output(args, input=matrix+"\n", timeout=120, text=True).splitlines()
     require(len(lines) == len(marks), "missing checkpoint")
     rows = []

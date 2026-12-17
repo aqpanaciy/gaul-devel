@@ -12,25 +12,29 @@ SEEDS = range(140, 152)
 LANES = range(6)
 
 
-def schedule(lane):
-    rng = Random(18520 + lane)
+def schedule(lane, functions=FUNCTIONS, seeds=SEEDS, solvers=METHODS, shuffle_seed=18520):
+    rng = Random(shuffle_seed + lane)
     for rep in REPEATS:
-        cases = list(product(FUNCTIONS, DIMS, SEEDS[lane::len(LANES)]))
+        cases = list(product(functions, DIMS, seeds[lane::len(LANES)]))
         rng.shuffle(cases)
         for f, d, seed in cases:
-            methods = list(METHODS)
+            methods = list(solvers)
             rng.shuffle(methods)
             for m in methods:
                 yield rep, f, d, seed, m
 
 
-def measure(exe, out, lane):
-    for method in METHODS:
-        run(exe, "", 20, 139, method, "ackley", True)
+def trial(exe, d, seed, method, f, timed):
+    return run(exe, "", d, seed, method, f, timed)
+
+
+def measure(exe, out, lane, methods=METHODS, plan=schedule, solve=trial, warmup=139):
+    for method in methods:
+        solve(exe, 20, warmup, method, "ackley", True)
     rows = []
-    for index, (rep, f, d, seed, m) in enumerate(schedule(lane), 1):
+    for index, (rep, f, d, seed, m) in enumerate(plan(lane), 1):
         try:
-            batch = run(exe, "", d, seed, m, f, rep > 0)
+            batch = solve(exe, d, seed, m, f, rep > 0)
         except Exception:
             print("failed", lane, rep, f, d, seed, m, flush=True)
             raise
