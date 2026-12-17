@@ -15,4 +15,6 @@ endif()
 add_test(NAME pso_contract COMMAND pso_study --check)
 add_test(NAME pso_replay COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/compare.py" "$<TARGET_FILE:pso_study>")
-set_tests_properties(pso_contract pso_replay PROPERTIES TIMEOUT 120)
+add_test(NAME pso_extended COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/extended_report.py" --smoke "$<TARGET_FILE:pso_study>")
+set_tests_properties(pso_contract pso_replay pso_extended PROPERTIES TIMEOUT 120)

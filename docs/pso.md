@@ -9,10 +9,10 @@ reached the Rosenbrock target above two dimensions. The study covers two
 functions and one parameter set per algorithm. It cannot establish general
 superiority or justify a stable set of defaults.
 
-Before deciding on a library interface, test sensitivity to swarm size,
-velocity limits, boundary handling and larger budgets. Include rotated
-and multimodal functions, compare additional DE strategies and measure
-equal-time budgets. Use held-out cases for any tuned configuration.
+The [extended study](pso-extended.md) tests swarm size, acceleration and
+velocity limits, adds rotated and multimodal functions and compares two
+DE strategies at equal elapsed time. Boundary policies and larger budgets
+remain open questions.
 
 ## Results
 
