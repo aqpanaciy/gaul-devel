@@ -5,6 +5,9 @@ full reflection for a new experiment with optima close to a box boundary.
 The six earlier problems show no consistent gain from a policy change.
 For long runs on those problems, include both DE strategies.
 
+The [diversity experiment](pso-diversity.md) uses full reflection
+throughout to isolate the effects of inertia and partial restarts.
+
 ## Results
 
 Counts below are hits out of 360 on the six earlier functions and out of

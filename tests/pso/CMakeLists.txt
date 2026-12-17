@@ -19,4 +19,7 @@ add_test(NAME pso_extended COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/extended_report.py" --smoke "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_boundaries COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/boundary_report.py" --smoke "$<TARGET_FILE:pso_study>")
-set_tests_properties(pso_contract pso_replay pso_extended pso_boundaries PROPERTIES TIMEOUT 120)
+add_test(NAME pso_diversity COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/diversity_report.py" --smoke "$<TARGET_FILE:pso_study>")
+set_tests_properties(pso_contract pso_replay pso_extended pso_boundaries pso_diversity
+  PROPERTIES TIMEOUT 120)

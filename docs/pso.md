@@ -13,6 +13,8 @@ The [extended study](pso-extended.md) tests swarm size, acceleration and
 velocity limits, adds rotated and multimodal functions and compares two
 DE strategies at equal elapsed time. The [boundary study](pso-boundaries.md)
 retains both profiles and follows each run to 200,000 evaluations.
+The [diversity study](pso-diversity.md) tests feedback on inertia and
+partial restarts when progress and population spread are both low.
 
 ## Results
 

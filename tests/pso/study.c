@@ -16,11 +16,13 @@
 
 enum { COUNT = 40, MAX_COUNT = 80, MAX_DIM = 20, BUDGET = 20000, LONG_BUDGET = 200000 };
 enum { STOP, KEEP, REFLECT, DAMP };
+enum { OBSERVE = 1, ADAPT = 2, RESTART = 4 };
 static const double limit = 5.0, vmax = 2.0, target = 1e-6;
 
 typedef struct {
     int dim, function, seeded, calls, hit, count, timed, recorded, best_de;
-    int policy, repairs, budget;
+    int policy, repairs, budget, controls;
+    double inertia;
     double c1, c2, cap, clock_start, last, scale[MAX_DIM];
     struct {
         int calls, hit;
@@ -161,7 +163,7 @@ static double evaluate(trial *t, const double *x)
     if (t->calls == t->count) t->start = t->best;
     if (t->calls == 2000) t->at2000 = t->best;
     if (t->calls == 10000) t->at10000 = t->best;
-    if (t->budget == LONG_BUDGET &&
+    if (!t->controls && t->budget == LONG_BUDGET &&
         (t->calls == BUDGET || t->calls == 100000 || t->calls == LONG_BUDGET)) {
         int j;
         printf("%d,%.17g,%.17g,%d,%d,", t->calls, t->start, t->best, t->hit, t->repairs);
@@ -180,7 +182,7 @@ static void move_axis(trial *t, double *x, double *v, double personal, double gl
                       double r1, double r2)
 {
     double next;
-    *v = bound(0.7298 * *v + t->c1*r1*(personal - *x)
+    *v = bound(t->inertia * *v + t->c1*r1*(personal - *x)
                            + t->c2*r2*(global - *x), t->cap);
     next = *x + *v;
     *x = bound(next, limit);
@@ -202,10 +204,95 @@ static void remember(particle *p, double error, int dim)
     }
 }
 
+/* Root mean squared distance from the centroid per axis, in box widths. */
+static double spread(const trial *t, const particle *particles)
+{
+    double centre[MAX_DIM] = {0}, sum = 0;
+    int i, j;
+    for (i = 0; i < t->count; ++i)
+        for (j = 0; j < t->dim; ++j) centre[j] += particles[i].x[j];
+    for (j = 0; j < t->dim; ++j) centre[j] /= t->count;
+    for (i = 0; i < t->count; ++i)
+        for (j = 0; j < t->dim; ++j) {
+            double diff = particles[i].x[j] - centre[j];
+            sum += diff*diff;
+        }
+    return sqrt(sum/(t->count*t->dim))/(2*limit);
+}
+
+static double feedback(double diversity)
+{
+    return 0.86 - 0.24 * (diversity >= 0.1 ? 1 : diversity / 0.1);
+}
+
+static int stalled(double previous, double best, double diversity)
+{
+    return best > target && diversity < 0.001 && previous-best <= 0.0001*previous;
+}
+
+/* Protect the first best particle even if all personal records tie. */
+static void mark_worst(const trial *t, const particle *particles, int *reset)
+{
+    int i, k, elite = 0;
+    for (i = 1; i < t->count; ++i)
+        if (particles[i].error < particles[elite].error) elite = i;
+    CHECK(particles[elite].error == t->best);
+    for (k = 0; k < t->count/4; ++k) {
+        int worst = -1;
+        for (i = 0; i < t->count; ++i)
+            if (i != elite && !reset[i] &&
+                (worst < 0 || particles[i].error > particles[worst].error)) worst = i;
+        CHECK(worst >= 0);
+        reset[worst] = 1;
+    }
+}
+
+typedef struct {
+    int first, events, resets;
+    double first_error, first_spread, after, previous;
+} monitor;
+
+static void observe(trial *t, particle *particles, monitor *m, int *reset)
+{
+    int sweep = t->calls/t->count - 1;
+    int report = t->calls == BUDGET || t->calls == 100000 || t->calls == LONG_BUDGET;
+    double diversity;
+    int j;
+    if (sweep % 10 && !report && t->calls != m->first+t->count) return;
+    diversity = spread(t, particles);
+    if (m->first && t->calls == m->first+t->count) m->after = diversity;
+    if (report) {
+        printf("%d,%.17g,%.17g,%d,%d,%.17g,%.17g,%d,%d,%d,%.17g,%.17g,%.17g,",
+               t->calls, t->start, t->best, t->hit, t->repairs, diversity,
+               t->inertia, m->events, m->resets, m->first, m->first_error,
+               m->first_spread, m->after);
+        for (j = 0; j < t->dim; ++j) printf("%s%.17g", j ? " " : "", t->point[j]);
+        putchar('\n');
+    }
+    if (sweep % 10) return;
+    if (t->controls & ADAPT) t->inertia = feedback(diversity);
+    if (sweep % 100) return;
+    if (sweep && stalled(m->previous, t->best, diversity)) {
+        if (m->events == 0) {
+            m->first = t->calls;
+            m->first_error = t->best;
+            m->first_spread = diversity;
+        }
+        ++m->events;
+        if (t->controls & RESTART) {
+            mark_worst(t, particles, reset);
+            ++m->resets;
+        }
+    }
+    m->previous = t->best;
+}
+
 static void swarm(trial *t, ga_mt19937 *rng)
 {
     particle particles[MAX_COUNT];
     double global[MAX_DIM];
+    monitor m = {0};
+    int reset[MAX_COUNT] = {0};
     int i, j;
     for (i = 0; i < t->count; ++i) {
         particle *p = &particles[i];
@@ -214,6 +301,7 @@ static void swarm(trial *t, ga_mt19937 *rng)
         p->error = DBL_MAX;
         remember(p, evaluate(t, p->x), t->dim);
     }
+    if (t->controls) observe(t, particles, &m, reset);
     while (t->timed ? t->recorded < 3 : t->calls < t->budget) {
         /* Improvements in this sweep only guide the next sweep. */
         memcpy(global, t->point, t->dim * sizeof(double));
@@ -222,10 +310,17 @@ static void swarm(trial *t, ga_mt19937 *rng)
             for (j = 0; j < t->dim; ++j) {
                 double r1 = uniform(rng);
                 double r2 = uniform(rng);
-                move_axis(t, &p->x[j], &p->v[j], p->personal[j], global[j], r1, r2);
+                if (reset[i]) {
+                    /* Reuse the two scheduled draws and the regular evaluation slot. */
+                    p->x[j] = limit*(2*r1 - 1);
+                    p->v[j] = vmax*(2*r2 - 1);
+                } else move_axis(t, &p->x[j], &p->v[j], p->personal[j], global[j], r1, r2);
             }
+            if (reset[i]) p->error = DBL_MAX;
+            reset[i] = 0;
             remember(p, evaluate(t, p->x), t->dim);
         }
+        if (t->controls) observe(t, particles, &m, reset);
     }
     for (i = 0; i < t->count; ++i)
         CHECK(particles[i].error >= t->best);
@@ -282,6 +377,24 @@ static void contract(void)
     trial t = {0};
     particle p = {0};
     double x = 4.5, v = 10;
+    {
+        particle sample[8] = {0};
+        int reset[8] = {0};
+        t.count = 8;
+        t.dim = 1;
+        CHECK(spread(&t, sample) == 0);
+        sample[0].x[0] = 4;
+        sample[1].x[0] = -4;
+        CHECK(spread(&t, sample) == 0.2);
+        CHECK(feedback(0) == 0.86 && fabs(feedback(0.2) - 0.62) < 1e-12);
+        CHECK(fabs(feedback(0.05) - 0.74) < 1e-12);
+        CHECK(stalled(1, 1, 0) && !stalled(1, 1, 0.001));
+        CHECK(!stalled(1, 0.99, 0) && !stalled(target, target, 0));
+        sample[7].error = 1;
+        mark_worst(&t, sample, reset);
+        CHECK(!reset[0] && reset[7] && reset[1] && !reset[2]);
+    }
+    t.inertia = 0.7298;
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
@@ -357,17 +470,26 @@ int main(int argc, char **argv)
         return 0;
     }
     t.count = COUNT;
+    t.inertia = 0.7298;
     t.budget = BUDGET;
     t.c1 = t.c2 = 1.49618;
     t.cap = vmax;
-    if (argc == 10 || argc == 11) {
+    if (argc >= 10 && argc <= 12) {
         t.timed = !strcmp(argv[5], "--time");
-        if (argc == 11) {
+        if (argc >= 11) {
             const char *policies[] = {"stop", "keep", "reflect", "damp"};
             CHECK(!strcmp(argv[5], "--long"));
             while (t.policy <= DAMP && strcmp(argv[10], policies[t.policy])) ++t.policy;
             CHECK(t.policy <= DAMP && (!t.policy || !strcmp(argv[1], "pso")));
             t.budget = LONG_BUDGET;
+            if (argc == 12) {
+                CHECK(!strcmp(argv[1], "pso"));
+                t.controls = OBSERVE;
+                if (!strcmp(argv[11], "adaptive")) t.controls |= ADAPT;
+                else if (!strcmp(argv[11], "restart")) t.controls |= RESTART;
+                else if (!strcmp(argv[11], "both")) t.controls |= ADAPT | RESTART;
+                else CHECK(!strcmp(argv[11], "fixed"));
+            }
         } else CHECK(t.timed || !strcmp(argv[5], "--fixed"));
         t.count = atoi(argv[6]);
         t.c1 = atof(argv[7]);
@@ -375,6 +497,7 @@ int main(int argc, char **argv)
         t.cap = atof(argv[9]);
         CHECK(t.count >= 6 && t.count <= MAX_COUNT && BUDGET % t.count == 0);
         CHECK(t.c1 > 0 && t.c1 <= 4 && t.c2 > 0 && t.c2 <= 4 && t.cap >= 0);
+        if (t.controls) CHECK(t.count == 20 || t.count == 40);
         if (t.budget == LONG_BUDGET) CHECK(t.cap > 0 && t.cap <= limit);
         if (!t.cap) t.cap = DBL_MAX;
     } else CHECK(argc == 5);
