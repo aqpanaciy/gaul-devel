@@ -1,0 +1,145 @@
+# Survival and elitism study for 0.1852
+
+Keep the selector experimental in 0.1852. Preserve all six modes, the public
+`population` layout and population file format 004. The test executable owns
+the prototype. Its private copy of GAUL exposes the existing survival functions
+through [probe.c](../tests/survival/probe.c). No installed header, export or
+normal build target changes. Do not distribute the study library.
+
+## Where selection happens
+
+In [ga_evolution](../src/ga_optim.c), initial evaluation and ranking happen
+before the loop. Each generation records the current size in `orig_size`,
+runs crossover and mutation, then adaptation and evaluation. Survival runs
+once after those steps and before best/worst reporting and the next
+generation hook. At this boundary the prefix [0, orig_size) represents
+parents, even if adaptation changed them. The remaining entries are offspring.
+The combined array need not be sorted. A selector must run before any
+destructive parent filtering. The next iteration resets `orig_size`.
+
+### Existing behavior at 8628e23
+
+The [fixture](../tests/survival/study.c) tags parents 0–2 with scores 9, 7,
+3 and offspring 3–6 with scores 10, 9, 8, 2. Capacity is three except for the
+rescore probe, which keeps all seven to observe every score. Vectors are
+`(tag, 6 - tag)`. The rows below describe observations, including legacy
+defects. Correcting a defect should explicitly update the corresponding test.
+
+| GA_ELITISM suffix | Serial behavior | Surviving tags in rank order |
+| --- | --- | --- |
+| PARENTS_SURVIVE | All compete. Ties keep incoming order with built-in ranking. | 3 0 4 |
+| ONE_PARENT_SURVIVES | Delete all parents except rank zero. That parent still competes and loses when its score is lowered to 7.5. | 3 4 5 |
+| PARENTS_DIE | Delete the entire parent prefix before ranking. | 3 4 5 |
+| RESCORE_PARENTS | Add 100 through the evaluator to the **offspring** only. | 3 4 5 6 0 1 2 |
+| BEST_SET_SURVIVE | The objective scan requires `set[i] == orig_size` after zero initialization. With parents present it skips the scan. Tag 6 wins objective zero but dies. | 3 0 4 |
+| PARETO_SET_SURVIVE | Remove dominated entries from the tail until capacity or exhaustion. All seven are incomparable and survive. | 3 0 4 5 1 2 6 |
+
+Ordinary modes retain at most `stable_size` and never replenish shortages.
+In particular, removing all parents without offspring can leave no best
+entity for subsequent reporting. Serial selection ranks, filters the tail,
+then trims. The filter in [ga_core.c](../src/ga_core.c) tests strictly below
+`GA_MIN_FITNESS`, so a failed evaluation set to that exact value can survive.
+Pareto dominance requires no strictly better objective, so identical vectors
+can mark each other dominated. In OpenMP builds the serial routine contains
+parallel loops, including an unsynchronized decrement of the Pareto counter.
+The study uses one OpenMP thread and makes no race-safety claim.
+
+| Survival routine | Rescored tags | BEST_SET and PARETO_SET |
+| --- | --- | --- |
+| Serial | 3–6 | See above |
+| pthreads | 0–2 | Ordinary scalar cutoff |
+| fork, two workers | 0–6 | Ordinary scalar cutoff |
+| mp and mpi, both compiled with HAVE_MPI | 3–6 locally | Ordinary scalar cutoff |
+
+Fork starts with parents but refills worker slots through the entire array,
+returning scalar fitness through pipes. The four specialized routines cap
+before filtering. They handle the two parent-removal modes as in serial.
+The mp helper is distinct from OpenMP. The MPI probes call local survival
+functions directly and do not test transport or distributed evolution.
+
+### Steady-state replacement
+
+`ga_evolution_steady_state` calls `GAreplace` separately for evaluated
+children. It mutates the population and returns no survivor list.
+[ga_replace_by_fitness](../src/ga_replace.c) swaps an accepted child with
+the last parent, moves the child up, then deletes rank `orig_size - 1`.
+The displaced parent is still in the child's old slot. In the four-entity
+probe the result is 10, 9, 3 instead of 10, 9, 7. Track this independently
+of generational selection. A correction changes existing trajectories.
+
+## Proposed serial contract
+
+[policy.c](../tests/survival/policy.c) exercises a single selection boundary.
+There is no new evolution entry point.
+
+1. With no selector, invoke the original serial routine directly. This
+   preserves parent removal, reevaluation, partial sorting and custom rank
+   calls. The test compares ordered comparison pairs and destructor calls
+   for a custom rank against a direct invocation.
+2. With a selector, replace survival only for PARENTS_SURVIVE with scalar
+   `ga_rank_fitness`. Require a nonempty population, positive target,
+   valid parent boundary and finite scores strictly above the failure
+   sentinel. Reject unsupported inputs before calling the selector.
+3. Pass an immutable copy in incoming order with fitness, parent flag and
+   a key containing the live population ID and entity slot. The application
+   owns the context. Borrow all arrays only for this call. No reevaluation,
+   mutation, reentry or concurrent access to this population is allowed.
+   A trusted C callback must respect the output capacity.
+4. Return exactly `min(size, stable_size)` distinct live keys in the supplied
+   buffer, or decline with a negative count. Validate the entire answer first.
+   Reject missing entries, wrong counts, duplicates, foreign owners, invalid
+   indices and vacant slots. On rejection or scratch allocation failure
+   return false with the population intact. The caller must handle failure
+   before continuing evolution. Context side effects cannot be undone.
+5. GAUL retains ownership. Dereference excluded ranks in descending order
+   so rank compaction cannot invalidate pending indices. GAUL releases user
+   data, fitness vectors, chromosomes and entity storage. Sort survivors
+   using the existing ranker. Nomination order has no effect on ties.
+   The trial selects the best three (3, 0, 4) and, separately, the three
+   best offspring (3, 4, 5), nominating both sets in reverse order.
+
+## Integration constraints
+
+- Keys expire on return. Slots and population IDs can be reused. A live
+  clone can have the same slots as its source, which the rejection test
+  exercises. Cloning copies rank, replacement and elitism settings, resets
+  fitness dimensions in the empty clone and may share population data.
+  Avoid hiding a selector in that data. Bind a context per run or island.
+- [ga_io.c](../src/ga_io.c) uses function lookup IDs for existing operators.
+  Never persist addresses, runtime keys or contexts. Rebind explicitly after
+  loading. For a future public API prefer a separate versioned options
+  argument on a new entry point. Adding a field to the exposed population
+  would require a separate ABI migration, client rebuilds, clone and
+  initialization rules and compatibility tests for old files and binaries.
+- Run selection once on the population owner after joining workers or
+  gathering results. Forked workers cannot update owner memory. MPI workers
+  must exchange data only. Define error propagation before collective work
+  resumes. Island evolution needs a separate owner and context per island.
+- Before promotion decide which entities to rescore, define failure and
+  empty-pool handling, settle objective ties and overflow beyond capacity,
+  and test full seeded runs across backends. Benchmark the trial's repeated
+  ID lookups and rank compaction, both potentially quadratic.
+
+## Replay
+
+From the repository root, use a fresh build directory per configuration.
+
+```sh
+cmake -S tests/survival -B build/survival -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_EXAMPLES=OFF
+cmake --build build/survival --target survival_study
+ctest --test-dir build/survival -R '^survival_contract$' -V
+```
+
+For the Linux sanitizer run use the following environment before configuring
+a fresh Debug build and running the same target and test.
+
+```sh
+export CC=clang CXX=clang++
+export CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1
+```
+
+The study passed with Clang Debug under ASan/LSan and UBSan, GCC Release
+with `-DGAUL_MPI=ON -DMPI_C_COMPILER=/usr/bin/mpicc.mpich`, MSVC Release
+x86 and x64, and MinGW-w64 Release x64. Linux included pthreads and fork.
+Windows ran the serial cases. The experiment is separate from normal CTest.

@@ -1,4 +1,6 @@
 Changes since release 0.1851-0:
+- Characterized survival and replacement in an isolated callback study.
+  See docs/survival.md. The public API and elitism modes are unchanged.
 - Use stable bottom-up Merge Sort for finite built-in fitness rankings
   when full ordering preserves the original tail. Retain shuffle sort for
   custom rank callbacks, partial cutoffs, nonfinite fitness and unavailable

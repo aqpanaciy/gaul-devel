@@ -16,6 +16,8 @@ For the four-way comparison including Merge Sort and TimSort, its timing
 criteria and replay instructions, see docs/sort-comparison.md.
 For the separate Introsort trial against shuffle and Merge Sort, including
 depth exhaustion and heap usage, see docs/introsort.md.
+For the standalone survival_contract study of six elitism modes, selector
+validation, object lifetime and steady-state replacement, see docs/survival.md.
 
 For CMake and CTest see INSTALL. To test the legacy solution, run
 these commands from the repository root in an x86 Native Tools Command
