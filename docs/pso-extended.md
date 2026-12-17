@@ -5,6 +5,9 @@ pairs at 20 ms and at 20,000 evaluations. Keep both PSO profiles in the
 [standalone study](pso.md). The screen optimised final rank, and switching
 the default would lose target hits at a fixed evaluation budget.
 
+The [follow-up study](pso-boundaries.md) freezes both configurations
+and compares boundary policies at up to ten times the evaluation budget.
+
 ## Parameter screen
 
 For each of six functions at D = 10 and each seed 0–9, run all 60

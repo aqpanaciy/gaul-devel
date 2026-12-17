@@ -11,8 +11,8 @@ superiority or justify a stable set of defaults.
 
 The [extended study](pso-extended.md) tests swarm size, acceleration and
 velocity limits, adds rotated and multimodal functions and compares two
-DE strategies at equal elapsed time. Boundary policies and larger budgets
-remain open questions.
+DE strategies at equal elapsed time. The [boundary study](pso-boundaries.md)
+retains both profiles and follows each run to 200,000 evaluations.
 
 ## Results
 

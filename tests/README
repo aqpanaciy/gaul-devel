@@ -40,6 +40,8 @@ The pso_contract and pso_replay tests cover update rules, boundaries,
 best-point retention, deterministic replay and evaluation budgets.
 The pso_extended test checks six objectives and timed prefixes against
 fixed runs. See docs/pso-extended.md for the full offline experiment.
+The pso_boundaries test exercises four boundary policies, two fixed PSO
+profiles and both DE variants. See docs/pso-boundaries.md for long runs.
 For survival_contract and the separate survivor regression cases, see
 docs/survival.md. The sanitizer job records the results in survival.xml.
 The sanitizer, OpenMP and MPI jobs run all available survival tests.
