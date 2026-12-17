@@ -4,7 +4,8 @@ At 2,048 evaluation attempts per run, ACO produced a lower mean tour
 cost than the randomly initialized GA on 33 graphs, tied on two and
 lost on one. Against the GA with a nearest-neighbour start, the counts
 were 30, five and one. The GA took substantially less time per attempt
-on larger graphs. An equal-time comparison remains open.
+on larger graphs. The [equal-time study](tsp-time.md) measures the
+same searches under three wall-clock budgets.
 
 ## Design
 
@@ -138,7 +139,7 @@ lists vertices with the return edge implicit.
 ## Recommendation
 
 Keep ACO as a candidate for the benchmark suite. Before introducing a
-public API, compare equal wall-time budgets, a GA with edge-preserving
+public API, compare a GA with edge-preserving
 crossover, and the same budgeted 2-opt improvement for both methods.
 Use held-out graphs and larger external instances. Keep experimental
 operators and the optional exact solver outside the installed library.

@@ -144,20 +144,28 @@ void permutation_checks(void)
     if (memcmp(child, expected, sizeof child)) die("Inversion did not round-trip");
 }
 
-void genetic(graph g, int n, uint32_t seed, int greedy, result *r)
+static boolean keep_running(int generation, population *p)
+{
+    (void)generation;
+    return run(p)->out->timing->count < TSP_DEADLINES;
+}
+
+void genetic(graph g, int n, uint32_t seed, int greedy, result *r, timeline *timing)
 {
     context c = {ga_mt19937_create(seed), g, n, greedy, r};
     population *p;
     if (!c.rng) die("MT19937 allocation failed");
     memset(r, 0, sizeof *r);
     r->best.cost = -1;
-    p = ga_genesis_integer(POP, 1, n, NULL, NULL, NULL, NULL, score_route,
+    r->timing = timing;
+    p = ga_genesis_integer(POP, 1, n, timing ? keep_running : NULL,
+                           NULL, NULL, NULL, score_route,
                            seed_route, NULL, single, pair, invert, cross, NULL, &c);
     if (!p) die("Population allocation failed");
     ga_population_set_parameters(p, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_SURVIVE,
                                  0.75, 0.25, 0);
-    ga_evolution(p, TRIAL / POP - 1);
-    if (r->evaluations != TRIAL) die("Incorrect GA evaluation budget");
+    ga_evolution(p, timing ? 1000000 : TRIAL / POP - 1);
+    if (!timing && r->evaluations != TRIAL) die("Incorrect GA evaluation budget");
     ga_extinction(p);
     ga_mt19937_destroy(c.rng);
 }

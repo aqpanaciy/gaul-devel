@@ -16,3 +16,6 @@ set_tests_properties(aco_contract aco_replay PROPERTIES TIMEOUT 30)
 add_test(NAME aco_permutations COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/compare.py" "$<TARGET_FILE:aco_study>")
 set_tests_properties(aco_permutations PROPERTIES TIMEOUT 120)
+add_test(NAME aco_timed COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/timed.py" "$<TARGET_FILE:aco_study>")
+set_tests_properties(aco_timed PROPERTIES TIMEOUT 60)

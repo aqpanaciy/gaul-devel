@@ -58,6 +58,30 @@ static int valid_graph(graph g, int n)
     return 1;
 }
 
+static const int budgets_ms[TSP_DEADLINES] = {1, 5, 20};
+
+/* Snapshot the prefix before accepting the next completed evaluation.
+ * A preemption can cross several deadlines at once. */
+static int accept_at(result *r, double elapsed)
+{
+    timeline *t = r->timing;
+    while (t->count < TSP_DEADLINES && elapsed > budgets_ms[t->count] * 0.001) {
+        snapshot *s = &t->points[t->count++];
+        s->best = r->best;
+        s->valid = r->valid;
+        s->evaluations = r->evaluations;
+        s->last = t->last;
+    }
+    if (t->count == TSP_DEADLINES) return 0;
+    t->last = elapsed;
+    return 1;
+}
+
+static int accept_attempt(result *r)
+{
+    return !r->timing || accept_at(r, seconds() - r->timing->start);
+}
+
 /* Only feasible tours can set records. Missing edges have a separate
  * penalty for ranking infeasible permutations in the GA. */
 double assess(graph g, int n, const int *path, result *r)
@@ -70,6 +94,7 @@ double assess(graph g, int n, const int *path, result *r)
         if (g[u][v] < 0) ++missing;
         else cost += g[u][v];
     }
+    if (!accept_attempt(r)) return cost + missing * (1000000.0 * n + 1);
     ++r->evaluations;
     if (!missing) {
         ++r->valid;
@@ -135,8 +160,8 @@ static void update(trails tau, int n, double rho, const tour *batch, int count)
     }
 }
 
-static int search(graph g, int n, enum method method, uint32_t seed, int budget,
-                  int ants, double rho, result *out)
+static int run_search(graph g, int n, enum method method, uint32_t seed, int budget,
+                  int ants, double rho, result *out, timeline *timing)
 {
     int i, j;
     ga_mt19937 *rng;
@@ -148,6 +173,7 @@ static int search(graph g, int n, enum method method, uint32_t seed, int budget,
     CHECK(rng);
     memset(out, 0, sizeof *out);
     out->best.cost = -1;
+    out->timing = timing;
     for (i = 0; i < n; ++i)
         for (j = 0; j < n; ++j) tau[i][j] = 1;
     while (out->evaluations < budget) {
@@ -166,18 +192,44 @@ static int search(graph g, int n, enum method method, uint32_t seed, int budget,
             if (j < n) {
                 /* A dead end consumes one attempt without a closing tour. */
                 t->cost = -1;
+                if (!accept_attempt(out)) break;
                 ++out->evaluations;
                 if (out->evaluations == 128) out->at128 = out->best.cost;
                 if (out->evaluations == 512) out->at512 = out->best.cost;
             } else {
                 double cost = assess(g, n, t->path, out);
+                if (timing && timing->count == TSP_DEADLINES) break;
                 t->cost = cost > 1000000.0 * n ? -1 : (int)cost;
             }
         }
+        if (timing && timing->count == TSP_DEADLINES) break;
         if (method == ANT) update(tau, n, rho, batch, count);
     }
     ga_mt19937_destroy(rng);
     return 1;
+}
+
+static int search(graph g, int n, enum method method, uint32_t seed, int budget,
+                  int ants, double rho, result *out)
+{
+    return run_search(g, n, method, seed, budget, ants, rho, out, NULL);
+}
+
+static void check_deadlines(void)
+{
+    timeline t = {0};
+    result r = {0};
+    r.timing = &t;
+    r.best.cost = -1;
+    CHECK(accept_at(&r, 0.001));
+    r.best.cost = 42;
+    r.valid = r.evaluations = 1;
+    CHECK(accept_at(&r, 0.006));
+    CHECK(t.count == 2 && t.points[0].best.cost == 42 && t.points[1].evaluations == 1);
+    r.best.cost = 35;
+    CHECK(!accept_at(&r, 0.021));
+    CHECK(t.points[2].best.cost == 35 && t.points[2].last == 0.006);
+    CHECK(!accept_at(&r, 0.022) && t.count == TSP_DEADLINES);
 }
 
 static void contract(void)
@@ -205,6 +257,7 @@ static void contract(void)
     update(tau, N, 1, &t, 1);
     CHECK(tau[1][0] == 1e-6);
     permutation_checks();
+    check_deadlines();
     CHECK(!search(g, N, ANT, 0, 0, 1, 0, &r));
     CHECK(!search(g, N, ANT, 0, 1, 0, 0, &r));
     CHECK(!search(g, N, ANT, 0, 1, ANTS + 1, 0, &r));
@@ -224,25 +277,50 @@ static void contract(void)
     }
 }
 
-static void compare(void)
+static void compare(int timed)
 {
     const char *names[] = {"aco", "greedy", "ga", "ga_greedy"};
     graph g;
-    int n, seeds, seed, i, j, k;
+    int n, seeds, seed, i, j, k, repeat = 0;
     CHECK(scanf("%d%d", &n, &seeds) == 2 && n >= 3 && n <= LIMIT && seeds > 0 && seeds <= 30);
     for (i = 0; i < n; ++i)
         for (j = 0; j < n; ++j) CHECK(scanf("%d", &g[i][j]) == 1);
     CHECK(valid_graph(g, n));
-    puts("seed,method,at128,at512,cost,valid,evaluations,first_best,elapsed_us,tour");
-    for (seed = 0; seed < seeds; ++seed) {
+    if (timed) {
+        CHECK(scanf("%d", &repeat) == 1 && repeat >= 0 && repeat < 3);
+        puts("seed,method,ms,cost,valid,evaluations,last_us,elapsed_us,tour");
+    } else puts("seed,method,at128,at512,cost,valid,evaluations,first_best,elapsed_us,tour");
+    for (seed = timed ? -1 : 0; seed < seeds; ++seed) {
         for (k = 0; k < 4; ++k) {
-            int m = (seed + k) % 4;
+            int m = (seed + k + repeat + 4) % 4;
             result r;
+            timeline t = {0};
             double start = seconds(), elapsed;
+            t.start = start;
+            if (timed) {
+                unsigned int stream = seed < 0 ? 30 : (unsigned int)seed;
+                if (m < 2)
+                    CHECK(run_search(g, n, (enum method)m, stream, 100000000,
+                                     ANTS, 0.25, &r, &t));
+                else
+                    genetic(g, n, stream, m == 3, &r, &t);
+                elapsed = seconds() - start;
+                CHECK(t.count == TSP_DEADLINES);
+                if (seed < 0) continue;
+                for (j = 0; j < TSP_DEADLINES; ++j) {
+                    const snapshot *s = &t.points[j];
+                    printf("%d,%s,%d,%d,%d,%d,%.3f,%.3f,", seed, names[m], budgets_ms[j],
+                           s->best.cost, s->valid, s->evaluations, s->last * 1e6, elapsed * 1e6);
+                    if (s->valid)
+                        for (i = 0; i < n; ++i) printf("%s%d", i ? " " : "", s->best.path[i]);
+                    putchar('\n');
+                }
+                continue;
+            }
             if (m < 2) {
                 CHECK(search(g, n, (enum method)m, seed, TRIAL, ANTS, 0.25, &r));
             } else {
-                genetic(g, n, seed, m == 3, &r);
+                genetic(g, n, seed, m == 3, &r, NULL);
             }
             elapsed = seconds() - start;
             CHECK(r.evaluations == TRIAL);
@@ -263,8 +341,8 @@ int main(int argc, char **argv)
         contract();
         return 0;
     }
-    if (argc == 2 && !strcmp(argv[1], "--compare")) {
-        compare();
+    if (argc == 2 && (!strcmp(argv[1], "--compare") || !strcmp(argv[1], "--timed"))) {
+        compare(!strcmp(argv[1], "--timed"));
         return 0;
     }
     CHECK(argc == 1);
