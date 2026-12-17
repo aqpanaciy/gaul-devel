@@ -29,6 +29,11 @@ The isolated pso_api_boundaries test runs both profiles and boundary
 policies against the local prototype. See docs/pso-boundaries.md for
 the full replay against the archived GCC trials.
 
+The installed pso_restart test checks stagnation thresholds, replacement
+order, random draws and partial sweeps. The isolated pso_api_diversity
+test compares both profiles with the prototype. See docs/pso-diversity.md
+for the full replay of 960 archived runs.
+
 To compare
 the Classic MT19937 solver with the 240 archived Sphere and Rosenbrock
 trials on the reference GCC build, run from the source root

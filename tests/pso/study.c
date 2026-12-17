@@ -1139,7 +1139,7 @@ static double api_score(const double *x, size_t dim, void *data)
 
 /* Reuse the study objectives and check the API incumbent independently
  * at each budget. No prototype movement code runs on this path. */
-static void api_boundaries(trial *t, char **argv)
+static void api_boundaries(trial *t, char **argv, int restart)
 {
     const int marks[] = {BUDGET, 100000, LONG_BUDGET};
     int i, seed = problem(t, argv);
@@ -1154,6 +1154,12 @@ static void api_boundaries(trial *t, char **argv)
     opt.generator = GA_PSO_MT19937;
     opt.seed = seed;
     opt.boundary = !strcmp(argv[6], "stop") ? GA_PSO_CLAMP : GA_PSO_REFLECT;
+    if (restart) {
+        opt.restart = GA_PSO_PARTIAL;
+        opt.use_target = 1;
+        opt.target = target;
+        t->controls = OBSERVE; /* Print the public counters below. */
+    }
     t->count = (int)opt.particles;
     t->budget = LONG_BUDGET;
     for (i = 0; i < t->dim; ++i) {
@@ -1162,10 +1168,20 @@ static void api_boundaries(trial *t, char **argv)
     }
     CHECK(ga_pso_create(&ctx, t->dim, lo, hi, api_score, t, &opt) == GA_PSO_OK);
     for (i = 0; i < 3; ++i) {
-        CHECK(ga_pso_run(ctx, marks[i]-t->calls) == GA_PSO_OK);
+        ga_pso_status status = ga_pso_run(ctx, marks[i]-t->calls);
+        int hit = restart ? t->hit : 0;
+        CHECK(status == (hit ? GA_PSO_TARGET : GA_PSO_OK));
         CHECK(ga_pso_get_result(ctx, &result, point, t->dim) == GA_PSO_OK);
-        CHECK(t->calls == marks[i] && result.evaluations == (uint64_t)t->calls);
-        CHECK(result.sweeps+1 == result.evaluations/opt.particles);
+        CHECK(t->calls == (hit ? hit : marks[i]) && result.evaluations == (uint64_t)t->calls);
+        CHECK(result.first_hit == (uint64_t)hit);
+        CHECK(result.sweeps == (t->calls < t->count ? 0 : result.evaluations/opt.particles-1));
+        if (restart) {
+            int j;
+            printf("%d,%.17g,%.17g,%d,%llu,%llu,", t->calls, t->start, result.best_value,
+                   hit, (unsigned long long)result.restarts, (unsigned long long)result.replacements);
+            for (j = 0; j < t->dim; ++j) printf("%s%.17g", j ? " " : "", point[j]);
+            putchar('\n');
+        }
         CHECK(result.best_value == t->best && !memcmp(point, t->point, t->dim*sizeof(double)));
     }
     ga_pso_destroy(ctx);
@@ -1178,8 +1194,9 @@ int main(int argc, char **argv)
     geometry shape = {0};
     int i, j, seed, mode = 0;
     double start, elapsed;
-    if (argc == 7 && !strcmp(argv[1], "--api-boundaries")) {
-        api_boundaries(&t, argv);
+    if (argc == 7 && (!strcmp(argv[1], "--api-boundaries") ||
+                      !strcmp(argv[1], "--api-diversity"))) {
+        api_boundaries(&t, argv, !strcmp(argv[1], "--api-diversity"));
         return 0;
     }
     if ((argc == 7 || argc == 8) && !strcmp(argv[1], "--restart")) {

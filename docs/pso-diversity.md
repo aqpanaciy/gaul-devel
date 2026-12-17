@@ -125,6 +125,43 @@ GCC Release on WSL2 ran eight independent processes concurrently. These
 are equal-work measurements. The seeds and functions are reused, so
 the results do not estimate generalisation to unseen families.
 
+## Public partial restart verification
+
+The installed C test `pso_restart` checks the [API contract](pso-api.md)
+for both optimization directions. It probes the inclusive progress limit
+and the strict normalized RMS limit below, at and above their thresholds.
+It checks successive 100-sweep windows, personal record selection, ties,
+the frozen guide, replacement draws with both generators and stopping
+between replacements.
+
+The study test `pso_api_diversity` compares six runs with the local
+prototype. The full GCC Release replay uses the archived restart arm
+with fixed inertia, Reflect, MT19937 and a target of 1e-6. It covers
+eight functions in 10D and 20D, seeds 30 through 59 and both profiles.
+
+| Profile | Runs | Partial restarts | Target hits |
+| --- | ---: | ---: | ---: |
+| Classic | 480 | 2,378 | 254 |
+| Selected | 480 | 2,722 | 267 |
+| Total | 960 | 5,100 | 521 |
+
+The API evaluated 37,390 replacement particles. All 2,880 checkpoints
+at 20,000, 100,000 and 200,000 evaluations agreed on the initial score,
+first hit and restart count. At the 1,396 checkpoints before a hit,
+the best score and coordinates matched exactly. The prototype continues
+after a hit with restarts suppressed. The API stops at the hit, so the
+remaining checks verify the evaluation count, target and persistence of
+the terminal result across repeated calls.
+
+Run from the source root in a fresh build directory.
+
+```sh
+CC=gcc CXX=g++ cmake -S tests/pso -B build/diversity-api -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_EXAMPLES=OFF
+cmake --build build/diversity-api --target pso_study
+ctest --test-dir build/diversity-api -R '^pso_api_diversity$' --output-on-failure
+python3 -B tests/pso/api_diversity.py build/diversity-api/pso_study --archive docs/pso/diversity/runs.csv.gz --jobs 6
+```
+
 ## Reproduction
 
 Build the [standalone study](pso.md). From the repository root choose

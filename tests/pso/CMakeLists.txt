@@ -21,6 +21,8 @@ add_test(NAME pso_api_boundaries COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/api_boundaries.py" "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_boundaries COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/boundary_report.py" --smoke "$<TARGET_FILE:pso_study>")
+add_test(NAME pso_api_diversity COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/api_diversity.py" "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_diversity COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/diversity_report.py" --smoke "$<TARGET_FILE:pso_study>")
 add_test(NAME pso_hybrid COMMAND "${Python3_EXECUTABLE}" -B
@@ -48,6 +50,7 @@ add_test(NAME pso_landscapes COMMAND "${Python3_EXECUTABLE}" -B
 add_test(NAME pso_restarts COMMAND "${Python3_EXECUTABLE}" -B
   "${CMAKE_CURRENT_SOURCE_DIR}/restart_report.py" --smoke "$<TARGET_FILE:pso_study>")
 set_tests_properties(pso_geometry pso_race pso_landscapes pso_restarts PROPERTIES TIMEOUT 300)
-set_tests_properties(pso_contract pso_replay pso_extended pso_api_boundaries pso_boundaries pso_diversity pso_hybrid
+set_tests_properties(pso_contract pso_replay pso_extended pso_api_boundaries pso_boundaries
+  pso_diversity pso_api_diversity pso_hybrid
   pso_local_search pso_allocation pso_continuation pso_switching pso_joint pso_validation
   pso_million PROPERTIES TIMEOUT 120)
