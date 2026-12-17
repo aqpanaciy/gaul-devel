@@ -15,21 +15,8 @@ GAULFUNC void study_native(population *pop, enum backend backend)
     }
 #endif
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
-    case FORKED: {
-        int ids[2], fds[4], i;
-        pid_t pid[2];
-        if (pipe(fds) || pipe(fds + 2)) abort();
-        gaul_survival_forked(pop, 2, ids, pid, fds);
-        for (i = 0; i < 4; ++i) close(fds[i]);
-        return;
-    }
-#endif
-#ifdef HAVE_MPI
-    case LOCAL_MP:
-        gaul_survival_mp(pop);
-        return;
-    case LOCAL_MPI:
-        gaul_survival_mpi(pop);
+    case FORKED:
+        gaul_survival_forked(pop, 2);
         return;
 #endif
     default:

@@ -1,4 +1,9 @@
 Changes since release 0.1851-0:
+- Apply the same six survival rules in serial, OpenMP, pthreads, fork
+  and MPI evolution. Preserve objective vectors during evaluation,
+  adaptation and migration. Rebuild all MPI peers together for the
+  updated messages. ga_evolution_mp now returns the final population
+  on every rank.
 - Fix Pareto dominance in serial and OpenMP survival. Equal objective
   vectors no longer eliminate one another. Remove the shared Pareto
   counter and keep the entire nondominated front above the target size.

@@ -2,7 +2,8 @@
 #define SURVIVAL_STUDY_H
 #include <gaul.h>
 
-enum backend { SERIAL, THREADED, FORKED, LOCAL_MP, LOCAL_MPI };
+enum backend { SERIAL, THREADED, FORKED, COLLECTIVE_MP, ATTACHED_MPI };
+int evolution_check(enum backend backend, int argc, char **argv);
 GAULFUNC void study_native(population *pop, enum backend backend);
 
 struct key {

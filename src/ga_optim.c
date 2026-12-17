@@ -36,35 +36,15 @@
 		have been replaced with much more flexible alternatives
 		and will be removed in the near future.
 
-  To do:	Finish rewriting parallel versions, ga_evolution_mp() in particular.
+  To do:	Finish rewriting parallel versions.
 		Write ga_evolution_pvm().
 		Remove much duplicated code.
-		OpenMOSIX fix.  See below.
 		gaul_adapt_and_evaluate_forked() and gaul_adapt_and_evaluate_threaded() are only parallelized for the case that no adaptation occurs.
 
  **********************************************************************/
 
 #include "gaul/ga_optim.h"
 #include "gaul/ga_core.h"
-
-/*
- * Here is a kludge.
- *
- * This constant, if defined, causes a 10 microsecond delay to be
- * inserted after each fork() call.  It shouldn't be needed, but
- * apparently on OpenMOSIX lots of processes started at the same
- * time cause all sorts of problems (mostly bus errors).  This
- * delay gives OpenMOSIX a chance to migrate some processes to
- * other nodes before this becomes a problem (hopefully).
- *
- * A long-term fix fix will be to check the return value from the
- * forked processes and repeat them if they died.  This may be
- * added... eventually.
- *
- * I don't think this is needed anymore for recent versions of
- * OpenMOSIX.
- */
-#define NEED_MOSIX_FORK_HACK 1
 
 #ifdef HAVE_MPI
 /*
@@ -85,6 +65,7 @@ static char	node_name[MPI_MAX_PROCESSOR_NAME];	/* String containing processor na
 #define GA_TAG_INSTRUCTION		1003
 #define GA_TAG_FITNESS			1004
 #define GA_TAG_CHROMOSOMES		1005
+#define GA_TAG_OBJECTIVES           1006
 
 /**********************************************************************
   mpi_init()
@@ -109,20 +90,6 @@ static void mpi_init(void)
     }
 
   return;
-  }
-
-
-/**********************************************************************
-  mpi_ismaster()
-  synopsis:	Is this the master process?
-  parameters:
-  return:	TRUE if master process, FALSE otherwise.
-  last updated:	03 Feb 2003
- **********************************************************************/
-
-static boolean mpi_ismaster(void)
-  {
-  return (rank==0);
   }
 
 
@@ -206,12 +173,13 @@ static void gaul_bond_slaves_mpi(population *pop, int buffer_len, int buffer_max
   int		mpi_rank;		/* Rank of slave process. */
   int		mpi_size;		/* Number of slave processes. */
   MPI_Status	status;			/* MPI status structure. */
-  int		two_int[2];		/* Send buffer. */
+  int		header[3];		/* Send buffer. */
 
   MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
 
-  two_int[0] = buffer_len;
-  two_int[1] = buffer_max;
+  header[0] = buffer_len;
+  header[1] = buffer_max;
+  header[2] = pop->fitness_dimensions;
 
 /*
  * Listen for all slave processes.
@@ -224,7 +192,7 @@ static void gaul_bond_slaves_mpi(population *pop, int buffer_len, int buffer_max
 /*
  * Send slave the buffer length that it will require.
  */
-    MPI_Send(two_int, 2, MPI_INT, status.MPI_SOURCE, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD);
+    MPI_Send(header, 3, MPI_INT, status.MPI_SOURCE, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD);
     }
 
   return;
@@ -282,11 +250,11 @@ GAULFUNC void ga_attach_mpi_slave( population *pop )
   int		buffer_len=0;		/* Length of buffer to receive. */
   int		buffer_max=0;		/* Chromosome byte representation length. */
   int		mpi_rank;		/* Rank of MPI process; should never be 0 here. */
-  int		two_int[2];		/* Send buffer. */
+  int		header[3];		/* Send buffer. */
 
 /*
  * Rank zero process is master.  This handles evolution.  Other processes are slaves
- * which simply evaluate entities, and should be attached using ga_attach_slave().
+ * which simply evaluate entities, and should be attached using ga_attach_mpi_slave().
  */
   MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank);
   if (mpi_rank == 0) die("ga_attach_mpi_slave() called by process with rank=0.");
@@ -295,27 +263,27 @@ GAULFUNC void ga_attach_mpi_slave( population *pop )
  * Send notification to master.
  */
 /*  printf("DEBUG: Process %d notifying master\n", mpi_rank);*/
-  MPI_Send(&mpi_rank, 1, MPI_INT, 0, GA_TAG_SLAVE_NOTIFICATION, MPI_COMM_WORLD);
-
-/*
- * Allocate chromosome transfer buffer.
- */
-  MPI_Recv(two_int, 2, MPI_INT, 0, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD, &status);
-  buffer_len = two_int[0];
-  buffer_max = two_int[1];
-  if ( !(buffer = s_malloc(buffer_len*sizeof(gaulbyte))) )
-    die("Unable to allocate memory");
-
-/* printf("DEBUG: slave buffer len %d %d\n", buffer_len, buffer_max);*/
-
-/*
- * Enter task loop.
- */
+  /* Each attachment may use a different chromosome buffer. */
+  single_int = 1;
   do
     {
 /*
  * Recieve instruction packet.
  */
+    if (single_int == 1)
+      {
+      MPI_Send(&mpi_rank, 1, MPI_INT, 0, GA_TAG_SLAVE_NOTIFICATION, MPI_COMM_WORLD);
+      MPI_Recv(header, 3, MPI_INT, 0, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD, &status);
+      buffer_len = header[0];
+      buffer_max = header[1];
+      if (buffer_len > 0)
+        {
+        if (header[2] != pop->fitness_dimensions)
+          die("MPI worker and coordinator fitness dimensions differ");
+        if ( !(buffer = s_malloc(buffer_len*sizeof(gaulbyte))) )
+          die("Unable to allocate memory");
+        }
+      }
     MPI_Recv(&single_int, 1, MPI_INT, 0, GA_TAG_INSTRUCTION, MPI_COMM_WORLD, &status);
 
 /*    printf("DEBUG: slave %d recieved instruction %d\n", mpi_rank, single_int);*/
@@ -328,10 +296,8 @@ GAULFUNC void ga_attach_mpi_slave( population *pop )
         finished=TRUE;
         break;
       case 1:
-        /* Prepare for calculations with a new population. */
-/* FIXME: Incomplete. */
-        MPI_Send(&mpi_rank, 1, MPI_INT, 0, GA_TAG_SLAVE_NOTIFICATION, MPI_COMM_WORLD);
-        MPI_Recv(two_int, 2, MPI_INT, 0, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD, &status);
+        s_free(buffer);
+        buffer = NULL;
         break;
       case 2:
         /* Evaluation required. */
@@ -341,6 +307,9 @@ GAULFUNC void ga_attach_mpi_slave( population *pop )
         if ( pop->evaluate(pop, entity) == FALSE )
           entity->fitness = GA_MIN_FITNESS;
         MPI_Send(&(entity->fitness), 1, MPI_DOUBLE, 0, GA_TAG_FITNESS, MPI_COMM_WORLD);
+        if (pop->fitness_dimensions > 0)
+          MPI_Send(entity->fitvector, pop->fitness_dimensions, MPI_DOUBLE, 0,
+                   GA_TAG_OBJECTIVES, MPI_COMM_WORLD);
         ga_entity_dereference(pop, entity);
         break;
       case 3:
@@ -409,7 +378,7 @@ GAULFUNC void ga_detach_mpi_slaves(void)
   int		instruction=0;		/* Detach instruction. */
   int		mpi_size;		/* Number of slave processes. */
   int		mpi_rank;		/* Rank of MPI process; should never be 0 here. */
-  int		two_int[2]={0,0};	/* Send buffer. */
+  int		header[3]={0,0,0};	/* Send buffer. */
   MPI_Status	status;			/* MPI status structure. */
 
   MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
@@ -426,7 +395,7 @@ GAULFUNC void ga_detach_mpi_slaves(void)
 /*
  * Send slave the buffer length that it will require.
  */
-    MPI_Send(two_int, 2, MPI_INT, status.MPI_SOURCE, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD);
+    MPI_Send(header, 3, MPI_INT, status.MPI_SOURCE, GA_TAG_BUFFER_LEN, MPI_COMM_WORLD);
     }
 
   for (i=1; i<mpi_size; i++)
@@ -465,6 +434,18 @@ static void gaul_entity_swap_rank(population *pop, const int rank1, const int ra
   }
 
 
+static void gaul_migrate_entity(population *dest, population *src, int index)
+  {
+  entity *item = src->entity_iarray[index];
+  entity *copy;
+  if (dest->fitness_dimensions != src->fitness_dimensions)
+    die("Migrating populations have different fitness dimensions");
+  copy = ga_entity_clone(dest, item);
+  if (dest->fitness_dimensions > 0)
+    memcpy(copy->fitvector, item->fitvector, sizeof(double)*dest->fitness_dimensions);
+  }
+
+
 /**********************************************************************
   gaul_migration()
   synopsis:	Migration cycle.
@@ -488,7 +469,7 @@ static void gaul_migration(const int num_pops, population **pops)
       {
       if (random_boolean_prob(pops[current_island]->migration_ratio))
         {
-        ga_entity_clone(pops[current_island-1], pops[current_island]->entity_iarray[i]);
+        gaul_migrate_entity(pops[current_island-1], pops[current_island], i);
 /* printf("%d, %d: Cloned %d %f\n", mpi_get_rank(), current_island, i, pops[current_island]->entity_iarray[i]->fitness);*/
         }
       }
@@ -497,7 +478,7 @@ static void gaul_migration(const int num_pops, population **pops)
   for(i=0; i<pop0_osize; i++)
     {
     if (random_boolean_prob(pops[0]->migration_ratio))
-      ga_entity_clone(pops[num_pops-1], pops[0]->entity_iarray[i]);
+      gaul_migrate_entity(pops[num_pops-1], pops[0], i);
 /*  printf("%d, 0: Cloned %d %f\n", mpi_get_rank(), i, pops[current_island]->entity_iarray[i]->fitness);*/
     }
 
@@ -627,95 +608,6 @@ static void gaul_mutation(population *pop)
 
 
 /**********************************************************************
-  gaul_evaluation_slave_mp()
-  synopsis:	Fitness evaluations and adaptations are performed here.
-  parameters:	population *pop
-  return:	none
-  last updated:	03 Feb 2003
- **********************************************************************/
-
-#ifdef HAVE_MPI
-static void gaul_evaluation_slave_mp(population *pop)
-  {
-  MPI_Status	status;			/* MPI status structure. */
-  int		single_int;		/* Receive buffer. */
-  gaulbyte		*buffer;		/* Receive buffer. */
-  boolean	finished=FALSE;		/* Whether this slave is done. */
-  entity	*entity, *adult;	/* Received entity, adapted entity. */
-  int	len=0;			/* Length of buffer to receive. */
-
-/*
- * Allocate receive buffer.
- * FIXME: This length data shouldn't be needed!
- */
-  MPI_Recv(&len, 1, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
-  if ( !(buffer = s_malloc(len*sizeof(gaulbyte))) )
-    die("Unable to allocate memory");
-
-/*printf("DEBUG: slave %d recieved %d (len)\n", rank, len);*/
-
-/*
- * Instruction packet.
- */
-  do
-    {
-    MPI_Recv(&single_int, 1, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
-
-/*printf("DEBUG: slave %d recieved %d (instruction)\n", rank, len);*/
-
-    switch (single_int)
-      {
-      case 0:
-        /* Evaluation required. */
-        entity = ga_get_free_entity(pop);
-        MPI_Recv(buffer, len, MPI_CHAR, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
-        pop->chromosome_from_bytes(pop, entity, buffer);
-        if ( pop->evaluate(pop, entity) == FALSE )
-          entity->fitness = GA_MIN_FITNESS;
-        MPI_Send(&(entity->fitness), 1, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
-        break;
-      case 1:
-        /* Baldwinian adaptation required. */
-        entity = ga_get_free_entity(pop);
-        MPI_Recv(buffer, len, MPI_CHAR, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
-        pop->chromosome_from_bytes(pop, entity, buffer);
-        adult = pop->adapt(pop, entity);
-        MPI_Send(&(adult->fitness), 1, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
-        break;
-      case 2:
-        /* Lamarkian adaptation required. */
-        entity = ga_get_free_entity(pop);
-        MPI_Recv(buffer, len, MPI_CHAR, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
-        pop->chromosome_from_bytes(pop, entity, buffer);
-        adult = pop->adapt(pop, entity);
-        MPI_Send(&(adult->fitness), 1, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
-        pop->chromosome_to_bytes(pop, adult, &buffer, &len);
-        MPI_Send(buffer, len, MPI_CHAR, 0, 0, MPI_COMM_WORLD);
-        break;
-      case 3:
-        /* No more jobs. */
-        finished=TRUE;
-        break;
-      default:
-        die("Unknown instruction packet recieved");
-      }
-
-    } while (finished==FALSE);
-
-/*
- * Synchronise population on this process with that on the master process.
- */
-  ga_genocide(pop,0);
-  ga_population_append_receive(pop, 0);
-
-  s_free(buffer);
-
-  return;
-  }
-#endif
-
-
-/**********************************************************************
   gaul_ensure_evaluations()
   synopsis:	Fitness evaluations.
 		Evaluate all previously unevaluated entities.
@@ -746,252 +638,150 @@ static void gaul_ensure_evaluations(population *pop)
   }
 
 
-/**********************************************************************
-  gaul_ensure_evaluations_mp()
-  synopsis:	Fitness evaluations.
-		Evaluate all previously unevaluated entities.
-		No adaptation.
-  parameters:	population *pop
-  return:	none
-  last updated:	03 Feb 2003
- **********************************************************************/
-
 #ifdef HAVE_MPI
-static void gaul_ensure_evaluations_mp(population *pop)
+/* Keep at most one outstanding evaluation per worker. Receive the vector
+ * from the same source as its scalar before assigning that worker again. */
+static void gaul_evaluate_mpi(population *pop, int first, boolean force, int *eid,
+                              gaulbyte *buffer, int buffer_len, int buffer_max)
   {
-  int		i;			/* Loop variable over entity ranks. */
+  int workers, active = 0, instruction = 2, next = first;
 
-  plog(LOG_FIXME, "Need to parallelise this!");
-
-  for (i=0; i<pop->size; i++)
+  MPI_Comm_size(MPI_COMM_WORLD, &workers);
+  workers--;
+  if (!workers)
     {
-    if (pop->entity_iarray[i]->fitness == GA_MIN_FITNESS)
-      if ( pop->evaluate(pop, pop->entity_iarray[i]) == FALSE )
-        pop->entity_iarray[i]->fitness = GA_MIN_FITNESS;
+    for (; next<pop->size; next++)
+      {
+      entity *item = pop->entity_iarray[next];
+      if ((force || item->fitness == GA_MIN_FITNESS) && !pop->evaluate(pop, item))
+        item->fitness = GA_MIN_FITNESS;
+      }
+    return;
     }
+  while (next < pop->size || active)
+    {
+    int worker;
+    if (active && (next == pop->size || active == workers))
+      {
+      MPI_Status status;
+      double score;
+      entity *item;
+      MPI_Recv(&score, 1, MPI_DOUBLE, MPI_ANY_SOURCE, GA_TAG_FITNESS,
+               MPI_COMM_WORLD, &status);
+      worker = status.MPI_SOURCE;
+      item = pop->entity_iarray[eid[worker-1]];
+      item->fitness = score;
+      if (pop->fitness_dimensions > 0)
+        MPI_Recv(item->fitvector, pop->fitness_dimensions, MPI_DOUBLE, worker,
+                 GA_TAG_OBJECTIVES, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+      active--;
+      }
+    else
+      worker = active+1;
 
-  return;
+    while (!force && next < pop->size &&
+           pop->entity_iarray[next]->fitness != GA_MIN_FITNESS) next++;
+    if (next < pop->size)
+      {
+      gaulbyte *bytes = buffer_max ? buffer : NULL;
+      unsigned int capacity = buffer_max;
+      if (pop->chromosome_to_bytes(pop, pop->entity_iarray[next], &bytes, &capacity)
+          != (unsigned int)buffer_len)
+        die("MPI evaluation requires fixed-length chromosomes");
+      eid[worker-1] = next++;
+      MPI_Send(&instruction, 1, MPI_INT, worker, GA_TAG_INSTRUCTION, MPI_COMM_WORLD);
+      MPI_Send(bytes, buffer_len, MPI_CHAR, worker, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
+      active++;
+      }
+    }
   }
 #endif
 
-
-/**********************************************************************
-  gaul_ensure_evaluations_mpi()
-  synopsis:	Fitness evaluations.
-		Evaluate all previously unevaluated entities.
-		No adaptation.
-  parameters:	population *pop
-  return:	none
-  last updated:	10 May 2004
- **********************************************************************/
-
-#ifdef HAVE_MPI
-static void gaul_ensure_evaluations_mpi( population *pop, int *eid,
-                        gaulbyte *buffer, int buffer_len, int buffer_max )
-  {
-  MPI_Status	status;			/* MPI status structure. */
-  double	single_double;		/* Recieve buffer. */
-  int		instruction=2;		/* Detach instruction. */
-  int		mpi_size;		/* Number of slave processes. */
-  int		process_num;		/* Number of remote processes running calculations. */
-  int		eval_num;		/* Id of entity being processed. */
-  gaulbyte		*chromo=NULL;		/* Chromosome in byte form. */
-
-  MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
-
-/*
- * A process is notifed to begin each fitness evaluation until
- * all processes are busy, at which point we wait for
- * results before initiating more.
- *
- * Skip evaluations for entities that have been previously evaluated.
- */
-  process_num = 0;
-  eval_num = 0;
-
-  /* Skip to the next entity which needs evaluating. */
-  while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-
-  while (process_num < mpi_size-1 && eval_num < pop->size)
-    {
-    eid[process_num] = eval_num;
-
-/* Send instruction and required data. */
-    MPI_Send(&instruction, 1, MPI_INT, process_num+1, GA_TAG_INSTRUCTION, MPI_COMM_WORLD);
-    if (buffer_max==0)
-      {
-      pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &chromo, &buffer_max);
-      MPI_Send(chromo, buffer_len, MPI_CHAR, process_num+1, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-      }
-    else
-      {
-      pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &buffer, &buffer_len);
-      MPI_Send(buffer, buffer_len, MPI_CHAR, process_num+1, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-      }
-
-    process_num++;
-    eval_num++;
-
-    /* Skip to the next entity which needs evaluating. */
-    while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-    }
-
-  while (process_num > 0)
-    { /* Wait for a process to finish. */
-    MPI_Recv(&single_double, 1, MPI_DOUBLE, MPI_ANY_SOURCE, GA_TAG_FITNESS, MPI_COMM_WORLD, &status);
-    /* FIXME: Check status here. */
-
-    /* Find which entity this process was evaluating. */
-    if (eid[status.MPI_SOURCE-1] == -1) die("Internal error.  eid is -1");
-
-    pop->entity_iarray[eid[status.MPI_SOURCE-1]]->fitness = single_double;
-
-    if (eval_num < pop->size)
-      {
-      eid[status.MPI_SOURCE-1] = eval_num;
-
-      MPI_Send(&instruction, 1, MPI_INT, status.MPI_SOURCE, GA_TAG_INSTRUCTION, MPI_COMM_WORLD);
-      if (buffer_max==0)
-        {
-        pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &chromo, &buffer_max);
-        MPI_Send(chromo, buffer_len, MPI_CHAR, status.MPI_SOURCE, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-        }
-      else
-        {
-        pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &buffer, &buffer_len);
-        MPI_Send(buffer, buffer_len, MPI_CHAR, status.MPI_SOURCE, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-        }
-
-      eval_num++;
-
-      /* Skip to the next entity which needs evaluating. */
-      while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-      }
-    else
-      {
-      eid[status.MPI_SOURCE-1] = -1;
-      process_num--;
-      }
-    }
-
-  return;
-  }
-#endif
-
-
-/**********************************************************************
-  gaul_ensure_evaluations_forked()
-  synopsis:	Fitness evaluations.
-		Evaluate all previously unevaluated entities.
-		No adaptation.
-  parameters:	population *pop
-  return:	none
-  last updated:	30 Jun 2002
- **********************************************************************/
 
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
-static void gaul_ensure_evaluations_forked(population *pop, const int num_processes,
-			int *eid, pid_t *pid, const int *evalpipe)
+#include <poll.h>
+
+/* A vector may exceed the pipe capacity. Drain a ready pipe before
+ * waiting for its child, and handle short transfers in both directions. */
+static void gaul_pipe_transfer(int fd, double *values, size_t count, boolean sending)
   {
-  int		fork_num;		/* Index of current forked process. */
-  int		num_forks;		/* Number of forked processes. */
-  int		eval_num;		/* Index of current entity. */
-  pid_t		fpid;			/* PID of completed child process. */
-
-/*
- * A forked process is started for each fitness evaluation upto
- * a maximum of max_processes at which point we wait for
- * results before forking more.
- *
- * Skip evaluations for entities that have been previously evaluated.
- */
-  fork_num = 0;
-  eval_num = 0;
-
-  /* Fork initial processes. */
-  /* Skip to the next entity which needs evaluating. */
-  while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-
-  while (fork_num < num_processes && eval_num < pop->size)
+  unsigned char *data = (unsigned char *)values;
+  size_t remaining = count * sizeof(double);
+  while (remaining)
     {
-    eid[fork_num] = eval_num;
-    pid[fork_num] = fork();
-
-    if (pid[fork_num] < 0)
-      {       /* Error in fork. */
-      dief("Error %d in fork. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-      }
-    else if (pid[fork_num] == 0)
-      {       /* This is the child process. */
-      if ( pop->evaluate(pop, pop->entity_iarray[eval_num]) == FALSE )
-        pop->entity_iarray[eval_num]->fitness = GA_MIN_FITNESS;
-
-      write(evalpipe[2*fork_num+1], &(pop->entity_iarray[eval_num]->fitness), sizeof(double));
-
-      fsync(evalpipe[2*fork_num+1]);	/* Ensure data is written to pipe. */
-      _exit(1);
-      }
-
-    fork_num++;
-    eval_num++;
-
-    /* Skip to the next entity which needs evaluating. */
-    while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-#ifdef NEED_MOSIX_FORK_HACK
-    usleep(10);
-#endif
-    }
-  num_forks = fork_num;
-
-  /* Wait for a forked process to finish and, if needed, fork another. */
-  while (num_forks > 0)
-    {
-    fpid = wait(NULL);
-
-    if (fpid == -1) die("Error in wait().");
-
-    /* Find which entity this forked process was evaluating. */
-    fork_num = 0;
-    while (fpid != pid[fork_num]) fork_num++;
-
-    if (eid[fork_num] == -1) die("Internal error.  eid is -1");
-
-    read(evalpipe[2*fork_num], &(pop->entity_iarray[eid[fork_num]]->fitness), sizeof(double));
-
-    if (eval_num < pop->size)
-      {       /* New fork. */
-      eid[fork_num] = eval_num;
-      pid[fork_num] = fork();
-
-      if (pid[fork_num] < 0)
-        {       /* Error in fork. */
-        dief("Error %d in fork. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-        }
-      else if (pid[fork_num] == 0)
-        {       /* This is the child process. */
-        if ( pop->evaluate(pop, pop->entity_iarray[eval_num]) == FALSE )
-          pop->entity_iarray[eval_num]->fitness = GA_MIN_FITNESS;
-
-        write(evalpipe[2*fork_num+1], &(pop->entity_iarray[eval_num]->fitness), sizeof(double));
-
-        fsync(evalpipe[2*fork_num+1]);	/* Ensure data is written to pipe. */
-        _exit(1);
-        }
-
-      eval_num++;
-
-      /* Skip to the next entity which needs evaluating. */
-      while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-      }
-    else
+    ssize_t n = sending ? write(fd, data, remaining) : read(fd, data, remaining);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0)
       {
-      pid[fork_num] = -1;
-      eid[fork_num] = -1;
-      num_forks--;
+      if (sending) _exit(1);
+      die("Incomplete forked fitness result");
+      }
+    data += n;
+    remaining -= n;
+    }
+  }
+
+static void gaul_evaluate_forked(population *pop, int workers, int first,
+                                 int end, boolean force)
+  {
+  struct job { pid_t pid; entity *item; } *jobs;
+  struct pollfd *pipes;
+  int i, active = 0, next = first;
+
+  if (first >= end) return;
+  if (pop->fitness_dimensions < 0) die("Invalid fitness dimensions");
+  if (workers > end-first) workers = end-first;
+  jobs = s_malloc(sizeof(*jobs)*workers);
+  pipes = s_malloc(sizeof(*pipes)*workers);
+  if (!jobs || !pipes) die("Unable to allocate memory");
+
+  while (next < end || active)
+    {
+    int ready;
+    while (next < end && active < workers)
+      {
+      int fd[2];
+      entity *item = pop->entity_iarray[next++];
+      if (!force && item->fitness != GA_MIN_FITNESS) continue;
+      if (pipe(fd) < 0) die("Unable to open evaluation pipe");
+      jobs[active].item = item;
+      jobs[active].pid = fork();
+      if (jobs[active].pid < 0) dief("fork failed: %s", strerror(errno));
+      if (jobs[active].pid == 0)
+        {
+        close(fd[0]);
+        if (!pop->evaluate(pop, item)) item->fitness = GA_MIN_FITNESS;
+        gaul_pipe_transfer(fd[1], &item->fitness, 1, TRUE);
+        gaul_pipe_transfer(fd[1], item->fitvector, pop->fitness_dimensions, TRUE);
+        _exit(0);
+        }
+      close(fd[1]);
+      pipes[active].fd = fd[0];
+      pipes[active].events = POLLIN;
+      active++;
+      }
+    if (!active) break;
+    do { ready = poll(pipes, active, -1); } while (ready < 0 && errno == EINTR);
+    if (ready < 0) dief("poll failed: %s", strerror(errno));
+    for (i=active-1; i>=0; i--)
+      {
+      int status;
+      pid_t result;
+      entity *item = jobs[i].item;
+      if (!pipes[i].revents) continue;
+      gaul_pipe_transfer(pipes[i].fd, &item->fitness, 1, FALSE);
+      gaul_pipe_transfer(pipes[i].fd, item->fitvector, pop->fitness_dimensions, FALSE);
+      close(pipes[i].fd);
+      do { result = waitpid(jobs[i].pid, &status, 0); } while (result < 0 && errno == EINTR);
+      if (result < 0 || !WIFEXITED(status) || WEXITSTATUS(status))
+        die("Forked evaluation failed");
+      active--;
+      jobs[i] = jobs[active];
+      pipes[i] = pipes[active];
       }
     }
-
-  return;
+  s_free(pipes);
+  s_free(jobs);
   }
 #endif
 
@@ -1038,11 +828,11 @@ printf("DEBUG: Thread %d has evaluated entity %d\n", ((threaddata_t *)data)->thr
 
 /* Only the parent owns slot metadata. Join before reusing a slot so that
  * fitness writes are visible without polling a shared completion flag. */
-static void gaul_evaluate_range(population *pop, int count, boolean force,
+static void gaul_evaluate_range(population *pop, int first, int count, boolean force,
                                 int max_threads, threaddata_t *slots)
   {
   int next = 0, active = 0, i, rc;
-  for (i=0; i<count; i++)
+  for (i=first; i<count; i++)
     {
     if (!force && pop->entity_iarray[i]->fitness != GA_MIN_FITNESS) continue;
     if (active == max_threads)
@@ -1068,9 +858,17 @@ static void gaul_evaluate_range(population *pop, int count, boolean force,
 
 static void gaul_ensure_evaluations_threaded(population *pop, const int max_threads, threaddata_t *threaddata)
   {
-  gaul_evaluate_range(pop, pop->size, FALSE, max_threads, threaddata);
+  gaul_evaluate_range(pop, 0, pop->size, FALSE, max_threads, threaddata);
   }
 #endif /* HAVE_PTHREADS */
+
+
+static void gaul_copy_fitness(const population *pop, entity *dest, const entity *src)
+  {
+  dest->fitness = src->fitness;
+  if (pop->fitness_dimensions > 0)
+    memcpy(dest->fitvector, src->fitvector, sizeof(double)*pop->fitness_dimensions);
+  }
 
 
 /**********************************************************************
@@ -1118,7 +916,7 @@ static void gaul_adapt_and_evaluate(population *pop)
       for (i=0; i<pop->orig_size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1138,7 +936,7 @@ static void gaul_adapt_and_evaluate(population *pop)
       for (i=pop->orig_size; i<pop->size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1156,105 +954,6 @@ static void gaul_adapt_and_evaluate(population *pop)
 
   return;
   }
-
-
-/**********************************************************************
-  gaul_adapt_and_evaluate_mp()
-  synopsis:	Fitness evaluations.
-		Evaluate the new entities produced in the current
-		generation, whilst performing any necessary adaptation.
-		MPI version.
-  parameters:	population *pop
-  return:	none
-  last updated:	03 Feb 2003
- **********************************************************************/
-
-#ifdef HAVE_MPI
-static void gaul_adapt_and_evaluate_mp(population *pop)
-  {
-  int		i;			/* Loop variable over entity ranks. */
-  entity	*adult=NULL;		/* Adapted entity. */
-  int		adultrank;		/* Rank of adapted entity. */
-
-  plog(LOG_FIXME, "Need to parallelise this!");
-
-  if (pop->scheme == GA_SCHEME_DARWIN)
-    {	/* This is pure Darwinian evolution.  Simply assess fitness of all children.  */
-
-    plog(LOG_VERBOSE, "*** Fitness Evaluations ***");
-
-#pragma omp parallel for \
-   shared(pop) private(i) \
-   schedule(static)
-    for (i=pop->orig_size; i<pop->size; i++)
-      {
-      if ( pop->evaluate(pop, pop->entity_iarray[i]) == FALSE )
-        pop->entity_iarray[i]->fitness = GA_MIN_FITNESS;
-      }
-
-    return;
-    }
-  else
-    {	/* Some kind of adaptation is required.  First reevaluate parents, as needed, then children. */
-
-    plog(LOG_VERBOSE, "*** Adaptation and Fitness Evaluations ***");
-
-    if ( (pop->scheme & GA_SCHEME_BALDWIN_PARENTS)!=0 )
-      {
-#pragma omp parallel for \
-   shared(pop) private(i,adult) \
-   schedule(static)
-      for (i=0; i<pop->orig_size; i++)
-        {
-        adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
-        ga_entity_dereference(pop, adult);
-        }
-      }
-    else if ( (pop->scheme & GA_SCHEME_LAMARCK_PARENTS)!=0 )
-      {
-#pragma omp parallel for \
-   shared(pop) private(i,adult,adultrank) \
-   schedule(static)
-      for (i=0; i<pop->orig_size; i++)
-        {
-        adult = pop->adapt(pop, pop->entity_iarray[i]);
-        adultrank = ga_get_entity_rank(pop, adult);
-        gaul_entity_swap_rank(pop, i, adultrank);
-        ga_entity_dereference_by_rank(pop, adultrank);
-        }
-      }
-
-    if ( (pop->scheme & GA_SCHEME_BALDWIN_CHILDREN)!=0 )
-      { 
-#pragma omp parallel for \
-   shared(pop) private(i,adult) \
-   schedule(static)
-      for (i=pop->orig_size; i<pop->size; i++)
-        {
-        adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
-        ga_entity_dereference(pop, adult);
-        }
-      }
-    else if ( (pop->scheme & GA_SCHEME_LAMARCK_CHILDREN)!=0 )
-      {
-#pragma omp parallel for \
-   shared(pop) private(i,adult,adultrank) \
-   schedule(static)
-      for (i=pop->orig_size; i<pop->size; i++)
-        {
-        adult = pop->adapt(pop, pop->entity_iarray[i]);
-        adultrank = ga_get_entity_rank(pop, adult);
-        gaul_entity_swap_rank(pop, i, adultrank);
-        ga_entity_dereference_by_rank(pop, adultrank);
-        }
-      }
-    }
-
-  return;
-  }
-#endif
 
 
 /**********************************************************************
@@ -1275,98 +974,8 @@ static void gaul_adapt_and_evaluate_mpi( population *pop, int *eid,
   int		i;			/* Loop variable over entity ranks. */
   entity	*adult=NULL;		/* Adapted entity. */
   int		adultrank;		/* Rank of adapted entity. */
-  MPI_Status	status;			/* MPI status structure. */
-  double	single_double;		/* Recieve buffer. */
-  int		instruction=2;		/* Detach instruction. */
-  int		mpi_size;		/* Number of slave processes. */
-  int		process_num;		/* Number of remote processes running calculations. */
-  int		eval_num;		/* Id of entity being processed. */
-  gaulbyte		*chromo=NULL;		/* Chromosome in byte form. */
-
-  MPI_Comm_size(MPI_COMM_WORLD, &mpi_size);
-
   if (pop->scheme == GA_SCHEME_DARWIN)
-    {	/* This is pure Darwinian evolution.  Simply assess fitness of all children.  */
-
-    plog(LOG_VERBOSE, "*** Fitness Evaluations ***");
-
-/*
- * A process is notifed to begin each fitness evaluation until
- * all processes are busy, at which point we wait for
- * results before initiating more.
- *
- * Skip evaluations for entities that have been previously evaluated.
- */
-    process_num = 0;
-    eval_num = pop->orig_size;	/* These solutions must already be evaluated. */
-
-    /* Skip to the next entity which needs evaluating. */
-    while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-
-    while (process_num < mpi_size-1 && eval_num < pop->size)
-      {
-      eid[process_num] = eval_num;
-
-/* Send instruction and required data. */
-      MPI_Send(&instruction, 1, MPI_INT, process_num+1, GA_TAG_INSTRUCTION, MPI_COMM_WORLD);
-      if (buffer_max==0)
-        {
-        pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &chromo, &buffer_max);
-        MPI_Send(chromo, buffer_len, MPI_CHAR, process_num+1, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-        }
-      else
-        {
-        pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &buffer, &buffer_len);
-        MPI_Send(buffer, buffer_len, MPI_CHAR, process_num+1, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-        }
-
-      process_num++;
-      eval_num++;
-
-      /* Skip to the next entity which needs evaluating. */
-      while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-      }
-
-    while (process_num > 0)
-      { /* Wait for a process to finish. */
-      MPI_Recv(&single_double, 1, MPI_DOUBLE, MPI_ANY_SOURCE, GA_TAG_FITNESS, MPI_COMM_WORLD, &status);
-      /* FIXME: Check status here. */
-
-      /* Find which entity this process was evaluating. */
-      if (eid[status.MPI_SOURCE-1] == -1) die("Internal error.  eid is -1");
-
-      pop->entity_iarray[eid[status.MPI_SOURCE-1]]->fitness = single_double;
-
-      if (eval_num < pop->size)
-        {
-        eid[status.MPI_SOURCE-1] = eval_num;
-
-        MPI_Send(&instruction, 1, MPI_INT, status.MPI_SOURCE, GA_TAG_INSTRUCTION, MPI_COMM_WORLD);
-        if (buffer_max==0)
-          {
-          pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &chromo, &buffer_max);
-          MPI_Send(chromo, buffer_len, MPI_CHAR, status.MPI_SOURCE, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-          }
-        else
-          {
-          pop->chromosome_to_bytes(pop, pop->entity_iarray[eval_num], &buffer, &buffer_len);
-          MPI_Send(buffer, buffer_len, MPI_CHAR, status.MPI_SOURCE, GA_TAG_CHROMOSOMES, MPI_COMM_WORLD);
-          }
-
-        eval_num++;
-
-        /* Skip to the next entity which needs evaluating. */
-        while (eval_num < pop->size && pop->entity_iarray[eval_num]->fitness!=GA_MIN_FITNESS) eval_num++;
-        }
-      else
-        {
-        eid[status.MPI_SOURCE-1] = -1;
-        process_num--;
-        }
-      }
-
-    return;
-    }
+    gaul_evaluate_mpi(pop, pop->orig_size, TRUE, eid, buffer, buffer_len, buffer_max);
   else
     {	/* Some kind of adaptation is required.  First reevaluate parents, as needed, then children. */
 
@@ -1381,7 +990,7 @@ static void gaul_adapt_and_evaluate_mpi( population *pop, int *eid,
       for (i=0; i<pop->orig_size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1407,7 +1016,7 @@ static void gaul_adapt_and_evaluate_mpi( population *pop, int *eid,
       for (i=pop->orig_size; i<pop->size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1443,109 +1052,13 @@ static void gaul_adapt_and_evaluate_mpi( population *pop, int *eid,
  **********************************************************************/
 
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
-static void gaul_adapt_and_evaluate_forked(population *pop,
-	       		const int num_processes,
-			int *eid, pid_t *pid, const int *evalpipe)
+static void gaul_adapt_and_evaluate_forked(population *pop, int workers)
   {
-  int		i;			/* Loop variable over entity ranks. */
-  entity	*adult=NULL;		/* Adapted entity. */
-  int		adultrank;		/* Rank of adapted entity. */
-  int		fork_num;		/* Index of current forked process. */
-  int		num_forks;		/* Number of forked processes. */
-  int		eval_num;		/* Index of current entity. */
-  pid_t		fpid;			/* PID of completed child process. */
+  int i, adultrank;
+  entity *adult;
 
   if (pop->scheme == GA_SCHEME_DARWIN)
-    {	/* This is pure Darwinian evolution.  Simply assess fitness of all children.  */
-
-    plog(LOG_VERBOSE, "*** Fitness Evaluations ***");
-
-/* 
- * A forked process is started for each fitness evaluation upto
- * a maximum of max_processes at which point we wait for 
- * results before forking more.
- *
- * FIXME: This lump of code is almost identical to that in
- * gaul_ensure_evaluations_forked() and shouldn't really be duplicated.
- */
-    fork_num = 0;
-    eval_num = pop->orig_size;
-
-    /* Fork initial processes. */
-    while (fork_num < num_processes && eval_num < pop->size)
-      {
-      eid[fork_num] = eval_num;
-      pid[fork_num] = fork();
-
-      if (pid[fork_num] < 0)
-        {	/* Error in fork. */
-        dief("Error %d in fork. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-        }
-      else if (pid[fork_num] == 0)
-        {	/* This is the child process. */
-        if ( pop->evaluate(pop, pop->entity_iarray[eval_num]) == FALSE )
-          pop->entity_iarray[eval_num]->fitness = GA_MIN_FITNESS;
-
-        write(evalpipe[2*fork_num+1], &(pop->entity_iarray[eval_num]->fitness), sizeof(double));
-
-        fsync(evalpipe[2*fork_num+1]);	/* Ensure data is written to pipe. */
-        _exit(1);
-        }
-      fork_num++;
-      eval_num++;
-#ifdef NEED_MOSIX_FORK_HACK
-      usleep(10);
-#endif
-      }
-    num_forks = fork_num;
-
-    /* Wait for a forked process to finish and, if needed, fork another. */
-    while (num_forks > 0)
-      {
-      fpid = wait(NULL);
-
-      if (fpid == -1) die("Error in wait().");
-
-      /* Find which entity this forked process was evaluating. */
-      fork_num = 0;
-      while (fpid != pid[fork_num]) fork_num++;
-
-      if (eid[fork_num] == -1) die("Internal error.  eid is -1");
-
-      read(evalpipe[2*fork_num], &(pop->entity_iarray[eid[fork_num]]->fitness), sizeof(double));
-
-      if (eval_num < pop->size)
-        {	/* New fork. */
-        eid[fork_num] = eval_num;
-        pid[fork_num] = fork();
-
-        if (pid[fork_num] < 0)
-          {       /* Error in fork. */
-          dief("Error %d in fork. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-          }
-        else if (pid[fork_num] == 0)
-          {       /* This is the child process. */
-          if ( pop->evaluate(pop, pop->entity_iarray[eval_num]) == FALSE )
-            pop->entity_iarray[eval_num]->fitness = GA_MIN_FITNESS;
-
-          write(evalpipe[2*fork_num+1], &(pop->entity_iarray[eval_num]->fitness), sizeof(double));
-
-          fsync(evalpipe[2*fork_num+1]);	/* Ensure data is written to pipe. */
-          _exit(1);
-          }
-
-        eval_num++;
-        }
-      else
-        {
-        pid[fork_num] = -1;
-        eid[fork_num] = -1;
-        num_forks--;
-        }
-      }
-
-    return;
-    }
+    gaul_evaluate_forked(pop, workers, pop->orig_size, pop->size, TRUE);
   else
     {	/* Some kind of adaptation is required.  First reevaluate parents, as needed, then children. */
 
@@ -1556,7 +1069,7 @@ static void gaul_adapt_and_evaluate_forked(population *pop,
       for (i=0; i<pop->orig_size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1576,7 +1089,7 @@ static void gaul_adapt_and_evaluate_forked(population *pop,
       for (i=pop->orig_size; i<pop->size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1622,7 +1135,7 @@ static void gaul_adapt_and_evaluate_threaded(population *pop,
 
     plog(LOG_VERBOSE, "*** Fitness Evaluations ***");
 
-    gaul_ensure_evaluations_threaded(pop, max_threads, threaddata);
+    gaul_evaluate_range(pop, pop->orig_size, pop->size, TRUE, max_threads, threaddata);
     return;
     }
   else
@@ -1635,7 +1148,7 @@ static void gaul_adapt_and_evaluate_threaded(population *pop,
       for (i=0; i<pop->orig_size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1655,7 +1168,7 @@ static void gaul_adapt_and_evaluate_threaded(population *pop,
       for (i=pop->orig_size; i<pop->size; i++)
         {
         adult = pop->adapt(pop, pop->entity_iarray[i]);
-        pop->entity_iarray[i]->fitness=adult->fitness;
+        gaul_copy_fitness(pop, pop->entity_iarray[i], adult);
         ga_entity_dereference(pop, adult);
         }
       }
@@ -1709,7 +1222,7 @@ static boolean gaul_dominates(const double *a, const double *b, int dimensions)
 
 
 /**********************************************************************
-  gaul_survival()
+  gaul_select_survivors()
   synopsis:	Survival of the fittest.
 		Enforce elitism, reduce
 		population back to its stable size and rerank entities,
@@ -1719,7 +1232,7 @@ static boolean gaul_dominates(const double *a, const double *b, int dimensions)
   last updated:	25 Apr 2005
  **********************************************************************/
 
-static void gaul_survival(population *pop)
+static void gaul_select_survivors(population *pop)
   {
   int		i, j, k;	/* Loop variable over entity ranks. */
   boolean	save_entity;	/* Whether entity should survive. */
@@ -1728,89 +1241,27 @@ static void gaul_survival(population *pop)
 
   plog(LOG_VERBOSE, "*** Survival of the fittest ***");
 
-  if (pop->elitism == GA_ELITISM_PARENTS_SURVIVE)
+  if (pop->elitism == GA_ELITISM_PARENTS_DIE ||
+      pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES)
     {
-/*
- * Sort all population members by fitness.
- */
-    sort_population(pop);
-
-/*
- * Ensure that any very bad solutions are not retained.
- */
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
-    ga_genocide(pop, pop->stable_size);
+    while (pop->orig_size > (pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES))
+      ga_entity_dereference_by_rank(pop, --pop->orig_size);
     }
-  else if (pop->elitism == GA_ELITISM_PARENTS_DIE || pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES)
+
+  sort_population(pop);
+  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
+  if (pop->size <= pop->stable_size) return;
+
+  if (pop->fitness_dimensions <= 0 ||
+      (pop->elitism != GA_ELITISM_BEST_SET_SURVIVE &&
+       pop->elitism != GA_ELITISM_PARETO_SET_SURVIVE))
     {
-    while (pop->orig_size>(pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES))
-      {
-      pop->orig_size--;
-      ga_entity_dereference_by_rank(pop, pop->orig_size);
-      }
-
-/*
- * Sort all population members by fitness.
- */
-    sort_population(pop);
-
-/*
- * Ensure that any very bad solutions are not retained.
- */
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
     ga_genocide(pop, pop->stable_size);
+    return;
     }
-  else if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
+
+  if (pop->elitism == GA_ELITISM_BEST_SET_SURVIVE)
     {
-    plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
-
-    gaul_rescore_parents(pop);
-
-/*
- * Sort all population members by fitness.
- */
-    sort_population(pop);
-
-/*
- * Ensure that any very bad solutions are not retained.
- */
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
-    ga_genocide(pop, pop->stable_size);
-    }
-  else if (pop->elitism == GA_ELITISM_BEST_SET_SURVIVE)
-    {
-/*
- * Sort all population members by fitness.
- */
-    sort_population(pop);
-
-/*
- * Ensure that any very bad solutions are not retained.
- */
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-    if (pop->size <= pop->stable_size) return;
-    if (pop->fitness_dimensions <= 0)
-      {
-      ga_genocide(pop, pop->stable_size);
-      return;
-      }
-
     if ( !(set = s_malloc(sizeof(int)*pop->fitness_dimensions)) )
       die("Unable to allocate memory");
 
@@ -1850,17 +1301,8 @@ static void gaul_survival(population *pop)
 
     s_free(set);
     }
-  else if (pop->elitism == GA_ELITISM_PARETO_SET_SURVIVE)
+  else
     {
-    sort_population(pop);
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-    if (pop->size <= pop->stable_size) return;
-    if (pop->fitness_dimensions <= 0)
-      {
-      ga_genocide(pop, pop->stable_size);
-      return;
-      }
-
     if ( !(dominated = s_malloc(sizeof(*dominated)*pop->size)) )
       die("Unable to allocate memory");
 
@@ -1903,306 +1345,32 @@ static void gaul_survival(population *pop)
   }
 
 
-/**********************************************************************
-  gaul_survival_mp()
-  synopsis:	Survival of the fittest.
-		Enforce elitism, reduce
-		population back to its stable size and rerank entities,
-		as required.
-  parameters:	population *pop
-  return:	none
-  last updated:	18 Mar 2003
- **********************************************************************/
-
-#ifdef HAVE_MPI
-static void gaul_survival_mp(population *pop)
+static void gaul_survival(population *pop)
   {
-  plog(LOG_FIXME, "Need to parallelise this!");
-
-  plog(LOG_VERBOSE, "*** Survival of the fittest ***");
-
-/*
- * Need to kill parents, or rescore parents?
- */
-  if (pop->elitism == GA_ELITISM_PARENTS_DIE || pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES)
-    {
-    while (pop->orig_size>(pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES))
-      {
-      pop->orig_size--;
-      ga_entity_dereference_by_rank(pop, pop->orig_size);
-      }
-    }
-  else if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
-    {
-    plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
-
+  if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
     gaul_rescore_parents(pop);
-    }
-
-/*
- * Sort all population members by fitness.
- */
-  sort_population(pop);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
-  ga_genocide(pop, pop->stable_size);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-  return;
+  gaul_select_survivors(pop);
   }
-#endif
 
-
-/**********************************************************************
-  gaul_survival_mpi()
-  synopsis:	Survival of the fittest.
-		Enforce elitism, reduce
-		population back to its stable size and rerank entities,
-		as required.
-  parameters:	population *pop
-  return:	none
-  last updated:	10 May 2004
- **********************************************************************/
-
-#ifdef HAVE_MPI
-static void gaul_survival_mpi(population *pop)
-  {
-  plog(LOG_VERBOSE, "*** Survival of the fittest ***");
-
-/*
- * Need to kill parents, or rescore parents?
- */
-  if (pop->elitism == GA_ELITISM_PARENTS_DIE || pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES)
-    {
-    while (pop->orig_size>(pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES))
-      {
-      pop->orig_size--;
-      ga_entity_dereference_by_rank(pop, pop->orig_size);
-      }
-    }
-  else if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
-    {
-    plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
-    plog(LOG_FIXME, "Need to parallelise this!");
-
-    gaul_rescore_parents(pop);
-    }
-
-/*
- * Sort all population members by fitness.
- */
-  sort_population(pop);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
-  ga_genocide(pop, pop->stable_size);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-  return;
-  }
-#endif
-
-
-/**********************************************************************
-  gaul_survival_forked()
-  synopsis:	Survival of the fittest.
-		Enforce elitism, reduce
-		population back to its stable size and rerank entities,
-		as required.
-		This is the forked processing version.
-  parameters:	population *pop
-  return:	none
-  last updated:	18 Mar 2003
- **********************************************************************/
 
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
-static void gaul_survival_forked(population *pop,
-			const int num_processes,
-			int *eid, pid_t *pid, const int *evalpipe)
+static void gaul_survival_forked(population *pop, int workers)
   {
-  int		fork_num;		/* Index of current forked process. */
-  int		num_forks;		/* Number of forked processes. */
-  int		eval_num;		/* Index of current entity. */
-  pid_t		fpid;			/* PID of completed child process. */
-
-  plog(LOG_VERBOSE, "*** Survival of the fittest ***");
-
-/*
- * Need to kill parents, or rescore parents?
- */
-  if (pop->elitism == GA_ELITISM_PARENTS_DIE || pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES)
-    {
-    while (pop->orig_size>(pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES))
-      {
-      pop->orig_size--;
-      ga_entity_dereference_by_rank(pop, pop->orig_size);
-      }
-    }
-  else if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
-    {
-    plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
-
-/*
- * A forked process is started for each fitness evaluation upto
- * a maximum of max_processes at which point we wait for
- * results before forking more.
- */
-  fork_num = 0;
-  eval_num = 0;
-
-  /* Fork initial processes. */
-
-  while (fork_num < num_processes && eval_num < pop->orig_size)
-    {
-    eid[fork_num] = eval_num;
-    pid[fork_num] = fork();
-
-    if (pid[fork_num] < 0)
-      {       /* Error in fork. */
-      dief("Error %d in fork. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-      }
-    else if (pid[fork_num] == 0)
-      {       /* This is the child process. */
-      if ( pop->evaluate(pop, pop->entity_iarray[eval_num]) == FALSE )
-        pop->entity_iarray[eval_num]->fitness = GA_MIN_FITNESS;
-
-      write(evalpipe[2*fork_num+1], &(pop->entity_iarray[eval_num]->fitness), sizeof(double));
-
-      fsync(evalpipe[2*fork_num+1]);	/* Ensure data is written to pipe. */
-      _exit(1);
-      }
-
-    fork_num++;
-    eval_num++;
-
-#ifdef NEED_MOSIX_FORK_HACK
-    usleep(10);
-#endif
-    }
-  num_forks = fork_num;
-
-  /* Wait for a forked process to finish and, if needed, fork another. */
-  while (num_forks > 0)
-    {
-    fpid = wait(NULL);
-
-    if (fpid == -1) die("Error in wait().");
-
-    /* Find which entity this forked process was evaluating. */
-    fork_num = 0;
-    while (fpid != pid[fork_num]) fork_num++;
-
-    if (eid[fork_num] == -1) die("Internal error.  eid is -1");
-
-    read(evalpipe[2*fork_num], &(pop->entity_iarray[eid[fork_num]]->fitness), sizeof(double));
-
-    if (eval_num < pop->orig_size)
-      {       /* New fork. */
-      eid[fork_num] = eval_num;
-      pid[fork_num] = fork();
-
-      if (pid[fork_num] < 0)
-        {       /* Error in fork. */
-        dief("Error %d in fork. (%s)", errno, errno==EAGAIN?"EAGAIN":errno==ENOMEM?"ENOMEM":"unknown");
-        }
-      else if (pid[fork_num] == 0)
-        {       /* This is the child process. */
-        if ( pop->evaluate(pop, pop->entity_iarray[eval_num]) == FALSE )
-          pop->entity_iarray[eval_num]->fitness = GA_MIN_FITNESS;
-
-        write(evalpipe[2*fork_num+1], &(pop->entity_iarray[eval_num]->fitness), sizeof(double));
-
-        fsync(evalpipe[2*fork_num+1]);	/* Ensure data is written to pipe. */
-        _exit(1);
-        }
-
-      eval_num++;
-      }
-    else
-      {
-      pid[fork_num] = -1;
-      eid[fork_num] = -1;
-      num_forks--;
-      }
-    }
-    }
-
-/*
- * Sort all population members by fitness.
- */
-  sort_population(pop);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
-  ga_genocide(pop, pop->stable_size);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-  return;
+  if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
+    gaul_evaluate_forked(pop, workers, 0, pop->orig_size, TRUE);
+  gaul_select_survivors(pop);
   }
 #endif
 
-
-/**********************************************************************
-  gaul_survival_threaded()
-  synopsis:	Survival of the fittest.
-		Enforce elitism, reduce
-		population back to its stable size and rerank entities,
-		as required.
-		This is the threaded processing version.
-  parameters:	population *pop
-  return:	none
-  last updated:	18 Mar 2003
- **********************************************************************/
 
 #ifdef HAVE_PTHREADS
-static void gaul_survival_threaded(population *pop,
-			const int max_threads,
-			threaddata_t *threaddata)
+static void gaul_survival_threaded(population *pop, int workers, threaddata_t *slots)
   {
-
-  plog(LOG_VERBOSE, "*** Survival of the fittest ***");
-
-/*
- * Need to kill parents, or rescore parents?
- */
-  if (pop->elitism == GA_ELITISM_PARENTS_DIE || pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES)
-    {
-    while (pop->orig_size>(pop->elitism == GA_ELITISM_ONE_PARENT_SURVIVES))
-      {
-      pop->orig_size--;
-      ga_entity_dereference_by_rank(pop, pop->orig_size);
-      }
-    }
-  else if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
-    {
-
-    plog(LOG_VERBOSE, "*** Fitness Re-evaluations ***");
-
-    gaul_evaluate_range(pop, pop->orig_size, TRUE, max_threads, threaddata);
-    }
-
-/*
- * Sort all population members by fitness.
- */
-  sort_population(pop);
-
-/*
- * Least fit population members die to restore the
- * population size to its stable size.
- */
-  ga_genocide(pop, pop->stable_size);
-  ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-  return;
+  if (pop->elitism == GA_ELITISM_RESCORE_PARENTS)
+    gaul_evaluate_range(pop, 0, pop->orig_size, TRUE, workers, slots);
+  gaul_select_survivors(pop);
   }
-#endif /* HAVE_PTHREADS */
+#endif
 
 
 /**********************************************************************
@@ -2329,10 +1497,6 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
 				const int		max_generations )
   {
   int		generation=0;		/* Current generation number. */
-  int		i;			/* Loop over members of population or pipes. */
-  int		*evalpipe;		/* Pipes for returning fitnesses. */
-  pid_t		*pid;			/* Child PIDs. */
-  int		*eid;			/* Entity which forked process is evaluating. */
   int		max_processes=0;	/* Maximum number of processes to fork at one time. */
   char		*max_proc_str;		/* Value of enviroment variable. */
 
@@ -2358,30 +1522,11 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
   pop->generation = 0;
 
 /*
- * Allocate memory required for handling the forked processes.
- * Open pipes for reporting fitnesses.
- * Clear pid and eid arrays.
- */
-  if ( !(pid = s_malloc(max_processes*sizeof(pid_t))) )
-    die("Unable to allocate memory");
-  if ( !(eid = s_malloc(max_processes*sizeof(int))) )
-    die("Unable to allocate memory");
-  if ( !(evalpipe = s_malloc(2*max_processes*sizeof(int))) )
-    die("Unable to allocate memory");
-
-  for (i=0; i<max_processes; i++)
-    {
-    if (pipe(&evalpipe[2*i])==-1) die("Unable to open pipe");
-    pid[i] = -1;
-    eid[i] = -1;
-    }
-
-/*
  * Score and sort the initial population members.
  */
   if (pop->size < pop->stable_size)
     gaul_population_fill(pop, pop->stable_size - pop->size);
-  gaul_ensure_evaluations_forked(pop, max_processes, eid, pid, evalpipe);
+  gaul_evaluate_forked(pop, max_processes, 0, pop->size, FALSE);
   sort_population(pop);
   ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
 
@@ -2420,12 +1565,12 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
 /*
  * Score all child entities from this generation.
  */
-    gaul_adapt_and_evaluate_forked(pop, max_processes, eid, pid, evalpipe);
+    gaul_adapt_and_evaluate_forked(pop, max_processes);
 
 /*
  * Apply survival pressure.
  */
-    gaul_survival_forked(pop, max_processes, eid, pid, evalpipe);
+    gaul_survival_forked(pop, max_processes);
 
     plog(LOG_VERBOSE,
           "After generation %d, population has fitness scores between %f and %f",
@@ -2434,19 +1579,6 @@ GAULFUNC int ga_evolution_forked(	population		*pop,
           pop->entity_iarray[pop->size-1]->fitness );
 
     }	/* Main generation loop. */
-
-/*
- * Close the pipes and free memory.
- */
-  for (i=0; i<max_processes; i++)
-    {
-    close(evalpipe[2*i]);
-    close(evalpipe[2*i+1]);
-    }
-
-  s_free(pid);
-  s_free(eid);
-  s_free(evalpipe);
 
   return generation;
   }
@@ -4391,7 +3523,7 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
 
 /*
  * Rank zero process is master.  This handles evolution.  Other processes are slaves
- * which simply evaluate entities, and should be attached using ga_attach_slave().
+ * which simply evaluate entities, and should be attached using ga_attach_mpi_slave().
  */
   MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank);
   if (mpi_rank != 0)
@@ -4415,6 +3547,9 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
 /*
  * Register, set up and synchronise slave processes.
  */
+  for (current_island=0; current_island<num_pops; current_island++)
+    if (pops[current_island]->fitness_dimensions != pop->fitness_dimensions)
+      die("MPI islands require matching fitness dimensions");
   gaul_bond_slaves_mpi(pop, buffer_len, buffer_max);
 
   plog(LOG_VERBOSE, "The evolution has begun on %d islands (on %d processors)!", num_pops, mpi_size);
@@ -4428,7 +3563,7 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
 /*
  * Score and sort the initial population members.
  */
-    gaul_ensure_evaluations_mpi(pop, eid, buffer, buffer_len, buffer_max);
+    gaul_evaluate_mpi(pop, 0, FALSE, eid, buffer, buffer_len, buffer_max);
     sort_population(pop);
     ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
   
@@ -4482,7 +3617,7 @@ GAULFUNC int ga_evolution_archipelago_mpi( const int num_pops,
 /*
  * Survival of the fittest.
  */
-        gaul_survival_mpi(pop);
+        gaul_survival(pop);
 
         }
       else
@@ -5020,13 +4155,19 @@ GAULFUNC int ga_evolution_archipelago_mp( const int num_pops,
  */
     plog( LOG_VERBOSE, "*** Migration Cycle ***" );
     pop0_osize = pops[0]->size;
+    if (pop0_osize > max_size)
+      {
+      max_size = pop0_osize;
+      send_mask = s_realloc(send_mask, sizeof(boolean)*max_size);
+      if (!send_mask) die("Unable to grow migration mask");
+      }
     for(current_island=1; current_island<num_pops; current_island++)
       {
       for(i=0; i<pops[current_island]->size; i++)
         {
         if (random_boolean_prob(pops[current_island]->migration_ratio))
 	  {
-          ga_entity_clone(pops[current_island-1], pops[current_island]->entity_iarray[i]);
+          gaul_migrate_entity(pops[current_island-1], pops[current_island], i);
 /*	  printf("%d, %d: Cloned %d %f\n", mpi_get_rank(), current_island, i, pops[current_island]->entity_iarray[i]->fitness);*/
 	  }
         }
@@ -5040,7 +4181,7 @@ GAULFUNC int ga_evolution_archipelago_mp( const int num_pops,
           {
           if (random_boolean_prob(pops[0]->migration_ratio))
             {
-            ga_entity_clone(pops[num_pops-1], pops[0]->entity_iarray[i]);
+            gaul_migrate_entity(pops[num_pops-1], pops[0], i);
 /*	    printf("%d, %d: Cloned %d %f\n", mpi_get_rank(), 0, i, pops[0]->entity_iarray[i]->fitness);*/
             }
 	  }
@@ -5164,104 +4305,28 @@ GAULFUNC int ga_evolution_mp(	population		*pop,
 			const int		max_generations )
   {
 #ifdef HAVE_MPI
-  int		generation=0;		/* Current generation number. */
+  int node, nodes, i, generation = 0;
 
-/* Checks. */
   if (!pop) die("NULL pointer to population structure passed.");
-  if (!pop->evaluate) die("Population's evaluation callback is undefined.");
-  if (!pop->select_one) die("Population's asexual selection callback is undefined.");
-  if (!pop->select_two) die("Population's sexual selection callback is undefined.");
-  if (!pop->mutate) die("Population's mutation callback is undefined.");
-  if (!pop->crossover) die("Population's crossover callback is undefined.");
-  if (!pop->rank) die("Population's ranking callback is undefined.");
-  if (pop->scheme != GA_SCHEME_DARWIN && !pop->adapt) die("Population's adaption callback is undefined.");
+  MPI_Comm_rank(MPI_COMM_WORLD, &node);
+  MPI_Comm_size(MPI_COMM_WORLD, &nodes);
+  if (nodes == 1) return ga_evolution(pop, max_generations);
 
-  plog(LOG_VERBOSE, "The evolution has begun!");
-
-  mpi_init();
-
-  pop->generation = 0;
-
-/*
- * Rank zero process is master.  This handles evolution.  Other processes are slaves
- * which simply evaluate entities.
- */
-  if (mpi_ismaster())
+  if (node == 0)
     {
-
-/*
- * Score and sort the initial population members.
- */
-    if (pop->size < pop->stable_size)
-      gaul_population_fill(pop, pop->stable_size - pop->size);
-    gaul_ensure_evaluations_mp(pop);
-    sort_population(pop);
-    ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
-
-    plog( LOG_VERBOSE,
-          "Prior to the first generation, population has fitness scores between %f and %f",
-          pop->entity_iarray[0]->fitness,
-          pop->entity_iarray[pop->size-1]->fitness );
-
-/*
- * Do all the generations:
- *
- * Stop when (a) max_generations reached, or
- *           (b) "pop->generation_hook" returns FALSE.
- */
-    while ( (pop->generation_hook?pop->generation_hook(generation, pop):TRUE) &&
-             generation<max_generations )
-      {
-      generation++;
-      pop->generation = generation;
-      pop->orig_size = pop->size;
-
-      plog(LOG_DEBUG,
-              "Population size is %d at start of generation %d",
-              pop->orig_size, generation );
-
-/*
- * Crossover step.
- */
-      gaul_crossover(pop);
-
-/*
- * Mutation step.
- */
-      gaul_mutation(pop);
-
-/*
- * Apply environmental adaptations, score entities, sort entities, etc.
- */
-      gaul_adapt_and_evaluate_mp(pop);
-
-/*
- * Survival of the fittest.
- */
-      gaul_survival_mp(pop);
-
-/*
- * End of generation.
- */
-      plog(LOG_VERBOSE,
-           "After generation %d, population has fitness scores between %f and %f",
-           generation,
-           pop->entity_iarray[0]->fitness,
-           pop->entity_iarray[pop->size-1]->fitness );
-
-      }	/* Generation loop. */
-
-/*
- * Synchronise the population structures held across the processors.
- */
-    /*gaul_broadcast_population_mp(pop);*/
-    ga_population_send_every(pop, -1);
+    generation = ga_evolution_mpi(pop, max_generations);
+    ga_detach_mpi_slaves();
+    for (i=1; i<nodes; i++) ga_population_send_every(pop, i);
     }
   else
     {
-    gaul_evaluation_slave_mp(pop);
+    ga_attach_mpi_slave(pop);
+    ga_genocide(pop, 0);
+    ga_population_append_receive(pop, 0);
     }
 
+  MPI_Bcast(&generation, 1, MPI_INT, 0, MPI_COMM_WORLD);
+  pop->generation = generation;
   return generation;
 #else
   plog(LOG_WARNING, "Attempt to use parallel function without compiled support.");
@@ -5306,7 +4371,7 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
 
 /*
  * Rank zero process is master.  This handles evolution.  Other processes are slaves
- * which simply evaluate entities, and should be attached using ga_attach_slave().
+ * which simply evaluate entities, and should be attached using ga_attach_mpi_slave().
  */
   MPI_Comm_rank(MPI_COMM_WORLD, &mpi_rank);
   if (mpi_rank != 0) die("ga_evolution_mpi() called by process other than rank=0.");
@@ -5346,7 +4411,7 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
 /*
  * Score and sort the initial population members.
  */
-  gaul_ensure_evaluations_mpi(pop, eid, buffer, buffer_len, buffer_max);
+  gaul_evaluate_mpi(pop, 0, FALSE, eid, buffer, buffer_len, buffer_max);
   sort_population(pop);
   ga_genocide_by_fitness(pop, GA_MIN_FITNESS);
 
@@ -5390,7 +4455,7 @@ GAULFUNC int ga_evolution_mpi(	population		*pop,
 /*
  * Survival of the fittest.
  */
-    gaul_survival_mpi(pop);
+    gaul_survival(pop);
 
 /*
  * End of generation.

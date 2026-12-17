@@ -1894,6 +1894,25 @@ static boolean mpi_receive(void *buf, const int count,
   }
 
 
+/* Both migration and final population synchronization use these messages.
+ * Keep the original one-integer header for scalar populations. */
+static void gaul_send_count(population *pop, int count, int dest)
+  {
+  int header[2];
+  header[0] = count;
+  header[1] = pop->fitness_dimensions;
+  MPI_Send(header, header[1] > 0 ? 2 : 1, MPI_INT, dest, GA_TAG_NUMENTITIES, MPI_COMM_WORLD);
+  }
+
+static void gaul_send_fitness(population *pop, entity *item, int dest)
+  {
+  MPI_Send(&item->fitness, 1, MPI_DOUBLE, dest, GA_TAG_ENTITYFITNESS, MPI_COMM_WORLD);
+  if (pop->fitness_dimensions > 0)
+    MPI_Send(item->fitvector, pop->fitness_dimensions, MPI_DOUBLE, dest,
+             GA_TAG_ENTITYFITNESS, MPI_COMM_WORLD);
+  }
+
+
 /**********************************************************************
   ga_population_send_by_mask()
   synopsis:	Send selected entities from a population to another
@@ -1914,14 +1933,14 @@ GAULFUNC void ga_population_send_by_mask( population *pop, int dest_node, int nu
 /*
  * Send number of entities.
  */
-  MPI_Send(&num_to_send, 1, MPI_INT, dest_node, GA_TAG_NUMENTITIES, MPI_COMM_WORLD);
+  gaul_send_count(pop, num_to_send, dest_node);
 
 /* 
  * Slight knudge to determine length of buffer.  Should have a more
  * elegant approach for this.
  * Sending this length here should not be required at all.
  */
-  len = (int) pop->chromosome_to_bytes(pop, pop->entity_iarray[0], &buffer, &max_len);
+  len = num_to_send ? (int) pop->chromosome_to_bytes(pop, pop->entity_iarray[0], &buffer, &max_len) : 0;
   MPI_Send(&len, 1, MPI_INT, dest_node, GA_TAG_ENTITYLEN, MPI_COMM_WORLD);
 
 /*
@@ -1938,7 +1957,7 @@ GAULFUNC void ga_population_send_by_mask( population *pop, int dest_node, int nu
       {
 /* printf("DEBUG: Node %d sending entity %d/%d (%d/%d) with fitness %f\n",
              mpi_get_rank(), count, num_to_send, i, pop->size, pop->entity_iarray[i]->fitness); */
-      MPI_Send(&(pop->entity_iarray[i]->fitness), 1, MPI_DOUBLE, dest_node, GA_TAG_ENTITYFITNESS, MPI_COMM_WORLD);
+      gaul_send_fitness(pop, pop->entity_iarray[i], dest_node);
       if (len != (int) pop->chromosome_to_bytes(pop, pop->entity_iarray[i], &buffer, &max_len))
 	die("Internal length mismatch");
       MPI_Send(buffer, len, MPI_BYTE, dest_node, GA_TAG_ENTITYCHROMOSOME, MPI_COMM_WORLD);
@@ -1982,14 +2001,14 @@ GAULFUNC void ga_population_send_every( population *pop, int dest_node )
 /*
  * Send number of entities.
  */
-  MPI_Send(&(pop->size), 1, MPI_INT, dest_node, GA_TAG_NUMENTITIES, MPI_COMM_WORLD);
+  gaul_send_count(pop, pop->size, dest_node);
 
 /* 
  * Slight kludge to determine length of buffer.  Should have a more
  * elegant approach for this.
  * Sending this length here should not be required at all.
  */
-  len = (int) pop->chromosome_to_bytes(pop, pop->entity_iarray[0], &buffer, &max_len);
+  len = pop->size ? (int) pop->chromosome_to_bytes(pop, pop->entity_iarray[0], &buffer, &max_len) : 0;
   MPI_Send(&len, 1, MPI_INT, dest_node, GA_TAG_ENTITYLEN, MPI_COMM_WORLD);
 
 /*
@@ -1997,7 +2016,7 @@ GAULFUNC void ga_population_send_every( population *pop, int dest_node )
  */
   for (i=0; i<pop->size; i++)
     {
-    MPI_Send(&(pop->entity_iarray[i]->fitness), 1, MPI_DOUBLE, dest_node, GA_TAG_ENTITYFITNESS, MPI_COMM_WORLD);
+    gaul_send_fitness(pop, pop->entity_iarray[i], dest_node);
     if (len != (int) pop->chromosome_to_bytes(pop, pop->entity_iarray[i], &buffer, &max_len))
       die("Internal length mismatch");
     MPI_Send(buffer, len, MPI_BYTE, dest_node, GA_TAG_ENTITYCHROMOSOME, MPI_COMM_WORLD);
@@ -2037,7 +2056,13 @@ GAULFUNC void ga_population_append_receive( population *pop, int src_node )
  * Get number of entities to receive and the length of each.
  * FIXME: This length data shouldn't be needed!
  */
-  mpi_receive(&num_to_recv, 1, MPI_INT, src_node, GA_TAG_NUMENTITIES);
+  {
+  int header[2] = {0, 0};
+  mpi_receive(header, 2, MPI_INT, src_node, GA_TAG_NUMENTITIES);
+  if (header[1] != pop->fitness_dimensions)
+    die("MPI populations have different fitness dimensions");
+  num_to_recv = header[0];
+  }
   mpi_receive(&len, 1, MPI_INT, src_node, GA_TAG_ENTITYLEN);
 
 /*
@@ -2057,6 +2082,9 @@ GAULFUNC void ga_population_append_receive( population *pop, int src_node )
       {
       this_entity = ga_get_free_entity(pop);
       mpi_receive(&(this_entity->fitness), 1, MPI_DOUBLE, src_node, GA_TAG_ENTITYFITNESS);
+      if (pop->fitness_dimensions > 0)
+        mpi_receive(this_entity->fitvector, pop->fitness_dimensions, MPI_DOUBLE,
+                    src_node, GA_TAG_ENTITYFITNESS);
       mpi_receive(buffer, len, MPI_BYTE, src_node, GA_TAG_ENTITYCHROMOSOME);
       pop->chromosome_from_bytes(pop, this_entity, buffer);
 /*      printf("DEBUG: Node %d received entity %d/%d (%d) with fitness %f\n",

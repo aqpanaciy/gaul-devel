@@ -54,8 +54,8 @@ The original Pareto study used one OpenMP thread.
 Fork starts with parents but refills worker slots through the entire array,
 returning scalar fitness through pipes. The four specialized routines cap
 before filtering. They handle the two parent-removal modes as in serial.
-The mp helper is distinct from OpenMP. The MPI probes call local survival
-functions directly and do not test transport or distributed evolution.
+The mp helper is distinct from OpenMP. The original MPI probes called local
+survival functions directly without exercising message transfer.
 
 ### Parent rescoring after step 6.3
 
@@ -65,7 +65,7 @@ retain their evaluations. This can change the number of callback calls,
 random draws and subsequent generations. A failed evaluation still sets
 `GA_MIN_FITNESS`. The tail filter is unchanged.
 
-Serial, OpenMP and both local MPI routines share the same loop. Fork
+Serial, OpenMP and the MPI coordinator share the same loop. Fork
 uses the parent boundary both to start workers and to refill their slots.
 The pthreads implementation already used that boundary. In the example
 above the resulting order is 0, 1, 2, 3, 4, 5, 6 across all backends.
@@ -95,9 +95,7 @@ the highest first objective. This change can alter evolution trajectories.
 
 The mandatory serial and OpenMP tests cover negative objective values,
 ties, shared winners, excess winners, an empty parent prefix, no trimming
-and no objectives. The specialized pthreads, fork, mp and mpi survival
-routines still use scalar truncation. Their separate regression cases
-remain open for step 6.6.
+and no objectives.
 
 With seed 23091975 the first visible change in `test_moga` occurs at
 generation 7. The test stores absolute errors as vector components.
@@ -133,8 +131,31 @@ The mandatory duplicate and front tests compare survivor IDs, rank order
 and destruction counts with one, two and four OpenMP threads. They cover
 equal vectors, improvement on either axis with a tie on the other, strict
 dominance, incomparable extremes and a seven-member front at target size
-three. The specialized pthreads, fork, mp and mpi routines still truncate
-by scalar rank pending step 6.6.
+three.
+
+### Common survival rules after step 6.6
+
+All six modes use `gaul_select_survivors` on the population owner after
+evaluation and any parent rescoring. Removing ineligible parents, ranking,
+filtering and selecting objective winners or the Pareto front now follow
+the same order for every backend. With zero objectives both set modes
+retain the scalar cutoff. The order of concurrent evaluations can vary.
+The equivalence tests use deterministic evaluators and compare the actual
+sequence of calls to the rank callback.
+
+Forked evaluators return the scalar and every objective. The owner drains
+the pipe before waiting for the child. MPI pairs each scalar with the
+vector from the same worker. Rank zero evaluates the parent prefix locally
+for rescoring. Baldwinian adaptation copies the adult's objectives with
+its scalar score. Migrants retain their vectors on local and MPI islands.
+
+Call `ga_evolution_mp` on all ranks to distribute evaluation and receive
+the final ordered population on each rank. Alternatively call
+`ga_evolution_mpi` on rank zero with `ga_attach_mpi_slave` on the workers
+and `ga_detach_mpi_slaves` on rank zero when finished. Use the same GAUL
+build, fixed-length chromosome representation and objective count on
+all ranks. The MPI messages changed. Saved population files did not.
+The separate forked island entry point remains an unimplemented stub.
 
 ### Steady-state replacement
 
@@ -233,19 +254,16 @@ The duplicate case uses two copies of (2, 2), incomparable extremes
 case counts actual calls per tag, including reports over a separate pipe
 from forked evaluators, and checks their effect on fitness.
 
-Only the exact historical mismatch with intact IDs and lifetimes returns
-77. By default CTest records this as skipped after running the case.
-Unexpected results fail. Configure with `-DGAUL_SURVIVAL_STRICT=ON` to
-count those mismatches as failures. On the original library the strict
-GCC build with pthreads, fork and MPICH has 15 failures in 18 tests.
-Four of the five serial regression cases fail. In a separate diagnostic
-copy, correcting the deletion index, evaluation range, objective scan and
-strict improvement check made all five serial regression cases pass.
-These diagnostic edits are outside the repository.
+The original strict GCC run with pthreads, fork and MPICH failed 15 of
+18 tests. All current survival tests are mandatory. The sanitizer,
+OpenMP and MPI jobs write `reports/survival.xml`.
 
-With each library fix, remove the corresponding historical exception,
-update the characterization and keep the corrected case mandatory.
-The sanitizer job runs the standalone suite and writes `reports/survival.xml`.
+[Full generation tests](../tests/survival/evolution.c) check all six modes
+with the default and custom rankers against explicit survivor orders and
+a serial run. They check the scores, vectors, owner IDs, callback trace
+and evaluation ranges. The best-set case includes a 128 KiB vector.
+The island case retains all six incomparable or equal vectors after
+migration at a target size of three. Both MPI tests start three ranks.
 
 ## Replay
 
@@ -269,7 +287,7 @@ CC=clang CXX=clang++ CFLAGS="-fsanitize=thread -fno-omit-frame-pointer -g" \
 cmake --build build/tsan --target survival_study
 OMP_TOOL=enabled OMP_TOOL_LIBRARIES=/usr/lib/llvm-21/lib/libarcher.so \
   ARCHER_OPTIONS=verbose=1 TSAN_OPTIONS=ignore_noninstrumented_modules=1:halt_on_error=1 \
-  ctest --test-dir build/tsan -R '^survival_(best|duplicates|front)_' --no-tests=error -V
+  ctest --test-dir build/tsan -R '^survival_(best|duplicates|front|evolve)_' --no-tests=error -V
 ```
 
 For the Linux sanitizer run use the following environment before configuring
@@ -280,6 +298,10 @@ export CC=clang CXX=clang++
 export CFLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
 export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1
 ```
+
+For MPICH add `-DGAUL_MPI=ON -DMPI_C_COMPILER=/usr/bin/mpicc.mpich
+-DMPIEXEC_EXECUTABLE=/usr/bin/mpiexec.mpich` to the configure command.
+For Open MPI use its matching compiler and launcher in a new build tree.
 
 The study passed with Clang Debug under ASan/LSan and UBSan, GCC Release
 with `-DGAUL_MPI=ON -DMPI_C_COMPILER=/usr/bin/mpicc.mpich`, MSVC Release

@@ -158,9 +158,9 @@ static void legacy(enum backend backend, const char *name)
 
         if (mode == GA_ELITISM_ONE_PARENT_SURVIVES || mode == GA_ELITISM_PARENTS_DIE)
             order = "345";
-        if (mode == GA_ELITISM_BEST_SET_SURVIVE && backend == SERIAL)
+        if (mode == GA_ELITISM_BEST_SET_SURVIVE)
             order = "306";
-        if (mode == GA_ELITISM_PARETO_SET_SURVIVE && backend == SERIAL)
+        if (mode == GA_ELITISM_PARETO_SET_SURVIVE)
             order = "3045126";
         if (mode == GA_ELITISM_RESCORE_PARENTS) {
             order = "0123456";
@@ -360,7 +360,7 @@ static void check_rescore(enum backend backend)
     fail_tag = -1;
 }
 
-static void check_best(void)
+static void check_best(enum backend backend)
 {
     /* Each column names a winner. Equal maxima belong to the first
      * candidate in rank order, even if it entered the pool later. */
@@ -387,7 +387,7 @@ static void check_best(void)
             for (j = 0; j < 2; ++j)
                 p->entity_iarray[i]->fitvector[j] =
                     (i == cases[c].winner[j] || i == cases[c].tied[j]) ? -1 : -2;
-        study_native(p, SERIAL);
+        study_native(p, backend);
         for (i = 0; i < 7; ++i) {
             entity *e = p->entity_array[ids[i]];
             CHECK(!calls[i]);
@@ -400,12 +400,12 @@ static void check_best(void)
     {
         population *p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
         p->elitism = GA_ELITISM_BEST_SET_SURVIVE;
-        study_native(p, SERIAL);
+        study_native(p, backend);
         verify(p, 7, "304");
     }
 }
 
-static void check_pareto(void)
+static void check_pareto(enum backend backend)
 {
     static const struct {
         double vectors[7][2];
@@ -427,7 +427,7 @@ static void check_pareto(void)
         for (i = 0; i < 7; ++i)
             memcpy(p->entity_iarray[i]->fitvector, cases[c].vectors[i],
                    sizeof cases[c].vectors[i]);
-        study_native(p, SERIAL);
+        study_native(p, backend);
         for (i = 0; i < 7; ++i) {
             entity *e = p->entity_array[ids[i]];
             CHECK(!calls[i]);
@@ -443,58 +443,25 @@ static void check_pareto(void)
     {
         population *p = fixture(GA_ELITISM_PARENTS_SURVIVE, 7);
         p->elitism = GA_ELITISM_PARETO_SET_SURVIVE;
-        study_native(p, SERIAL);
+        study_native(p, backend);
         verify(p, 7, "304");
     }
 }
 
-/* Compare the intended result first. A known mismatch still has to pass
- * the full ID, ordering and lifetime checks before it can be reported. */
-static int regression(const char *scenario, enum backend backend)
+static int regression(const char *scenario, enum backend backend, int argc, char **argv)
 {
-    population *p;
-    const char *expected, *old = "304";
-    char order[8];
-    int i, count = 7, matches;
-
-    if (!strcmp(scenario, "rescore")) {
-        check_rescore(backend);
-        return 0;
-    } else if (!strcmp(scenario, "best")) {
-        if (backend == SERIAL) {
-            check_best();
-            return 0;
-        }
-        p = fixture(GA_ELITISM_BEST_SET_SURVIVE, count);
-        study_native(p, backend);
-        expected = "306"; /* Objective winners 0 and 6 plus scalar winner 3. */
-    } else if (!strcmp(scenario, "duplicates")) {
-        CHECK(backend == SERIAL);
-        check_pareto();
-        return 0;
-    } else {
+    if (!strcmp(scenario, "evolve")) return evolution_check(backend, argc, argv);
+    if (!strcmp(scenario, "rescore")) check_rescore(backend);
+    else if (!strcmp(scenario, "best")) check_best(backend);
+    else if (!strcmp(scenario, "duplicates")) check_pareto(backend);
+    else {
+        population *p;
         CHECK(!strcmp(scenario, "front"));
-        p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, count);
+        p = fixture(GA_ELITISM_PARETO_SET_SURVIVE, 7);
         study_native(p, backend);
-        expected = "3045126";
-        if (backend == SERIAL) old = NULL;
+        verify(p, 7, "3045126");
     }
-
-    CHECK(p->size >= 0 && p->size <= count);
-    for (i = 0; i < p->size; ++i) {
-        entity *e = p->entity_iarray[i];
-        int t = tag(e);
-        CHECK(e->fitness == scores[t]);
-        order[i] = '0' + t;
-    }
-    order[p->size] = '\0';
-    for (i = 0; i < count; ++i) CHECK(calls[i] == 0);
-    printf("tags %s (expected %s)\n", order, expected);
-    matches = !strcmp(order, expected);
-    if (!matches) CHECK(old && !strcmp(order, old));
-    verify(p, count, matches ? expected : old);
-    if (!matches) puts("Reproduced known defect at 0d7bf31");
-    return matches ? 0 : 77;
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -510,8 +477,8 @@ int main(int argc, char **argv)
     if (argc == 3) {
         static const char *names[] = {"serial", "pthreads", "fork", "mp", "mpi"};
         int i;
-        for (i = SERIAL; i <= LOCAL_MPI; ++i)
-            if (!strcmp(argv[2], names[i])) return regression(argv[1], (enum backend)i);
+        for (i = SERIAL; i <= ATTACHED_MPI; ++i)
+            if (!strcmp(argv[2], names[i])) return regression(argv[1], (enum backend)i, argc, argv);
     }
     CHECK(argc == 1);
     legacy(SERIAL, "serial");
@@ -520,10 +487,6 @@ int main(int argc, char **argv)
 #endif
 #if !defined(W32_CRIPPLED) && !defined(GAUL_NO_FORK)
     legacy(FORKED, "fork");
-#endif
-#ifdef HAVE_MPI
-    legacy(LOCAL_MP, "mp-local");
-    legacy(LOCAL_MPI, "mpi-local");
 #endif
     policies();
     custom_rank();
