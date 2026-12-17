@@ -20,6 +20,11 @@ The installed pso_client tests partial passes, cancellation, private
 random streams, restarts, invalid inputs and terminal status. The
 pso_profiles client checks the two presets, invalid overrides, bounds
 and velocity updates with one particle, copied inputs and overflow.
+The installed C++11 pso_context test checks resumable budgets, callback
+ordering, private random streams and concurrent independent swarms. Run
+it with ctest --test-dir <client-build> -R '^pso_context$' --output-on-failure.
+See docs/pso-api.md for the replay conditions.
+
 The isolated pso_api_boundaries test runs both profiles and boundary
 policies against the local prototype. See docs/pso-boundaries.md for
 the full replay against the archived GCC trials.

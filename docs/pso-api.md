@@ -239,6 +239,33 @@ int main(void)
 }
 ```
 
+## Context and stream verification
+
+The installed [pso_context client](../tests/consumer/pso_context.cpp)
+compares every objective input and all progress fields against a continuous
+run. It uses exact comparisons within each build.
+
+- For each generator, interrupt a 20-particle swarm after each of the
+  first 60 evaluations in separate runs. Also test a fresh context.
+  Inspect the result, request zero calls, finish the pass with step and
+  continue to 80 calls. A separate case pauses between two replacements
+  in the same restart.
+- For seeds 0, 1, 23091975 and 4294967295, reconstruct starting points
+  and the first inertial sweep of 257 particles in three dimensions.
+  The reference uses public random_rand words for the built-in generator
+  and two words from C++ std::mt19937 for each MT19937 uniform.
+- Run every ordered pair of generators separately, interleaved and in
+  two threads with one context per thread. Each swarm makes 4,096 calls.
+  The global generator must remain uninitialised. In a separate check
+  the objective draws from a seeded global stream. Only the objective's
+  draws may change that stream, and they must not affect swarm movement.
+- Check first hits before cancellation and budget exhaustion, including
+  hits on pass boundaries. Check failures on nonfinite scores, retention
+  of the last finite best and unchanged output buffers on read errors.
+
+These checks concern live contexts. Recreating a swarm from its seed
+starts a new run. The API does not serialize a paused swarm.
+
 ## Implementation acceptance
 
 - Test both profiles, both directions, ties, exact endpoints, independent
