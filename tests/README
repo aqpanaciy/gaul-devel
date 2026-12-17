@@ -17,7 +17,14 @@ criteria and replay instructions, see docs/sort-comparison.md.
 For the separate Introsort trial against shuffle and Merge Sort, including
 depth exhaustion and heap usage, see docs/introsort.md.
 The installed pso_client tests partial passes, cancellation, private
-random streams, restarts, invalid inputs and terminal status. To compare
+random streams, restarts, invalid inputs and terminal status. The
+pso_profiles client checks the two presets, invalid overrides, bounds
+and velocity updates with one particle, copied inputs and overflow.
+The isolated pso_api_boundaries test runs both profiles and boundary
+policies against the local prototype. See docs/pso-boundaries.md for
+the full replay against the archived GCC trials.
+
+To compare
 the Classic MT19937 solver with the 240 archived Sphere and Rosenbrock
 trials on the reference GCC build, run from the source root
 

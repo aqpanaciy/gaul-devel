@@ -1113,6 +1113,64 @@ static void contract(void)
 
 #include "race.h"
 
+static int problem(trial *t, char **argv)
+{
+    int seed;
+    {
+        const char *names[] = {"sphere", "rosenbrock", "rastrigin", "ackley",
+                               "ellipsoid", "shifted", "nearbox", "face"};
+        while (t->function <= FACE && strcmp(names[t->function], argv[2])) ++t->function;
+        CHECK(t->function <= FACE);
+    }
+    t->dim = atoi(argv[3]);
+    seed = atoi(argv[4]);
+    CHECK(t->dim >= 2 && t->dim <= MAX_DIM && seed >= 0 && seed <= 129);
+    t->best = DBL_MAX;
+    prepare(t);
+    return seed;
+}
+
+static double api_score(const double *x, size_t dim, void *data)
+{
+    trial *t = data;
+    CHECK(dim == (size_t)t->dim);
+    return evaluate(t, x);
+}
+
+/* Reuse the study objectives and check the API incumbent independently
+ * at each budget. No prototype movement code runs on this path. */
+static void api_boundaries(trial *t, char **argv)
+{
+    const int marks[] = {BUDGET, 100000, LONG_BUDGET};
+    int i, seed = problem(t, argv);
+    ga_pso_options opt;
+    ga_pso_result result;
+    ga_pso_context *ctx;
+    double lo[MAX_DIM], hi[MAX_DIM], point[MAX_DIM];
+    CHECK(!strcmp(argv[5], "original") || !strcmp(argv[5], "selected"));
+    CHECK(!strcmp(argv[6], "stop") || !strcmp(argv[6], "reflect"));
+    CHECK(ga_pso_defaults(&opt, !strcmp(argv[5], "original") ?
+                          GA_PSO_CLASSIC : GA_PSO_SELECTED) == GA_PSO_OK);
+    opt.generator = GA_PSO_MT19937;
+    opt.seed = seed;
+    opt.boundary = !strcmp(argv[6], "stop") ? GA_PSO_CLAMP : GA_PSO_REFLECT;
+    t->count = (int)opt.particles;
+    t->budget = LONG_BUDGET;
+    for (i = 0; i < t->dim; ++i) {
+        lo[i] = -limit;
+        hi[i] = limit;
+    }
+    CHECK(ga_pso_create(&ctx, t->dim, lo, hi, api_score, t, &opt) == GA_PSO_OK);
+    for (i = 0; i < 3; ++i) {
+        CHECK(ga_pso_run(ctx, marks[i]-t->calls) == GA_PSO_OK);
+        CHECK(ga_pso_get_result(ctx, &result, point, t->dim) == GA_PSO_OK);
+        CHECK(t->calls == marks[i] && result.evaluations == (uint64_t)t->calls);
+        CHECK(result.sweeps+1 == result.evaluations/opt.particles);
+        CHECK(result.best_value == t->best && !memcmp(point, t->point, t->dim*sizeof(double)));
+    }
+    ga_pso_destroy(ctx);
+}
+
 int main(int argc, char **argv)
 {
     trial t = {0};
@@ -1120,6 +1178,10 @@ int main(int argc, char **argv)
     geometry shape = {0};
     int i, j, seed, mode = 0;
     double start, elapsed;
+    if (argc == 7 && !strcmp(argv[1], "--api-boundaries")) {
+        api_boundaries(&t, argv);
+        return 0;
+    }
     if ((argc == 7 || argc == 8) && !strcmp(argv[1], "--restart")) {
         int policy = atoi(argv[6]);
         CHECK(policy >= BASELINE && policy <= JUMP);
@@ -1229,17 +1291,7 @@ int main(int argc, char **argv)
     } else CHECK(argc == 5);
     t.best_de = !strcmp(argv[1], "best");
     CHECK(t.best_de || !strcmp(argv[1], "de") || !strcmp(argv[1], "pso"));
-    {
-        const char *names[] = {"sphere", "rosenbrock", "rastrigin", "ackley",
-                               "ellipsoid", "shifted", "nearbox", "face"};
-        while (t.function <= FACE && strcmp(names[t.function], argv[2])) ++t.function;
-        CHECK(t.function <= FACE);
-    }
-    t.dim = atoi(argv[3]);
-    seed = atoi(argv[4]);
-    CHECK(t.dim >= 2 && t.dim <= MAX_DIM && seed >= 0 && seed <= 129);
-    t.best = DBL_MAX;
-    prepare(&t);
+    seed = problem(&t, argv);
     if (mode) {
         geometry_init(&shape, t.dim, mode, seed);
         t.shape = &shape;

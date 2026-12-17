@@ -104,6 +104,38 @@ share one trajectory. Each run continues after reaching error ≤ 1e-6.
 Runs use separate processes on WSL2 with GCC Release. Concurrent workers
 are suitable for evaluation budgets. No wall-clock comparison is made here.
 
+## Public API replay
+
+The [library](pso-api.md) supports four combinations in this archive.
+Classic corresponds to original, Selected to selected, Clamp to stop
+and Reflect to reflect. Use MT19937 with the original seed and disable
+target stopping and partial restarts. Keep and damp are experimental
+controls. DE is covered separately.
+
+The `pso_api_boundaries` CTest compares the API and the local prototype
+on nearbox and face in 10D with seed 30. Both use the same objective
+code. The library supplies all movement and best-point tracking in
+the API run. The callback also tracks incumbents independently and the
+test checks the returned point, value and sweep count at each budget.
+
+To check all eight objectives against the original archive on the
+reference GCC build, run from the source root with a fresh build path.
+
+```sh
+CC=gcc CXX=g++ cmake -S tests/pso -B build/profiles -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_EXAMPLES=OFF
+cmake --build build/profiles --target pso_study
+ctest --test-dir build/profiles -R '^pso_api_boundaries$' --output-on-failure
+python3 -B tests/pso/api_boundaries.py build/profiles/pso_study --archive docs/pso/boundaries/runs.csv.gz --jobs 6
+```
+
+This checks 1,920 runs in 10D and 20D with seeds 30 through 59.
+Each run resumes at 20,000 and 100,000 calls and ends at 200,000.
+Compare initial and best scores, first target hit, call count and
+best coordinates exactly at all 5,760 checkpoints. The API does not
+report per-axis repairs, so the comparison excludes this counter.
+Floating-point and math library differences can affect replay on
+other builds. Keep the local prototype comparison for those builds.
+
 ## Reproduction
 
 Build the [standalone target](pso.md) and run from the repository root.
