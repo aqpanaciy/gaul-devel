@@ -23,8 +23,14 @@ These milestone requirements are subject to change ;)
             |  Callback for survival/elitism?
             |  Add a Windows build with MinGW-w64, including CI tests
             |  and a separate release package.
+            |  Specify the GAUL Benchmark Suite and record baseline
+            |  results for existing examples before release.
 ------------+--------------------------------------------------------
- 0.1853     |  Boolean chromosome example from Mitchell book.
+ 0.1853     |  Develop the GAUL Benchmark Suite.
+            |  Cover binary, continuous and multiobjective problems.
+            |  Provide reproducible C trials, Python analysis and
+            |  smoke, regression and research runs.
+            |  Boolean chromosome example from Mitchell book.
             |  More on-line/off-line statistics options.
             |  User data in array, not list.
             |  More test code.
