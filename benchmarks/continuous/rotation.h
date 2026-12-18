@@ -3,7 +3,11 @@
 #define BENCHMARK_ROTATION_H
 #include "tasks.h"
 
+#ifdef BENCHMARK_WIDE
+enum { ROT_DIM = 100 };
+#else
 enum { ROT_DIM = 20 };
+#endif
 typedef struct {
   double q[ROT_DIM][ROT_DIM], weight[ROT_DIM];
   int ellipsoid;

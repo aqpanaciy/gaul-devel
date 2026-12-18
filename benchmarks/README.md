@@ -8,7 +8,7 @@ runs one worker and writes [suite](../docs/benchmark-suite.md) artifacts.
 
 ```sh
 cmake -S . -B build/bench -DGAUL_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis
+cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness
 ctest --test-dir build/bench -R benchmark_ --output-on-failure
 python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --task onemax --algorithm ga --dimension 64 --budget 100000 \
@@ -104,6 +104,9 @@ crossover, adaptive frame selection and partial restarts at equal cost
 in objective calls.
 The [hidden basis study](../docs/de-recovery-0.1853.md) compares local
 curvature probes with accumulated successful steps at the same budget.
+The [robustness study](../docs/de-robustness-0.1853.md) uses a separate
+worker for noise, step size, periodic updates, automatic frame selection,
+deadlines and dimensions through 100D.
 
 All three minimize raw cost. The first call reaching absolute error at
 most 1e-6 defines first_hit and the optional target stop. runs.csv also

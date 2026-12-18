@@ -5,7 +5,13 @@
 
 int real_init(real_task *t, const char *name, int n)
 {
-  if (n != 2 && n != 5 && n != 10 && n != 20) return 0;
+  if (n != 2 && n != 5 && n != 10 && n != 20) {
+#ifdef BENCHMARK_WIDE
+    if (n != 40 && n != 80 && n != 100) return 0;
+#else
+    return 0;
+#endif
+  }
   t->n = n;
   if (!strcmp(name, "sphere")) t->function = SPHERE;
   else if (!strcmp(name, "rosenbrock")) t->function = ROSENBROCK;

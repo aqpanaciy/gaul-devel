@@ -21,6 +21,8 @@ The [basis study](de-basis-0.1853.md) tests covariance crossover,
 adaptive switching and restarts on coupled functions.
 The [recovery study](de-recovery-0.1853.md) measures axis alignment
 and charges all curvature probes to the optimizer's evaluation budget.
+See the [robustness study](de-robustness-0.1853.md) for noise, scaling
+and deadline tests of the recovered frame.
 
 ## Four questions
 

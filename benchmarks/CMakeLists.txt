@@ -24,15 +24,21 @@ $<TARGET_FILE:gaul>
 endfunction()
 
 benchmark_worker(gaul_benchmark)
-gaul_program(benchmark_adaptive continuous/adaptive.c)
-target_sources(benchmark_adaptive PRIVATE continuous/tasks.c continuous/rotation.c
-  continuous/basis.c continuous/recovery.c)
-if(WIN32)
-  set_target_properties(benchmark_adaptive PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
-else()
-  target_link_libraries(benchmark_adaptive PRIVATE m)
-endif()
+foreach(worker adaptive robustness)
+  gaul_program(benchmark_${worker} continuous/${worker}.c)
+  target_sources(benchmark_${worker} PRIVATE continuous/tasks.c continuous/rotation.c
+    continuous/basis.c continuous/recovery.c)
+  if(WIN32)
+    set_target_properties(benchmark_${worker} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+  else()
+    target_link_libraries(benchmark_${worker} PRIVATE m)
+  endif()
+endforeach()
+target_compile_definitions(benchmark_robustness PRIVATE BENCHMARK_WIDE)
 if(BUILD_TESTING)
+  add_test(NAME benchmark_robustness COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/continuous/test_robustness.py"
+    "$<TARGET_FILE:benchmark_robustness>")
   add_executable(benchmark_basis continuous/test_basis.c continuous/basis.c continuous/recovery.c)
   if(NOT WIN32)
     target_link_libraries(benchmark_basis PRIVATE m)
