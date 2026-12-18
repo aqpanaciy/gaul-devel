@@ -37,6 +37,8 @@ def arguments():
     parser.add_argument("--worker", type=Path, required=True)
     parser.add_argument("--task", required=True)
     parser.add_argument("--algorithm", required=True)
+    parser.add_argument("--de-f", type=float, help="fixed DE weight in [0, 2] (default 0.8)")
+    parser.add_argument("--de-cr", type=float, help="DE crossover probability in [0, 1] (default 0.9)")
     parser.add_argument("--dimension", type=uint, required=True)
     parser.add_argument("--budget", type=uint, default=100000)
     parser.add_argument("--seed", type=uint, required=True)
@@ -55,6 +57,12 @@ def arguments():
     if (task.get("group") not in ("binary", "real") or args.algorithm not in algorithms or
             args.prng not in (matrix["default_rng"], task.get("optional_rng"))):
         parser.error(f"unsupported combination: {args.task}/{args.algorithm}/{args.prng}")
+    if args.algorithm != "de" and (args.de_f is not None or args.de_cr is not None):
+        parser.error("--de-f and --de-cr require DE")
+    args.de_f = 0.8 if args.de_f is None else args.de_f
+    args.de_cr = 0.9 if args.de_cr is None else args.de_cr
+    if not (0 <= args.de_f <= 2 and 0 <= args.de_cr <= 1):
+        parser.error("expected finite DE parameters with 0 <= F <= 2 and 0 <= CR <= 1")
     if args.dimension not in task["sizes"]:
         parser.error(f"unsupported {args.task} dimension")
     if args.task != "trap5" and (args.crossover, args.mutation, args.survival) != (
@@ -181,7 +189,7 @@ def main():
         settings = {
             "ga": dict(selection="bestof2", crossover=["blend", 0.5, 0.9],
                        mutation=["gaussian_one_axis", 0.1, 0.1], survival="parents_die"),
-            "de": dict(strategy="rand/1/bin-v2", weight=0.8, crossover_probability=0.9,
+            "de": dict(strategy="rand/1/bin-v2", weight=args.de_f, crossover_probability=args.de_cr,
                        crossover_rule="one forced coordinate, independent draws on all others"),
             "pso": dict(profile="classic", inertia=0.7298, cognitive=1.49618,
                         social=1.49618, velocity_limit=0.2, restart="none"),
@@ -207,6 +215,8 @@ def main():
                args.prng, args.stop, args.task]
     if args.real:
         command.append(args.algorithm)
+        if args.algorithm == "de":
+            command.extend([str(args.de_f), str(args.de_cr)])
     else:
         command.extend([args.crossover, args.mutation, args.survival])
     manifest = dict(schema="gaul-trial-v1", source=revision or None, configuration=config,

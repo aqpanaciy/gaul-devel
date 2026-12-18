@@ -166,6 +166,15 @@ static unsigned number(const char *arg)
   return (unsigned)value;
 }
 
+static double parameter(const char *arg, double maximum)
+{
+  char *end;
+  double value = strtod(arg, &end);
+  if (end == arg || *end || !isfinite(value) || value < 0 || value > maximum)
+    exit(EXIT_FAILURE);
+  return value;
+}
+
 int main(int argc, char **argv)
 {
   trial t = {0};
@@ -181,10 +190,15 @@ int main(int argc, char **argv)
   seed = number(argv[3]);
   mt = !strcmp(argv[4], "mt19937");
   t.stop_on_hit = !strcmp(argv[5], "target");
-  if (argc == 8) {
+  if (argc == 8 || !strcmp(argv[7], "de")) {
+    double weight = 0.8, cr = 0.9;
+    if (argc == 10) {
+      weight = parameter(argv[8], 2.0);
+      cr = parameter(argv[9], 1.0);
+    }
     if (strcmp(argv[4], "builtin") || (!t.stop_on_hit && strcmp(argv[5], "fixed")))
       return EXIT_FAILURE;
-    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit);
+    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit, weight, cr);
   }
   t.task = binary_lookup(argv[6]);
   single = !strcmp(argv[7], "singlepoints");

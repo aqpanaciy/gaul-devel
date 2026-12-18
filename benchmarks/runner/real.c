@@ -147,7 +147,7 @@ static boolean generation_real(int g, population *pop)
   return !done(r);
 }
 
-static void evolve(run *r, int de, unsigned seed)
+static void evolve(run *r, int de, unsigned seed, double weight, double cr)
 {
   population *pop;
   random_seed(seed);
@@ -160,7 +160,7 @@ static void evolve(run *r, int de, unsigned seed)
     ga_population_set_parameters(pop, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE, 0.9, 0.1, 0);
     if (de) {
       ga_population_set_differentialevolution_parameters(pop, GA_DE_STRATEGY_RAND,
-          GA_DE_CROSSOVER_BINOMIAL, 1, 0.8, 0.8, 0.9);
+          GA_DE_CROSSOVER_BINOMIAL, 1, weight, weight, cr);
       ga_differentialevolution(pop, INT_MAX);
     } else ga_evolution(pop, INT_MAX);
     if (!done(r)) r->failure = "extinction";
@@ -214,7 +214,7 @@ static void swarm(run *r, unsigned seed)
 }
 
 int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
-               unsigned seed, int early)
+               unsigned seed, int early, double weight, double cr)
 {
   run r = {0};
   if (!real_init(&r.task, name, n)) return EXIT_FAILURE;
@@ -222,7 +222,7 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
   r.early = early;
   if (!strcmp(algorithm, "pso")) swarm(&r, seed);
   else if (!strcmp(algorithm, "ga") || !strcmp(algorithm, "de"))
-    evolve(&r, !strcmp(algorithm, "de"), seed);
+    evolve(&r, !strcmp(algorithm, "de"), seed, weight, cr);
   else return EXIT_FAILURE;
   if (peak_bytes() > 1073741824.0) r.failure = "resource";
   printf("targets %u %u %llu\n", r.hit[0], r.hit[1], r.repairs);

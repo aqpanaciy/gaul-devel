@@ -14,17 +14,26 @@ ROOT = Path(__file__).resolve().parents[2]
 ALGORITHMS = ("ga", "de", "pso")
 
 
-def measure(args, case):
+def measure(args, case, *, parameters=None):
     task, n, seed, algorithm = case
     out = args.out / f"{task}-{n}-{seed}-{algorithm}"
+    flags = []
+    if parameters is not None:
+        weight, cr = parameters
+        out = out.with_name(f"{out.name}-{weight}-{cr}")
+        flags = ["--de-f", str(weight), "--de-cr", str(cr)]
     subprocess.run([sys.executable, "-B", str(ROOT / "benchmarks/run.py"),
                     "--worker", str(args.worker), "--task", task, "--algorithm", algorithm,
                     "--dimension", str(n), "--budget", "100000", "--seed", str(seed),
-                    "--out", str(out)], check=True)
+                    "--out", str(out), *flags], check=True)
     for line in (out / "SHA256SUMS").read_text().splitlines():
         expected, file = line.split("  ")
         if hashlib.sha256((out / file).read_bytes()).hexdigest() != expected:
             raise ValueError(f"Corrupt trial: {out}")
+    if parameters is not None:
+        config = json.loads((out / "manifest.json").read_bytes())["configuration"]
+        if (config["weight"], config["crossover_probability"]) != parameters:
+            raise ValueError(f"Incorrect DE parameters: {out}")
     with (out / "runs.csv").open() as f:
         run, = csv.DictReader(f)
     if run["status"] != "budget" or int(run["calls"]) != 100000:

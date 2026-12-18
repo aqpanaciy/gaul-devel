@@ -218,6 +218,30 @@ class Trial(unittest.TestCase):
         for flags in [("--dimension", "3"), ("--algorithm", "sa"), ("--prng", "mt19937")]:
             self.assertFalse(self.invoke("bad", 10, *args, *flags, fail=True).exists())
 
+    def test_de_parameters(self):
+        args = ["--task", "sphere", "--algorithm", "de", "--dimension", "10"]
+        default = self.invoke("default", 2000, *args)
+        ids, starts, ends = set(), set(), set()
+        for i, (weight, cr) in enumerate([(0.8, 0.9), (0.8, 0), (0.8, 1),
+                                          (0, 0.9), (2, 0.9)]):
+            out = self.invoke(str(i), 2000, *args, "--de-f", str(weight), "--de-cr", str(cr))
+            run, trace = self.check_run(out)
+            config = json.loads((out / "manifest.json").read_bytes())["configuration"]
+            self.assertEqual((config["weight"], config["crossover_probability"]), (weight, cr))
+            self.assertEqual(run["calls"], "2000")
+            ids.add(run["configuration"])
+            starts.add(next(r["population_sha256"] for r in trace if r["event"] == "initial"))
+            ends.add(next(r["population_sha256"] for r in trace if r["event"] == "final"))
+            if not i:
+                self.assertEqual((default / "trace.csv").read_bytes(), (out / "trace.csv").read_bytes())
+        self.assertEqual((len(ids), len(starts), len(ends)), (5, 1, 5))
+        for flag, value in [("--de-f", "-0.1"), ("--de-f", "2.1"), ("--de-f", "nan"),
+                            ("--de-cr", "-0.1"), ("--de-cr", "1.1"), ("--de-cr", "inf")]:
+            self.assertFalse(self.invoke("bad", 10, *args, flag, value, fail=True).exists())
+        for alg in ("ga", "pso"):
+            out = self.invoke("bad", 10, *args, "--algorithm", alg, "--de-f", "0.8", fail=True)
+            self.assertFalse(out.exists())
+
     def test_invalid_and_overwrite(self):
         for flag, value in [("--dimension", "33"), ("--budget", "-1"),
                             ("--seed", "4294967296"), ("--prng", "unknown"),

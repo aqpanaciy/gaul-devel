@@ -11,7 +11,9 @@ matrices, replay results and exclusions. The [runner guide](../benchmarks/README
 describes the binary and real profiles and their artifacts. See the
 [binary replay and Trap-5 pilot](benchmark-binary-0.1853.md) and the
 [real pilot and local solver costs](benchmark-real-0.1853.md). Use the
-[corrected binomial DE baseline](de-binomial-0.1853.md) for current runs.
+[corrected binomial DE baseline](de-binomial-0.1853.md) for current runs. The
+[DE parameter study](de-parameters-0.1853.md) uses separate tuning and
+validation seeds.
 
 ## Four questions
 

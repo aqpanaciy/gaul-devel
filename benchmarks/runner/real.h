@@ -2,7 +2,7 @@
 #ifndef BENCHMARK_REAL_H
 #define BENCHMARK_REAL_H
 int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
-               unsigned seed, int early);
+               unsigned seed, int early, double weight, double cr);
 void builtin_snapshot(unsigned calls);
 double peak_bytes(void);
 #endif

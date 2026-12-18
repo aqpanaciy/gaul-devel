@@ -78,6 +78,23 @@ python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --budget 100000 --out build/trials/rosenbrock-pso-10
 ```
 
+For rand/1/bin-v2 only, `--de-f` sets the fixed difference weight
+(0 through 2, default 0.8) and `--de-cr` sets the probability for
+each coordinate after the forced one (0 through 1, default 0.9).
+The ranges are inclusive. F=0 removes the difference term. These
+are trial options. The library still accepts its own native parameters.
+Each pair enters the configuration hash and the worker command.
+Rebuild the worker before using this CLI.
+
+```sh
+python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
+  --task sphere --algorithm de --dimension 20 --seed 185320 \
+  --de-f 0.5 --de-cr 0.3 --out build/trials/de-sphere-20
+```
+
+See the [F and CR study](../docs/de-parameters-0.1853.md) for the
+selection rule and independent validation.
+
 All three minimize raw cost. The first call reaching absolute error at
 most 1e-6 defines first_hit and the optional target stop. runs.csv also
 reports hit_1e_2, hit_1e_4 and hit_1e_6. The summary describes the strict
