@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 enum { AXES, EIGEN, HESSIAN, AUTO_FRAME, KNOWN, LIMIT = 100000 };
+enum { CAPACITY = 200, CHECKS = 4 };
+static const int budgets[CHECKS] = {LIMIT, 250000, 500000, 1000000};
 typedef struct {
   int calls, probes, fits, hit, uses[3];
   double best, returned, observed, elapsed;
@@ -12,6 +14,7 @@ typedef struct {
   real_task task;
   rotation rot;
   double sigma, step;
+  int count, scaling, stencil;
   uint32_t noise;
   result r;
 } objective;
@@ -59,7 +62,7 @@ static void fit(objective *obj, frame *axes, const double *point)
     if (x > t->hi - 2*h) x = t->hi - 2*h;
     anchor[j] = x;
   }
-  curvature(&matrix, anchor, t->n, h, 0, score, obj);
+  curvature(&matrix, anchor, t->n, h, obj->stencil, score, obj);
   if (!estimate_frame(axes, &matrix, t->n)) exit(EXIT_FAILURE);
   obj->r.probes += obj->r.calls-before;
   ++obj->r.fits;
@@ -68,11 +71,14 @@ static void fit(objective *obj, frame *axes, const double *point)
 static void trial(objective *obj, const profile *cfg, int policy, int interval,
                   unsigned seed, double deadline)
 {
-  static member pop[N], next[N], archive[2*N], initial[N];
+  static member pop[CAPACITY], next[CAPACITY], archive[2*CAPACITY], initial[CAPACITY];
   static frame covariance, hessian;
   result *r = &obj->r, last = {0};
   const real_task *t = &obj->task;
-  int i, j, g, n = t->n, size = 0, slot = 0, order[N], perm[N];
+  int i, j, g, n = t->n, size = 0, slot = 0, order[CAPACITY], perm[CAPACITY];
+  int count = obj->count, checkpoint = 0;
+  int limit = obj->scaling ? budgets[CHECKS-1] : LIMIT;
+  result snapshots[CHECKS];
   pair memory[H];
   double rate[3] = {0}, start = monotonic_seconds();
   r->best = r->observed = HUGE_VAL;
@@ -81,7 +87,7 @@ static void trial(objective *obj, const profile *cfg, int policy, int interval,
   random_seed(seed);
   if (policy == KNOWN) memcpy(hessian.row, obj->rot.q, sizeof(hessian.row));
   for (i = 0; i < H; ++i) memory[i].f = memory[i].cr = .5;
-  for (i = 0; i < N; ++i) {
+  for (i = 0; i < count; ++i) {
     perm[i] = i;
     for (j = 0; j < n; ++j) {
       double u = random_rand()/4294967296.0;
@@ -89,7 +95,7 @@ static void trial(objective *obj, const profile *cfg, int policy, int interval,
     }
     pop[i].value = score(pop[i].x, obj);
   }
-  memcpy(initial, pop, sizeof(pop));
+  memcpy(initial, pop, count*sizeof(*pop));
   for (g = 1; ; ++g) {
     int available = size, tries[3] = {0}, wins[3] = {0};
     double weight[3], total = 0;
@@ -98,27 +104,27 @@ static void trial(objective *obj, const profile *cfg, int policy, int interval,
       r->elapsed = monotonic_seconds() - start;
       if (r->elapsed > deadline) break;
       last = *r;
-    } else if (r->calls == LIMIT) break;
-    for (i = 0; i < N; ++i) {
+    } else if (r->calls == limit) break;
+    for (i = 0; i < count; ++i) {
       for (j = i; j && pop[order[j-1]].value > pop[i].value; --j)
         order[j] = order[j-1];
       order[j] = i;
     }
     if ((policy == HESSIAN || policy == AUTO_FRAME) &&
         (g == 1 || (interval && (g-1)%interval == 0)) &&
-        (deadline || LIMIT-r->calls > 2*n*n+1))
+        (deadline || limit-r->calls > 2*n*n+1))
       fit(obj, &hessian, pop[order[0]].x);
     if ((policy == EIGEN || policy == AUTO_FRAME) && (g-1)%10 == 0) {
-      const double *points[N];
-      for (i = 0; i < N; ++i) points[i] = pop[i].x;
-      if (!covariance_frame(&covariance, points, N, n)) exit(EXIT_FAILURE);
+      const double *points[CAPACITY];
+      for (i = 0; i < count; ++i) points[i] = pop[i].x;
+      if (!covariance_frame(&covariance, points, count, n)) exit(EXIT_FAILURE);
     }
     if (policy == AUTO_FRAME)
       for (j = 0; j < 3; ++j) {
         weight[j] = exp(8*rate[j]);
         total += weight[j];
       }
-    for (i = 0; i < N; ++i) {
+    for (i = 0; i < count; ++i) {
       member child = pop[i];
       int arm = policy == KNOWN ? HESSIAN : policy;
       if (policy == AUTO_FRAME) {
@@ -128,11 +134,12 @@ static void trial(objective *obj, const profile *cfg, int policy, int interval,
       ++tries[arm];
       ++r->uses[arm];
       child.params = sample(cfg->mode, child.params, memory);
-      mutate(&child, pop, i, n, cfg->donor, perm, order, archive, available,
+      mutate(&child, pop, count, i, n, cfg->donor, perm, order, archive, available,
              arm == AXES ? NULL : arm == EIGEN ? &covariance : &hessian);
       if (real_clip(t, child.x) < 0) exit(EXIT_FAILURE);
       child.value = score(child.x, obj);
-      if (!deadline && r->calls == LIMIT) break;
+      if (obj->scaling && r->calls == budgets[checkpoint]) snapshots[checkpoint++] = *r;
+      if (!deadline && r->calls == limit) break;
       next[i] = child.value <= pop[i].value ? child : pop[i];
       if (child.value < pop[i].value) {
         ++wins[arm];
@@ -140,8 +147,8 @@ static void trial(objective *obj, const profile *cfg, int policy, int interval,
         archive[size++] = pop[i];
       }
     }
-    if (!deadline && r->calls == LIMIT) break;
-    while (size > N) {
+    if (!deadline && r->calls == limit) break;
+    while (size > count) {
       int drop = random_int(size);
       --size;
       archive[drop] = archive[size];
@@ -149,15 +156,24 @@ static void trial(objective *obj, const profile *cfg, int policy, int interval,
     update(cfg->mode, memory, &slot, s);
     for (j = 0; j < 3; ++j)
       if (tries[j]) rate[j] = .8*rate[j] + .2*wins[j]/tries[j];
-    memcpy(pop, next, sizeof(pop));
+    memcpy(pop, next, count*sizeof(*pop));
   }
   if (deadline) {
     if (!last.calls) exit(EXIT_FAILURE);
     *r = last;
   }
-  for (i = 0; i < N; ++i) {
+  for (i = 0; i < count; ++i) {
     for (j = 0; j < n; ++j) printf(j ? ",%.17g" : "%.17g", initial[i].x[j]);
-    putchar(i == N-1 ? '\n' : ' ');
+    putchar(i == count-1 ? '\n' : ' ');
+  }
+  if (obj->scaling) {
+    if (checkpoint != CHECKS) exit(EXIT_FAILURE);
+    for (i = 0; i < CHECKS; ++i) {
+      const result *s = &snapshots[i];
+      printf("%d %d %d %d %.17g %.17g\n", s->calls, s->probes, s->uses[2],
+             s->hit, s->returned, alignment(&hessian, &obj->rot, n));
+    }
+    return;
   }
   printf("%d %d %d %d %d %d %d %.17g %.17g %.17g %.17g\n",
          r->calls, r->probes, r->fits, r->hit, r->uses[0], r->uses[1], r->uses[2],
@@ -179,20 +195,34 @@ int main(int argc, char **argv)
   static const char *names[] = {"axes", "eigen", "hessian", "auto", "known"};
   size_t i;
   int policy, ellipsoid;
-  if (argc != 10) return EXIT_FAILURE;
+  obj.scaling = argc == 8;
+  if (!obj.scaling && argc != 10) return EXIT_FAILURE;
   ellipsoid = !strcmp(argv[1], "ellipsoid");
   if (!real_init(&obj.task, ellipsoid ? "sphere" : argv[1], (int)number(argv[2], D)) ||
       !read_rotation(&obj.rot, &obj.task, ellipsoid)) return EXIT_FAILURE;
   for (policy = 0; policy <= KNOWN; ++policy)
     if (!strcmp(argv[5], names[policy])) break;
+  if (obj.scaling && !strcmp(argv[5], "directional")) {
+    obj.stencil = DIRECTION_DIFF;
+    policy = HESSIAN;
+  } else if (obj.scaling && !strcmp(argv[5], "forward")) {
+    obj.stencil = FORWARD_MIXED;
+    policy = HESSIAN;
+  }
   if (policy > KNOWN || (strcmp(argv[4], "jade") && strcmp(argv[4], "shade"))) return EXIT_FAILURE;
   obj.step = number(argv[6], .1);
-  obj.sigma = number(argv[7], 1);
+  obj.count = N;
+  if (obj.scaling) {
+    double count = number(argv[7], CAPACITY);
+    if ((policy != HESSIAN && policy != KNOWN) ||
+        (count != 50 && count != 100 && count != 200)) return EXIT_FAILURE;
+    obj.count = (int)count;
+  } else obj.sigma = number(argv[7], 1);
   if (!obj.step) return EXIT_FAILURE;
   for (i = 0; i < sizeof(profiles)/sizeof(*profiles); ++i)
     if (!strcmp(profiles[i].name, argv[4])) {
-      trial(&obj, &profiles[i], policy, (int)number(argv[8], LIMIT),
-            (unsigned)number(argv[3], 4294967295.0), number(argv[9], 1000)/1000);
+      trial(&obj, &profiles[i], policy, obj.scaling ? 0 : (int)number(argv[8], LIMIT),
+            (unsigned)number(argv[3], 4294967295.0), obj.scaling ? 0 : number(argv[9], 1000)/1000);
       return fflush(stdout) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
   return EXIT_FAILURE;

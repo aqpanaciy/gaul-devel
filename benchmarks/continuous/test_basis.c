@@ -17,11 +17,12 @@ static int recovery_test(void)
   reference.q[0][0] = reference.q[1][0] = sqrt(.5);
   reference.q[0][1] = -sqrt(.5);
   reference.q[1][1] = sqrt(.5);
-  for (mode = 0; mode <= 1; ++mode) {
+  for (mode = CENTRAL_DIFF; mode <= FORWARD_MIXED; ++mode) {
     frame matrix = {0};
+    const int expected[] = {9, 7, 6};
     int calls = 0;
     curvature(&matrix, anchor, 2, .5, mode, saddle, &calls);
-    if (calls != (mode ? 7 : 9) || matrix.row[0][0] != .5 ||
+    if (calls != expected[mode] || matrix.row[0][0] != .5 ||
         matrix.row[1][1] != .5 || matrix.row[0][1] != -1 ||
         matrix.row[1][0] != -1) return 7;
     if (!estimate_frame(&axes, &matrix, 2) ||

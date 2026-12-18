@@ -3,6 +3,7 @@
 #ifndef BENCHMARK_ADAPTIVE_H
 #define BENCHMARK_ADAPTIVE_H
 #include <gaul.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,7 +73,9 @@ static void record(successes *s, pair p, double weight)
 
 static void update(enum control mode, pair *memory, int *slot, successes s)
 {
-  if (!s.weight) return;
+  /* At subnormal gains the weighted products may round to zero even
+   * while the total gain is positive. Retain the previous memory. */
+  if (s.weight < DBL_MIN || !s.f || !s.square) return;
   if (mode == JADE) {
     memory->f = .9 * memory->f + .1 * (s.square / s.f);
     memory->cr = .9 * memory->cr + .1 * (s.cr / s.weight);
@@ -84,18 +87,18 @@ static void update(enum control mode, pair *memory, int *slot, successes s)
 }
 
 /* Preserve the persistent partial shuffle and draw order of ga_de.c. */
-static void pick(int *perm, int target)
+static void pick(int *perm, int target, int count)
 {
   int j, k, tmp;
   for (j = 0; j < 3; ++j) {
-    do k = j + random_int(N-j); while (perm[k] == target);
+    do k = j + random_int(count-j); while (perm[k] == target);
     tmp = perm[j];
     perm[j] = perm[k];
     perm[k] = tmp;
   }
 }
 
-static void mutate(member *child, const member *pop, int i, int n,
+static void mutate(member *child, const member *pop, int count, int i, int n,
                    enum mutation donor, int *perm, const int *order,
                    const member *archive, int size, const frame *axes)
 {
@@ -103,17 +106,18 @@ static void mutate(member *child, const member *pop, int i, int n,
   const double *a, *b, *c;
   pair p = child->params;
   if (donor == RAND_ONE) {
-    pick(perm, i);
+    pick(perm, i, count);
     a = pop[perm[0]].x;
     b = pop[perm[1]].x;
     c = pop[perm[2]].x;
   } else {
-    int r1, r2, top = donor == TOP_FIVE ? 5 : (int)(2.5 + 18 * uniform_open());
+    int r1, r2, top = donor == TOP_FIVE ? (count+10)/20 :
+                     (int)(2.5 + (count/5.0-2) * uniform_open());
     a = pop[order[random_int(top)]].x;
-    do r1 = random_int(N); while (r1 == i);
-    do r2 = random_int(N + size); while (r2 == i || r2 == r1);
+    do r1 = random_int(count); while (r1 == i);
+    do r2 = random_int(count + size); while (r2 == i || r2 == r1);
     b = pop[r1].x;
-    c = r2 < N ? pop[r2].x : archive[r2-N].x;
+    c = r2 < count ? pop[r2].x : archive[r2-count].x;
   }
   if (axes) {
     double delta[D];

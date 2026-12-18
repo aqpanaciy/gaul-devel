@@ -23,6 +23,8 @@ The [recovery study](de-recovery-0.1853.md) measures axis alignment
 and charges all curvature probes to the optimizer's evaluation budget.
 See the [robustness study](de-robustness-0.1853.md) for noise, scaling
 and deadline tests of the recovered frame.
+The [scaling study](de-scaling-0.1853.md) compares population sizes
+and finite-difference costs on larger budgets.
 
 ## Four questions
 

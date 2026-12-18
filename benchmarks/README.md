@@ -107,6 +107,8 @@ curvature probes with accumulated successful steps at the same budget.
 The [robustness study](../docs/de-robustness-0.1853.md) uses a separate
 worker for noise, step size, periodic updates, automatic frame selection,
 deadlines and dimensions through 100D.
+The [scaling study](../docs/de-scaling-0.1853.md) compares populations
+and cheaper Hessian estimates through one million calls using that worker.
 
 All three minimize raw cost. The first call reaching absolute error at
 most 1e-6 defines first_hit and the optional target stop. runs.csv also

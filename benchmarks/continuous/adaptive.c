@@ -139,7 +139,7 @@ static void trial(const profile *cfg, const real_task *task, unsigned seed,
           child.params = sample(cfg->mode, child.params, memory);
           f += child.params.f;
           cr += child.params.cr;
-          mutate(&child, pop, i, task->n, cfg->donor, perm, order, archive, available,
+          mutate(&child, pop, N, i, task->n, cfg->donor, perm, order, archive, available,
                  use_frame ? &axes : NULL);
         }
         count = real_clip(task, child.x);

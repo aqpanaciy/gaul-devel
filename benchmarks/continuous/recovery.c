@@ -4,15 +4,16 @@
 
 /* Accumulate an unscaled Hessian. Every term has the same h^2 factor. */
 void curvature(frame *matrix, const double *anchor, int n, double h,
-               int directional, probe_fn evaluate, void *context)
+               int stencil, probe_fn evaluate, void *context)
 {
-  double x[ROT_DIM], diag[ROT_DIM], center = evaluate(anchor, context);
+  double x[ROT_DIM], diag[ROT_DIM], positive[ROT_DIM], center = evaluate(anchor, context);
   int i, j;
   for (i = 0; i < n; ++i) x[i] = anchor[i];
   for (i = 0; i < n; ++i) {
     double plus, minus;
     x[i] = anchor[i] + h;
     plus = evaluate(x, context);
+    positive[i] = plus;
     x[i] = anchor[i] - h;
     minus = evaluate(x, context);
     x[i] = anchor[i];
@@ -23,10 +24,14 @@ void curvature(frame *matrix, const double *anchor, int n, double h,
       x[i] += h;
       x[j] += h;
       plus = evaluate(x, context);
-      x[i] = anchor[i] - h;
-      x[j] = anchor[j] - h;
-      minus = evaluate(x, context);
-      if (directional) {
+      if (stencil != FORWARD_MIXED) {
+        x[i] = anchor[i] - h;
+        x[j] = anchor[j] - h;
+        minus = evaluate(x, context);
+      }
+      if (stencil == FORWARD_MIXED) {
+        mixed = (plus-positive[i]) - (positive[j]-center);
+      } else if (stencil == DIRECTION_DIFF) {
         mixed = .5 * ((plus-center) + (minus-center) - diag[i] - diag[j]);
       } else {
         double a, b;
