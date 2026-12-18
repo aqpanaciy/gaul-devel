@@ -65,7 +65,17 @@ These milestone requirements are subject to change ;)
             |  in rotated coordinate systems.
             |  Evaluate adding CMA-ES to the public API.
 ------------+--------------------------------------------------------
- 0.1855     |  Tidy and rationalise S-Lang interface, and provide examples.
+ 0.1855     |  Optimise GAUL core performance on large populations.
+            |  Avoid redundant lookups and disabled logging costs.
+            |  Resolve entity IDs in constant time during removal.
+            |  Batch removals where destructor semantics allow it.
+            |  Improve partial ranking and evaluate stable counting,
+            |  reversed runs, insertion blocks and buffer reuse.
+            |  Profile bit operations, allocation and synchronisation.
+            |  Benchmark full evolution with the GAUL Benchmark Suite.
+            |  Preserve ABI, entity IDs, tie and callback order,
+            |  partial tails, saved data and evolution trajectories.
+            |  Tidy and rationalise S-Lang interface, and provide examples.
             |  Checkpoint files.
             |  Further support for alternative language bindings/wrappers.
 ------------+--------------------------------------------------------
