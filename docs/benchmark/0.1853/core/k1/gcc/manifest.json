@@ -1,0 +1,368 @@
+{
+  "schema": "gaul-core-k1-v1",
+  "revision": "1efbec9b45a80042e7da39cf341a7f2719eb4256",
+  "builds": {
+    "clean": {
+      "worker": "594e2fff4f991789b8740ea5577fe7943ee45c9920eaf02636655fd4a94e73ce",
+      "library": "8984565084453cfc9b73d90042539ec72992da72d6497d9c31bdfef4b748dcbd",
+      "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG"
+    },
+    "counts": {
+      "worker": "8335390397930574a605a38534e43ce5253c59068f950d56611829cf89f66de5",
+      "library": "a4213a7d0bc1224ef0a27257d12fe34df81f4e087064fb15cdb8bcfaf91f3a8a",
+      "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG"
+    },
+    "phases": {
+      "worker": "d7e01a245dfdc48d21d4058ad553b82b9255b71611cb4c9428d91a95196a9ffa",
+      "library": "bd21386070f88d15f57f1a5188e3e76111409c6609da2565b733473cc2fb4643",
+      "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG"
+    },
+    "trace": {
+      "worker": "da6f4fde69678e52795f747167121e3da2519d36160d128ab3d803eed57943f8",
+      "library": "8984565084453cfc9b73d90042539ec72992da72d6497d9c31bdfef4b748dcbd",
+      "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG"
+    }
+  },
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpu": "Intel(R) Xeon(R) CPU           X5675  @ 3.07GHz",
+  "threads": 1,
+  "python": "3.14.4",
+  "problem": "OneMax 64",
+  "selection": "bestof2",
+  "crossover": [
+    "doublepoints",
+    0.9
+  ],
+  "mutation": [
+    "singlepoint",
+    0.1
+  ],
+  "policy": "PARENTS_DIE",
+  "generator": "builtin",
+  "warmup": "one process per mode, N=100, G=3, seed 12345678",
+  "stop": "generations",
+  "large_seconds": 60,
+  "large_bytes": 1073741824,
+  "matrix": [
+    [
+      100,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      100,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      100,
+      3,
+      12450407,
+      "phases"
+    ],
+    [
+      100,
+      3,
+      12450407,
+      "clean"
+    ],
+    [
+      100,
+      3,
+      12555136,
+      "clean"
+    ],
+    [
+      100,
+      3,
+      12555136,
+      "phases"
+    ],
+    [
+      100,
+      3,
+      12345678,
+      "counts"
+    ],
+    [
+      100,
+      3,
+      12345678,
+      "trace"
+    ],
+    [
+      1000,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      1000,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      1000,
+      3,
+      12450407,
+      "phases"
+    ],
+    [
+      1000,
+      3,
+      12450407,
+      "clean"
+    ],
+    [
+      1000,
+      3,
+      12555136,
+      "clean"
+    ],
+    [
+      1000,
+      3,
+      12555136,
+      "phases"
+    ],
+    [
+      1000,
+      3,
+      12345678,
+      "counts"
+    ],
+    [
+      1000,
+      3,
+      12345678,
+      "trace"
+    ],
+    [
+      5000,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      5000,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      5000,
+      3,
+      12450407,
+      "phases"
+    ],
+    [
+      5000,
+      3,
+      12450407,
+      "clean"
+    ],
+    [
+      5000,
+      3,
+      12555136,
+      "clean"
+    ],
+    [
+      5000,
+      3,
+      12555136,
+      "phases"
+    ],
+    [
+      5000,
+      3,
+      12345678,
+      "counts"
+    ],
+    [
+      5000,
+      3,
+      12345678,
+      "trace"
+    ],
+    [
+      10000,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      10000,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      10000,
+      3,
+      12450407,
+      "phases"
+    ],
+    [
+      10000,
+      3,
+      12450407,
+      "clean"
+    ],
+    [
+      10000,
+      3,
+      12555136,
+      "clean"
+    ],
+    [
+      10000,
+      3,
+      12555136,
+      "phases"
+    ],
+    [
+      10000,
+      3,
+      12345678,
+      "counts"
+    ],
+    [
+      10000,
+      3,
+      12345678,
+      "trace"
+    ],
+    [
+      20000,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      20000,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      20000,
+      3,
+      12450407,
+      "phases"
+    ],
+    [
+      20000,
+      3,
+      12450407,
+      "clean"
+    ],
+    [
+      20000,
+      3,
+      12555136,
+      "clean"
+    ],
+    [
+      20000,
+      3,
+      12555136,
+      "phases"
+    ],
+    [
+      50000,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      50000,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      100000,
+      3,
+      12345678,
+      "clean"
+    ],
+    [
+      100000,
+      3,
+      12345678,
+      "phases"
+    ],
+    [
+      1000,
+      30,
+      12345678,
+      "clean"
+    ],
+    [
+      1000,
+      30,
+      12345678,
+      "phases"
+    ],
+    [
+      10000,
+      30,
+      12345678,
+      "clean"
+    ],
+    [
+      10000,
+      30,
+      12345678,
+      "phases"
+    ]
+  ],
+  "command": [
+    "run.py",
+    "BUILD",
+    "RAW",
+    "--revision",
+    "1efbec9b45a80042e7da39cf341a7f2719eb4256"
+  ],
+  "retries": [
+    {
+      "id": "50000-3-12345678-clean-retry",
+      "command": [
+        "run.py",
+        "BUILD",
+        "RAW",
+        "--revision",
+        "1efbec9b45a80042e7da39cf341a7f2719eb4256",
+        "--size",
+        "50000",
+        "--limit",
+        "150",
+        "--mode",
+        "clean"
+      ],
+      "raw_sha256": "b42158cfe3ced3f3d1666d160a74004abb972f0ffbcf34c4a87169fe728d9888"
+    },
+    {
+      "id": "50000-3-12345678-phases-retry",
+      "command": [
+        "run.py",
+        "BUILD",
+        "RAW",
+        "--revision",
+        "1efbec9b45a80042e7da39cf341a7f2719eb4256",
+        "--size",
+        "50000",
+        "--limit",
+        "150",
+        "--mode",
+        "phases"
+      ],
+      "raw_sha256": "7f8d4c3e59df99abca89cfcb1bb78a4b9e38c97d7fc6d9fc46587d64c31e418a"
+    }
+  ],
+  "raw_sha256": "230f6c12ff5a17aed12ca3089b356481c424c77ab96d61d0650af892d38097b0"
+}

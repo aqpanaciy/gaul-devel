@@ -1,5 +1,8 @@
 # Running a GAUL trial
 
+For sequential evolution at fixed population size and generation count,
+see the separate [core scaling study](core/README.md).
+
 Enable the optional target with CMake 3.20 or newer. Use Python 3.9+
 with its standard library. The C worker owns one sequential population
 and all objective calls. The Python CLI checks the

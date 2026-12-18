@@ -207,6 +207,10 @@ alone do not establish pairing.
 
 ## Profiles for 0.1853
 
+The [K1 evolution study](benchmark-core-k1-0.1853.md) measures fixed
+generations in separate processes. Its resource limits, build modes and
+timing data are independent of the quality profiles below.
+
 The [CI and portability guide](benchmark-portability-0.1853.md)
 records profile triggers, control provenance, exact binary comparisons
 and task-specific tolerances for independent score checks.
