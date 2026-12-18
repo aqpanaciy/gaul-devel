@@ -25,13 +25,21 @@ endfunction()
 
 benchmark_worker(gaul_benchmark)
 gaul_program(benchmark_adaptive continuous/adaptive.c)
-target_sources(benchmark_adaptive PRIVATE continuous/tasks.c continuous/rotation.c)
+target_sources(benchmark_adaptive PRIVATE continuous/tasks.c continuous/rotation.c continuous/basis.c)
 if(WIN32)
   set_target_properties(benchmark_adaptive PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 else()
   target_link_libraries(benchmark_adaptive PRIVATE m)
 endif()
 if(BUILD_TESTING)
+  add_executable(benchmark_basis continuous/test_basis.c continuous/basis.c)
+  if(NOT WIN32)
+    target_link_libraries(benchmark_basis PRIVATE m)
+  endif()
+  add_test(NAME benchmark_basis COMMAND benchmark_basis)
+  add_test(NAME benchmark_basis_replay COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/continuous/test_basis.py"
+    "$<TARGET_FILE:benchmark_adaptive>")
   add_test(NAME benchmark_rotation COMMAND Python3::Interpreter -B
     "${CMAKE_CURRENT_SOURCE_DIR}/continuous/test_rotation.py"
     "$<TARGET_FILE:benchmark_adaptive>")

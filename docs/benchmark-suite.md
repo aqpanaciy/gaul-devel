@@ -17,6 +17,8 @@ validation seeds. The [adaptive DE study](de-adaptive-0.1853.md) compares
 three parameter controllers on fresh seeds and isolates donor effects.
 See the [rotation study](de-rotation-0.1853.md) for paired JADE and
 SHADE measurements with wall-clock deadlines.
+The [basis study](de-basis-0.1853.md) tests covariance crossover,
+adaptive switching and restarts on coupled functions.
 
 ## Four questions
 
