@@ -89,7 +89,78 @@ static void farthest(candidate **f, int n, int target)
   }
 }
 
-int bounded_select(candidate *pool, int size, int target, policy mode)
+/* A front ascends in x and descends in y. For every unselected point
+ * the closest selected point must be one of its two bounding neighbors.
+ * The rightmost interval may have no right neighbor (right == n). */
+typedef struct {
+  int left, right, pick;
+  double distance;
+} gap;
+
+static int better_gap(gap a, gap b)
+{
+  return a.distance > b.distance || (a.distance == b.distance && a.pick < b.pick);
+}
+
+static double separation(candidate *a, candidate *b, double dx, double dy)
+{
+  double x = dx ? (a->x - b->x) / dx : 0;
+  double y = dy ? (a->y - b->y) / dy : 0;
+  return x*x + y*y;
+}
+
+static void insert_gap(gap *heap, int *size, candidate **f, int n, int left, int right)
+{
+  gap g = {left, right, -1, -1};
+  double dx = f[n-1]->x - f[0]->x, dy = f[0]->y - f[n-1]->y;
+  int i;
+  if (right <= left+1) return;
+  for (i = left+1; i < right; ++i) {
+    double d = separation(f[left], f[i], dx, dy);
+    if (right < n) {
+      double other = separation(f[right], f[i], dx, dy);
+      if (other < d) d = other;
+    }
+    if (d > g.distance) {
+      g.distance = d;
+      g.pick = i;
+    }
+  }
+  i = (*size)++;
+  while (i && better_gap(g, heap[(i-1)/2])) {
+    heap[i] = heap[(i-1)/2];
+    i = (i-1)/2;
+  }
+  heap[i] = g;
+}
+
+static void intervals(candidate **f, int n, int target)
+{
+  gap heap[POOL_LIMIT];
+  int size = 0, k;
+  f[0]->keep = 1;
+  if (target == 1) return;
+  insert_gap(heap, &size, f, n, 0, n);
+  for (k = 1; k < target; ++k) {
+    gap best = heap[0], last = heap[--size];
+    int i = 0;
+    f[best.pick]->keep = 1;
+    if (k+1 == target) break;
+    while (2*i+1 < size) {
+      int child = 2*i+1;
+      if (child+1 < size && better_gap(heap[child+1], heap[child])) ++child;
+      if (!better_gap(heap[child], last)) break;
+      heap[i] = heap[child];
+      i = child;
+    }
+    heap[i] = last;
+    insert_gap(heap, &size, f, n, best.left, best.pick);
+    insert_gap(heap, &size, f, n, best.pick, best.right);
+  }
+}
+
+static int select_pool(candidate *pool, int size, int target, policy mode,
+                       void (*truncate_front)(candidate **, int, int))
 {
   candidate *order[POOL_LIMIT], *front[POOL_LIMIT];
   int i, rank, count, left = target;
@@ -110,7 +181,7 @@ int bounded_select(candidate *pool, int size, int target, policy mode)
      * need distances computed within each original layer. */
     if (mode == HYBRID && rank > 0) continue;
     if (mode == MAXIMIN || mode == HYBRID) {
-      if (n > left) farthest(front, n, left);
+      if (n > left) truncate_front(front, n, left);
       else {
         for (i = 0; i < n; ++i) front[i]->keep = 1;
         for (i = 0; n < target; ++i)
@@ -126,7 +197,7 @@ int bounded_select(candidate *pool, int size, int target, policy mode)
       return 1;
     }
     if (mode == HYBRID_RANK && n > left) {
-      farthest(front, n, left);
+      truncate_front(front, n, left);
       return 1;
     }
     if (n > left) qsort(front, n, sizeof *front, compare_crowding);
@@ -134,4 +205,14 @@ int bounded_select(candidate *pool, int size, int target, policy mode)
     if (!left) break;
   }
   return left == 0;
+}
+
+int bounded_select(candidate *pool, int size, int target, policy mode)
+{
+  return select_pool(pool, size, target, mode, farthest);
+}
+
+int interval_select(candidate *pool, int size, int target, policy mode)
+{
+  return select_pool(pool, size, target, mode, intervals);
 }

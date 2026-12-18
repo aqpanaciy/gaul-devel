@@ -170,6 +170,13 @@ including any unscored suffix of a partial batch. Only completed
 generations are subject to the fraction check. The original `maximin`
 and `nsga2_190` profiles still use ten mutants among 190 children.
 
+The [equal-time study](../docs/benchmark-zdt-time-0.1853.md) compares
+the four 100-child policies on one CPU and benchmarks a two-dimensional
+interval heap for Maximin truncation. Run timed.py alone, then run
+time_quality.py and time_report.py on its output. The private timing
+worker uses binary traces. Ordinary CLI trials keep their original
+selection algorithm, CSV schema and evaluation budgets.
+
 ## Reading the result
 
 Choose a new output directory for each attempt, including retries.

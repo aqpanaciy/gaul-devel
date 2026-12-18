@@ -130,6 +130,8 @@ The [bounded selection study](benchmark-zdt-bounded-0.1853.md) compares
 maximum minimum distance and NSGA-II on the same inputs.
 The [hybrid study](benchmark-zdt-hybrid-0.1853.md) fixes the mutation
 share at 10% and uses an independent seed block for two batch sizes.
+See the [equal-time comparison](benchmark-zdt-time-0.1853.md) for
+20 and 150 ms deadlines and the cost of exact Maximin truncation.
 
 ## Run contract
 

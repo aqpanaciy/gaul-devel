@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include "survival.h"
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "%s:%d: %s\n", \
@@ -38,6 +39,25 @@ static int verify(candidate *points, int n, int target)
   return 0;
 }
 
+static int same_selection(const candidate *input, int n, int target)
+{
+  candidate scan[POOL_LIMIT], heap[POOL_LIMIT];
+  const policy modes[] = { MAXIMIN, HYBRID, HYBRID_RANK };
+  int i, m;
+  for (m = 0; m < 3; ++m) {
+    memcpy(scan, input, n*sizeof *scan);
+    memcpy(heap, input, n*sizeof *heap);
+    CHECK(bounded_select(scan, n, target, modes[m]));
+    CHECK(interval_select(heap, n, target, modes[m]));
+    for (i = 0; i < n; ++i) {
+      CHECK(scan[i].keep == heap[i].keep);
+      CHECK(scan[i].rank == heap[i].rank);
+      CHECK(scan[i].crowding == heap[i].crowding);
+    }
+  }
+  return 0;
+}
+
 int main(void)
 {
   candidate p[POOL_LIMIT] = {{0}};
@@ -46,6 +66,7 @@ int main(void)
   CHECK(!bounded_select(p, 0, 0, MAXIMIN));
   CHECK(!bounded_select(p, 2, 3, FRONTS));
   CHECK(!bounded_select(p, POOL_LIMIT+1, 1, FRONTS));
+  CHECK(same_selection(p, POOL_LIMIT, 100) == 0);
   CHECK(bounded_select(p, 5, 2, FRONTS));
   CHECK(p[0].keep && p[1].keep && !p[2].keep && p[0].crowding == 0);
   CHECK(bounded_select(p, 5, 2, MAXIMIN));
@@ -89,6 +110,20 @@ int main(void)
       p[j].y = (state >> 8) % 23;
     }
     CHECK(verify(p, i, i/3+1) == 0);
+    CHECK(same_selection(p, i, i/3+1) == 0);
   }
+  /* Every prefix on a tied, duplicated front and a curved front. */
+  for (j = 0; j < POOL_LIMIT; ++j) {
+    p[j].x = j/2;
+    p[j].y = -p[j].x;
+  }
+  for (i = 1; i <= 63; ++i) CHECK(same_selection(p, 63, i) == 0);
+  CHECK(same_selection(p, POOL_LIMIT, 100) == 0);
+  for (j = 0; j < POOL_LIMIT; ++j) {
+    p[j].x = j*j;
+    p[j].y = 1.0/(j+1);
+  }
+  for (i = 1; i <= 63; ++i) CHECK(same_selection(p, 63, i) == 0);
+  CHECK(same_selection(p, POOL_LIMIT, 100) == 0);
   return 0;
 }

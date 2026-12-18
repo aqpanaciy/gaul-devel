@@ -11,5 +11,6 @@ typedef struct {
 
 /* Input order breaks ties and supplies scalar fill for MAXIMIN. */
 int bounded_select(candidate *pool, int size, int target, policy mode);
+int interval_select(candidate *pool, int size, int target, policy mode);
 int crowded_better(const candidate *a, const candidate *b);
 #endif

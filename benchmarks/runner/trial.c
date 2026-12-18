@@ -196,9 +196,11 @@ int main(int argc, char **argv)
       weight = parameter(argv[8], 2.0);
       cr = parameter(argv[9], 1.0);
     }
-    if (strcmp(argv[4], "builtin") || (!t.stop_on_hit && strcmp(argv[5], "fixed")))
+    int timing = !strcmp(argv[5], "clock_scan") ? 1 : !strcmp(argv[5], "clock_heap") ? 2 : 0;
+    if (strcmp(argv[4], "builtin") || (!timing && !t.stop_on_hit && strcmp(argv[5], "fixed")) ||
+        (timing && argc != 8))
       return EXIT_FAILURE;
-    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit, weight, cr);
+    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit, weight, cr, timing);
   }
   t.task = binary_lookup(argv[6]);
   single = !strcmp(argv[7], "singlepoints");

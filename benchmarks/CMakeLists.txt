@@ -9,7 +9,7 @@ endif()
 function(benchmark_worker name)
   gaul_program(${name} runner/trial.c)
   target_sources(${name} PRIVATE runner/memory.c binary/tasks.c
-    runner/real.c continuous/tasks.c multi/survival.c)
+    runner/real.c continuous/tasks.c continuous/rotation.c multi/survival.c)
   if(WIN32)
     target_link_libraries(${name} PRIVATE psapi)
     set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
@@ -67,6 +67,8 @@ if(BUILD_TESTING)
   add_test(NAME benchmark_real COMMAND benchmark_real)
   add_executable(benchmark_survival multi/test_survival.c multi/survival.c)
   add_test(NAME benchmark_survival COMMAND benchmark_survival)
+  add_test(NAME benchmark_timing COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/multi/test_timing.py" "$<TARGET_FILE:gaul_benchmark>")
   add_test(NAME benchmark_zdt COMMAND Python3::Interpreter -B
     "${CMAKE_CURRENT_SOURCE_DIR}/multi/test_zdt.py" "$<TARGET_FILE:gaul_benchmark>")
   add_test(NAME benchmark_cost COMMAND benchmark_cost)

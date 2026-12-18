@@ -9,8 +9,16 @@
 #include "../continuous/tasks.h"
 #include "../multi/zdt.h"
 #include "../multi/survival.h"
+#include "../continuous/rotation.h"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 enum { COUNT = 100, DIM = ZDT_DIM, LIVE_LIMIT = 10000 };
+/* Private same-host binary trace. Each complete batch has 100 new
+ * objective pairs, 100 survivor pairs and two cumulative times. */
+enum { FRAME = 4*COUNT+2 };
 typedef struct {
   real_task task;
   unsigned budget, calls, hit[3];
@@ -25,6 +33,9 @@ typedef struct {
   int pairs, mutants;
   unsigned long long crossed, mutated;
   candidate parents[COUNT];
+  int timing;
+  double start, selection, elapsed;
+  double (*frames)[FRAME];
 } run;
 
 static int done(const run *r)
@@ -68,7 +79,7 @@ static double measure(run *r, const double *x, int live, int swarm)
     return NAN;
   }
   if (live > r->peak) r->peak = live;
-  if (live > 10000 || (r->calls % COUNT == 0 && peak_bytes() > 1073741824.0)) {
+  if (live > 10000 || (r->calls % (r->timing ? 10000 : COUNT) == 0 && peak_bytes() > 1073741824.0)) {
     r->failure = "resource";
     return NAN;
   }
@@ -80,6 +91,12 @@ static double measure(run *r, const double *x, int live, int swarm)
     if (!isfinite(second)) {
       r->failure = "nonfinite";
       return NAN;
+    }
+    if (r->timing) {
+      double *p = r->frames[(r->calls-1)/COUNT] + 2*((r->calls-1)%COUNT);
+      p[0] = x[0];
+      p[1] = second;
+      return second;
     }
     printf("point %.17g %.17g\n", x[0], second);
     if (r->calls == COUNT) snapshot(r, "initial", NULL);
@@ -179,7 +196,13 @@ static int truncate_pool(run *r, population *pop, int generation)
     pool[i].x = -e->fitvector[0];
     pool[i].y = -e->fitvector[1];
   }
-  if (!bounded_select(pool, pop->size, COUNT, r->mode)) return 0;
+  if (r->timing) {
+    double begin = monotonic_seconds();
+    int ok = r->timing == 2 ? interval_select(pool, pop->size, COUNT, r->mode)
+                            : bounded_select(pool, pop->size, COUNT, r->mode);
+    r->selection += monotonic_seconds() - begin;
+    if (!ok) return 0;
+  } else if (!bounded_select(pool, pop->size, COUNT, r->mode)) return 0;
   /* Deleting from the tail preserves the order of the retained parents. */
   for (i = 0; i < pop->size; ++i)
     if (pool[i].keep) r->parents[n++] = pool[i];
@@ -196,6 +219,17 @@ static boolean generation_real(int g, population *pop)
   if (r->mode && !truncate_pool(r, pop, g)) {
     r->failure = "invalid_pool";
     return FALSE;
+  }
+  if (r->timing) {
+    double *frame = r->frames[g];
+    int i;
+    for (i = 0; i < COUNT; ++i) {
+      frame[2*COUNT+2*i] = r->parents[i].x;
+      frame[2*COUNT+2*i+1] = r->parents[i].y;
+    }
+    frame[FRAME-2] = r->elapsed = monotonic_seconds() - r->start;
+    frame[FRAME-1] = r->selection;
+    return !done(r) && (r->elapsed <= 0.150 || r->calls < 100000);
   }
   if (r->zdt) {
     int i;
@@ -256,15 +290,18 @@ static void evolve(run *r, int de, unsigned seed, double weight, double cr)
 {
   population *pop;
   random_seed(seed);
-  builtin_snapshot(0);
+  if (r->timing) r->start = monotonic_seconds();
+  else builtin_snapshot(0);
   if (r->budget) {
     pop = ga_genesis_double(COUNT, 1, r->task.n, generation_real, NULL, NULL, NULL,
         score_real, seed_real, NULL, ga_select_one_bestof2, ga_select_two_bestof2,
         drift, blend, NULL, r);
     if (!pop) exit(EXIT_FAILURE);
     if (r->zdt) {
-      r->last = malloc(LIVE_LIMIT * sizeof *r->last);
-      if (!r->last) exit(EXIT_FAILURE);
+      if (!r->timing) {
+        r->last = malloc(LIVE_LIMIT * sizeof *r->last);
+        if (!r->last) exit(EXIT_FAILURE);
+      }
       ga_population_set_fitness_dimensions(pop, 2);
       pop->select_one = one;
       pop->select_two = two;
@@ -277,6 +314,11 @@ static void evolve(run *r, int de, unsigned seed, double weight, double cr)
           GA_DE_CROSSOVER_BINOMIAL, 1, weight, weight, cr);
       ga_differentialevolution(pop, INT_MAX);
     } else ga_evolution(pop, INT_MAX);
+    if (r->timing) {
+      if (r->elapsed <= 0.150 || r->calls < 100000) r->failure = "timing_limit";
+      ga_extinction(pop);
+      return;
+    }
     if (!done(r)) r->failure = "extinction";
     if (r->zdt) {
       int i;
@@ -337,7 +379,7 @@ static void swarm(run *r, unsigned seed)
 }
 
 int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
-               unsigned seed, int early, double weight, double cr)
+               unsigned seed, int early, double weight, double cr, int timing)
 {
   run r = {0};
   if (n == ZDT_DIM && (!strcmp(name, "zdt1") || !strcmp(name, "zdt2") || !strcmp(name, "zdt3"))) {
@@ -370,11 +412,30 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
   } else if (!real_init(&r.task, name, n)) return EXIT_FAILURE;
   r.budget = budget;
   r.early = early;
+  if (timing) {
+    if (!r.mode || 2*r.pairs+r.mutants != COUNT || budget != 500000 ||
+        (timing == 2 && r.mode == NSGA2)) return EXIT_FAILURE;
+    r.timing = timing;
+    r.frames = malloc((budget/COUNT) * sizeof *r.frames);
+    if (!r.frames) return EXIT_FAILURE;
+  }
   if (!strcmp(algorithm, "pso")) swarm(&r, seed);
   else if (r.zdt || !strcmp(algorithm, "ga") || !strcmp(algorithm, "de"))
     evolve(&r, !strcmp(algorithm, "de"), seed, weight, cr);
   else return EXIT_FAILURE;
   if (peak_bytes() > 1073741824.0) r.failure = "resource";
+  if (timing) {
+    double rss = peak_bytes();
+    size_t frames = r.calls/COUNT;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdout), _O_BINARY) == -1) r.failure = "binary";
+#endif
+    if (!r.failure && (fwrite(&rss, sizeof rss, 1, stdout) != 1 ||
+        fwrite(r.frames, sizeof *r.frames, frames, stdout) != frames || fflush(stdout)))
+      r.failure = "output";
+    free(r.frames);
+    return r.failure ? EXIT_FAILURE : EXIT_SUCCESS;
+  }
   if (r.mode) printf("operators %llu %llu\n", r.crossed, r.mutated);
   printf("targets %u %u %llu\n", r.hit[0], r.hit[1], r.repairs);
   printf("end %u %u %d %.0f %s\n", r.calls, r.hit[2], r.peak, peak_bytes(),
