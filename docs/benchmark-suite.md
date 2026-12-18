@@ -6,6 +6,9 @@ preserves results before the Polynomial bounds fix.
 Implementation of the eleven task adapters, a common runner and front metrics
 belongs to 0.1853. The pilot measures historical examples under their own rules.
 
+See the [0.1853 handoff](benchmark-handoff-0.1853.md) for the frozen pilot
+matrices, replay results and exclusions.
+
 ## Four questions
 
 | Level | Evidence | Acceptance |
