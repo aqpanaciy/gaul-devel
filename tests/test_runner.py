@@ -25,6 +25,7 @@ class RunnerTest(unittest.TestCase):
         self.root = Path(tmp.name)
         for test in run_tests.GOLDEN:
             (self.root / (test + ".out")).write_bytes(b"ok\n")
+        (self.root / "test_de_binomial.out").write_bytes(b"ok\n")
         (self.root / "test_moga_best.out").write_bytes(b"best\n")
         (self.root / "test_moga.out").write_bytes(b"scalar\n")
 
@@ -90,6 +91,12 @@ class RunnerTest(unittest.TestCase):
             path.write_bytes(b"changed\n")
             self.assertEqual(self.suite(), 1)
             path.write_bytes(original)
+
+    def test_de_requires_corrected_reference(self):
+        (self.root / "test_de.out").write_bytes(b"ok\n")
+        (self.root / "test_de_binomial.out").write_bytes(b"wrong\n")
+        self.assertEqual(self.suite(), 1)
+        self.assertIn(b"-wrong", next(self.root.glob("run-*/test_de.diff")).read_bytes())
 
     def test_changed_reference(self):
         (self.root / "test_ga.out").write_bytes(b"wrong\n")

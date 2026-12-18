@@ -155,6 +155,12 @@ S-Lang. Missing required programs fail.
 Compare golden output byte for byte after CRLF to LF conversion only.
 Do not regenerate golden files to hide failures.
 
+test_de checks all eight binomial strategies at dimensions 1, 2 and 11
+with CR values 0, 0.25, 0.75 and 1 before the seeded example. The runner
+requires all 256 lines of testout/test_de_binomial.out. The first 128
+lines still cover the original exponential strategies. Keep testout/test_de.out
+for historical checkouts through d05763b. See docs/de-binomial-0.1853.md.
+
 Win32 baseline, commit 011c24f
 ------------------------------
 MSBuild 18.13.1, v145 MSVC 14.52.37025, SDK 10.0.26100.0.

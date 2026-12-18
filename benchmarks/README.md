@@ -92,8 +92,10 @@ adapter tracks positions in particle order. Diversity is the root mean
 square pairwise coordinate distance scaled by domain width. Compare
 complete populations at matched checkpoints when interpreting diversity.
 
-See the [real pilot](../docs/benchmark-real-0.1853.md) for operator
-settings, the legacy DE crossover limitation and local solver costs.
+Use the [corrected DE pilot](../docs/de-binomial-0.1853.md) for current
+comparisons. The [original pilot](../docs/benchmark-real-0.1853.md)
+documents the legacy crossover and local solver costs. Rebuild the worker
+and library together when changing revisions.
 
 ## Reading the result
 

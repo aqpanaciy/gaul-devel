@@ -181,9 +181,8 @@ def main():
         settings = {
             "ga": dict(selection="bestof2", crossover=["blend", 0.5, 0.9],
                        mutation=["gaussian_one_axis", 0.1, 0.1], survival="parents_die"),
-            "de": dict(strategy="gaul-0.1852-rand/1/bin", weight=0.8,
-                       requested_crossover_probability=0.9,
-                       crossover_rule="forced start, coin flips from start through n-2"),
+            "de": dict(strategy="rand/1/bin-v2", weight=0.8, crossover_probability=0.9,
+                       crossover_rule="one forced coordinate, independent draws on all others"),
             "pso": dict(profile="classic", inertia=0.7298, cognitive=1.49618,
                         social=1.49618, velocity_limit=0.2, restart="none"),
         }

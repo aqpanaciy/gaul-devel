@@ -1,5 +1,9 @@
 # Continuous benchmarks and local solver costs (6.4)
 
+This is the historical 6.4 control. Use checkout d05763b for the replay
+commands below. For the corrected algorithm see the
+[binomial DE comparison](de-binomial-0.1853.md).
+
 The [runner](../benchmarks/README.md) implements the four v1 minimization
 tasks from the [specification](benchmark-suite.md). The C evaluator rejects
 invalid dimensions, nonfinite inputs and domain violations. GA and DE clip

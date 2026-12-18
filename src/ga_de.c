@@ -109,6 +109,40 @@ static void _gaul_pick_random_entities(int *permutation, int num, int size, int 
   }
 
 
+/* The target is already cloned. Visit the forced coordinate once, then
+ * consume exactly one probability draw for each remaining coordinate.
+ * Keep the original addition order for the multi-pair donor formulas. */
+static void gaul_de_binomial(population *pop, entity *child, int target,
+                             int best, int *permutation, int start, double weight)
+  {
+  const ga_de_t *params = pop->de_params;
+  int pairs = params->num_perturbed;
+  int offset = params->strategy == GA_DE_STRATEGY_RAND;
+  int towards_best = params->strategy == GA_DE_STRATEGY_RANDTOBEST;
+  int j, step, k = start;
+  double *x = child->chromosome[0];
+  const double *base, *donors[6];
+
+  _gaul_pick_random_entities(permutation, 2*pairs+offset, pop->orig_size, target);
+  base = pop->entity_iarray[offset ? permutation[0] : best]->chromosome[0];
+  for (j=0; j<2*pairs; ++j)
+    donors[j] = pop->entity_iarray[permutation[j+offset]]->chromosome[0];
+
+  for (step=0; step<pop->len_chromosomes; ++step)
+    {
+    if (step == 0 || random_boolean_prob(params->crossover_factor))
+      {
+      double delta = donors[0][k];
+      if (towards_best) delta = (base[k]-x[k]) + delta;
+      for (j=1; j<pairs; ++j) delta += donors[j][k];
+      for (j=pairs; j<2*pairs; ++j) delta -= donors[j][k];
+      x[k] = (towards_best ? x[k] : base[k]) + weight*delta;
+      }
+    if (++k == pop->len_chromosomes) k = 0;
+    }
+  }
+
+
 /**********************************************************************
   ga_differentialevolution()
   synopsis:	Performs differential evolution.
@@ -137,9 +171,23 @@ GAULFUNC int ga_differentialevolution(	population		*pop,
   if (!pop->evaluate) die("Population's evaluation callback is undefined.");
   if (!pop->rank) die("Population's ranking callback is undefined.");
   if (pop->stable_size < 6) die("Population's stable size is too small.  (Must be at least 6)");
-  if ( pop->de_params->crossover_factor < 0.0 ||
-       pop->de_params->crossover_factor > 1.0 )
+  if (!(pop->de_params->crossover_factor >= 0.0 &&
+        pop->de_params->crossover_factor <= 1.0))
     die("Invalid crossover_factor.");
+
+  if (pop->de_params->crossover_method == GA_DE_CROSSOVER_BINOMIAL)
+    {
+    const ga_de_t *params = pop->de_params;
+    if (params->strategy != GA_DE_STRATEGY_BEST &&
+        params->strategy != GA_DE_STRATEGY_RAND &&
+        params->strategy != GA_DE_STRATEGY_RANDTOBEST)
+      die("Unknown differential evolution strategy.");
+    if (params->num_perturbed < 1 ||
+        params->num_perturbed > (params->strategy == GA_DE_STRATEGY_RANDTOBEST ? 2 : 3))
+      die("Invalid differential evolution selection number.");
+    if (pop->stable_size <= 2*params->num_perturbed + (params->strategy == GA_DE_STRATEGY_RAND))
+      die("Insufficient distinct donors for binomial crossover.");
+    }
 
   plog(LOG_VERBOSE, "The differential evolution has begun!");
 
@@ -238,246 +286,8 @@ GAULFUNC int ga_differentialevolution(	population		*pop,
       tmpentity = ga_entity_clone(pop, pop->entity_iarray[i]);
       n = random_int(pop->len_chromosomes);
 
-/*
- * Note that the following code may appear bloated due to excessive
- * extraction of branches from loops.
- * However, this yields much more efficient code (particularly for larger
- * chromosomes) on less-than-cutting-edge compilers.
- */
-
       if (pop->de_params->crossover_method == GA_DE_CROSSOVER_BINOMIAL)
-        {
-        if (pop->de_params->strategy == GA_DE_STRATEGY_BEST)
-          {
-          if (pop->de_params->num_perturbed == 1)
-            { /* DE/best/1/bin */
-
-            _gaul_pick_random_entities(permutation, 2, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] =
-              ((double *)pop->entity_iarray[best]->chromosome[0])[n]
-              + weighting_factor*(((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] =
-                  ((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                  + weighting_factor*(((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else if (pop->de_params->num_perturbed == 2)
-            { /* DE/best/2/bin */
-
-            _gaul_pick_random_entities(permutation, 4, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] =
-              ((double *)pop->entity_iarray[best]->chromosome[0])[n]
-              + weighting_factor*(((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                + ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] =
-                  ((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                  + weighting_factor*(((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                    + ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else if (pop->de_params->num_perturbed == 3)
-            { /* DE/best/3/exp */
-
-            _gaul_pick_random_entities(permutation, 6, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] =
-              ((double *)pop->entity_iarray[best]->chromosome[0])[n]
-              + weighting_factor*(((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                + ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                + ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[4]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[5]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] =
-                  ((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                  + weighting_factor*(((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                    + ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                    + ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[4]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[5]]->chromosome[0])[n]);
-
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else
-            {
-            die("Invalid differential evolution selection number.");
-            }
-          }
-        else if (pop->de_params->strategy == GA_DE_STRATEGY_RAND)
-          {
-          if (pop->de_params->num_perturbed == 1)
-            { /* DE/rand/1/bin */
-            _gaul_pick_random_entities(permutation, 3, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] =
-              ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-              + weighting_factor*(((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] =
-                  ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                  + weighting_factor*(((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else if (pop->de_params->num_perturbed == 2)
-            { /* DE/rand/2/bin */
-            _gaul_pick_random_entities(permutation, 5, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] =
-              ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-              + weighting_factor*(((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                + ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[4]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] =
-                  ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                  + weighting_factor*(((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                    + ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[4]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else if (pop->de_params->num_perturbed == 3)
-            { /* DE/rand/3/bin */
-            _gaul_pick_random_entities(permutation, 7, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] =
-              ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-              + weighting_factor*(((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                + ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                + ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[4]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[5]]->chromosome[0])[n]
-                                - ((double *)pop->entity_iarray[permutation[6]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] =
-                  ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                  + weighting_factor*(((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                    + ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                    + ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[4]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[5]]->chromosome[0])[n]
-                                    - ((double *)pop->entity_iarray[permutation[6]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else
-            {
-            die("Invalid differential evolution selection number.");
-            }
-          }
-        else if (pop->de_params->strategy == GA_DE_STRATEGY_RANDTOBEST)
-          {
-          if (pop->de_params->num_perturbed == 1)
-            { /* DE/rand-to-best/1/bin */
-            _gaul_pick_random_entities(permutation, 2, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] +=
-              weighting_factor*(((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                              - ((double *)tmpentity->chromosome[0])[n]
-                              + ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                              - ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] +=
-                  weighting_factor*(((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                                  - ((double *)tmpentity->chromosome[0])[n]
-                                  + ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                  - ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else if (pop->de_params->num_perturbed == 2)
-            { /* DE/rand-to-best/2/bin */
-            _gaul_pick_random_entities(permutation, 4, pop->orig_size, i);
-
-            ((double *)tmpentity->chromosome[0])[n] +=
-              weighting_factor*(((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                              - ((double *)tmpentity->chromosome[0])[n]
-                              + ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                              + ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                              - ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                              - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]);
-
-            for (L=1; L<pop->len_chromosomes; L++)
-              {
-              if ( random_boolean() )
-                ((double *)tmpentity->chromosome[0])[n] +=
-                  weighting_factor*(((double *)pop->entity_iarray[best]->chromosome[0])[n]
-                                  - ((double *)tmpentity->chromosome[0])[n]
-                                  + ((double *)pop->entity_iarray[permutation[0]]->chromosome[0])[n]
-                                  + ((double *)pop->entity_iarray[permutation[1]]->chromosome[0])[n]
-                                  - ((double *)pop->entity_iarray[permutation[2]]->chromosome[0])[n]
-                                  - ((double *)pop->entity_iarray[permutation[3]]->chromosome[0])[n]);
-
-              n = (n+1)%pop->len_chromosomes;
-              }
-
-            }
-          else
-            {
-            die("Invalid differential evolution selection number.");
-            }
-          }
-        else
-          {
-          die("Unknown differential evolution strategy.");
-          }
-        
-        }
+        gaul_de_binomial(pop, tmpentity, i, best, permutation, n, weighting_factor);
       else
         { /* pop->de_params->crossover_method == GA_DE_CROSSOVER_EXPONENTIAL */
         if (pop->de_params->strategy == GA_DE_STRATEGY_BEST)

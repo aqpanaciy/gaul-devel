@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-GOLDEN = ("test_ga", "test_de", "test_sd", "test_sd2",
+GOLDEN = ("test_ga", "test_sd", "test_sd2",
           "test_simplex", "test_simplex2", "test_utils", "test_bitstrings")
 NONFINITE = re.compile(rb"\b(?:nan|inf(?:inity)?|1\.#(?:ind|qnan|snan))\b", re.I)
 
@@ -100,6 +100,7 @@ def main():
         import ctypes
         ctypes.windll.kernel32.SetErrorMode(3)  # No critical-error or crash dialogs.
     results = [run(args, work, name, reference=name + ".out") for name in GOLDEN]
+    results.append(run(args, work, "test_de", reference="test_de_binomial.out"))
     results.append(run(args, work, "test_moga", reference="test_moga_best.out"))
     results.append(run(args, work, "test_moga", "--legacy-best",
                        label="test_moga_legacy", reference="test_moga.out"))

@@ -179,6 +179,98 @@ static boolean test_seed(population *pop, entity *adam)
   }
 
 
+/* Replay donor selection and construct an independent coordinate mask.
+ * Integer inputs and F=1/4 keep every expected value exactly representable. */
+enum { DE_COUNT = 12, DE_DIM = 11 };
+
+typedef struct {
+  double expected[DE_COUNT][DE_DIM];
+  int seeded, trials, mismatch;
+} de_probe;
+
+static boolean probe_seed(population *pop, entity *item)
+{
+  de_probe *p = ga_population_get_data(pop);
+  int k, id = p->seeded++;
+  for (k = 0; k < pop->len_chromosomes; ++k)
+    ((double *)item->chromosome[0])[k] = (1 << id) + k;
+  return TRUE;
+}
+
+static boolean probe_score(population *pop, entity *item)
+{
+  de_probe *p = ga_population_get_data(pop);
+  double *x = item->chromosome[0];
+  int k;
+  if (pop->generation) {
+    if (p->trials >= DE_COUNT) return FALSE;
+    for (k = 0; k < pop->len_chromosomes; ++k)
+      if (x[k] != p->expected[p->trials][k]) p->mismatch = 1;
+    ++p->trials;
+  }
+  item->fitness = -x[0]; /* Entity zero is best. */
+  return TRUE;
+}
+
+static int check_binomial(ga_de_strategy_type mode, int pairs, int dim, double cr)
+{
+  de_probe probe = {0};
+  int order[DE_COUNT], mask[DE_DIM];
+  int i, j, k, start, pos, tmp, offset = mode == GA_DE_STRATEGY_RAND;
+  unsigned next;
+  population *pop;
+  random_seed(641853);
+  for (i = 0; i < DE_COUNT; ++i) order[i] = i;
+  for (i = 0; i < DE_COUNT; ++i) {
+    double target = 1 << i, delta = 0, donor;
+    start = random_int(dim);
+    for (j = 0; j < 2*pairs + offset; ++j) {
+      do pos = j + random_int(DE_COUNT-j); while (order[pos] == i);
+      tmp = order[j];
+      order[j] = order[pos];
+      order[pos] = tmp;
+    }
+    for (j = 0; j < pairs; ++j)
+      delta += (1 << order[offset+j]) - (1 << order[offset+pairs+j]);
+    if (mode == GA_DE_STRATEGY_RANDTOBEST)
+      donor = target + 0.25*(1-target+delta);
+    else
+      donor = (offset ? (1 << order[0]) : 1) + 0.25*delta;
+    mask[start] = 1;
+    for (j = 1; j < dim; ++j)
+      mask[(start+j)%dim] = random_rand() < cr*4294967296.0;
+    for (k = 0; k < dim; ++k)
+      probe.expected[i][k] = (mask[k] ? donor : target) + k;
+  }
+  next = random_rand();
+  random_seed(641853);
+  pop = ga_genesis_double(DE_COUNT, 1, dim, NULL, NULL, NULL, NULL,
+      probe_score, probe_seed, NULL, NULL, NULL, NULL, NULL, NULL, &probe);
+  ga_population_set_differentialevolution_parameters(pop, mode,
+      GA_DE_CROSSOVER_BINOMIAL, pairs, 0.25, 0.25, cr);
+  ga_differentialevolution(pop, 1);
+  ga_extinction(pop);
+  return !probe.mismatch && probe.seeded == DE_COUNT &&
+         probe.trials == DE_COUNT && random_rand() == next;
+}
+
+static int check_binomial_matrix(void)
+{
+  const int dims[] = {1, 2, DE_DIM};
+  const double rates[] = {0, 0.25, 0.75, 1};
+  int i, d, r, failures = 0;
+  /* Each binomial strategy in the example table has two weight settings. */
+  for (i = 16; i < 32; i += 2)
+    for (d = 0; d < 3; ++d)
+      for (r = 0; r < 4; ++r)
+        if (!check_binomial(strategy[i].strategy, strategy[i].num_perturbed,
+                            dims[d], rates[r])) {
+          fprintf(stderr, "%s dim=%d CR=%g failed\n", strategy[i].label, dims[d], rates[r]);
+          ++failures;
+        }
+  return failures;
+}
+
 /**********************************************************************
   main()
   synopsis:	Main function.
@@ -193,6 +285,7 @@ int main(int argc, char **argv)
   entity		*best;		/* Fittest entity. */
   int			i=0;		/* Loop variable over strategies. */
 
+  if (check_binomial_matrix()) return EXIT_FAILURE;
   random_seed(23091975);
 
   log_init(LOG_NORMAL, NULL, NULL, FALSE);

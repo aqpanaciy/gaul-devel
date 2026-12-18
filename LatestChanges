@@ -1,3 +1,8 @@
+Unreleased changes since 0.1852-0
+- Honour the crossover probability and visit each coordinate once in all
+  binomial DE strategies. Seeded trajectories can change. Exponential DE
+  keeps its previous behaviour. See docs/de-binomial-0.1853.md.
+
 GAUL 0.1852-0 changes since release 0.1851-0
 - Include <gaul.h> for the public evolutionary API in C and C++.
   Existing algorithm headers remain usable. Include gaul/ga_search.h
