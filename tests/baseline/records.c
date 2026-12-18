@@ -56,6 +56,15 @@ static int load(void)
 
 int main(int argc, char **argv)
 {
+  if (argc == 2 && !strcmp(argv[1], "version")) {
+    /* The tag's consumer short-circuits before decoding on a minor bump. */
+    gaulbyte data[16] = {0};
+    ga_bit_encode_gray_real(data, 0, 64, 64, -0.375);
+    if (ga_bit_decode_gray_real(data, 0, 64, 64) != -0.375) return 1;
+    printf("%s %d.%d-%d\n", GA_VERSION_STRING, ga_get_major_version(),
+           ga_get_minor_version(), ga_get_patch_version());
+    return 0;
+  }
   if (argc == 2 && !strcmp(argv[1], "write")) return save();
   if (argc == 2 && !strcmp(argv[1], "read")) return load();
   return 2;

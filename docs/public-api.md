@@ -82,7 +82,7 @@ python3 -B tests/baseline/capture.py --source "$SRC" --prefix "$OLD" --out "$D/o
 python3 -B tests/baseline/capture.py --source "$SRC" --prefix "$NEW" --out "$D/new"
 python3 -B tests/baseline/check.py cmake "$D/old"
 python3 -B tests/baseline/check.py cmake "$D/new" --reference "$D/old"
-python3 -B tests/baseline/replay.py "$D/old/build" "$OLD" "$NEW" "$D/replay"
+python3 -B tests/baseline/replay.py "$D/old/build" "$OLD" "$NEW" "$D/replay" --release-1852
 ```
 
 For Autotools pass `--autotools` to both captures and use target `autotools`.
@@ -99,6 +99,14 @@ The comparison requires exactly eight additional exports, two for ACO and
 six for PSO. The reviewed declarations and offsets are recorded in
 `tests/baseline/aco-*.txt` and `tests/baseline/pso-*.txt`. The existing symbols, signatures, layouts
 and trajectory hashes outside these changes must match.
+
+Use `--release-1852` only for 0.1851-0 headers and a 0.1852-0 replacement.
+The original C smoke client requires exact version equality. After checking
+both generators it prints the header version and returns 1 on this upgrade.
+Replay requires that exact output and exit status, independently checks
+both version numbers and exercises the Gray code round trip skipped by
+the client's short-circuit test. It also compares both old OneMax binaries
+against the verified traces. Without this option both C runs must succeed.
 
 Replay copies the original executables into a new directory. It writes
 POPULATION 004, ENTITY 001, native random_state and portable MT19937

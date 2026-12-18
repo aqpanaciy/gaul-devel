@@ -5,6 +5,8 @@ For the 0.1852 compatibility checks against 0.1851-0, including native
 layout probes and saved population replay, see docs/baseline-0.1851.md.
 For installed header tests, the API inventory and running old client
 binaries against a replacement library, see docs/public-api.md.
+The 0.1852-0 acceptance results and exact-version guard are documented
+in docs/compatibility-0.1852.md in the source tree.
 The rank_arrays CTest checks all 14 original ID permutations, including
 the partial tail, duplicate counts and custom rank call counts. The
 sanitizer job also runs the isolated sort_contract test for allocation
