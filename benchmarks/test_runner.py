@@ -105,6 +105,63 @@ class Trial(unittest.TestCase):
                 self.assertEqual([r["event"] for r in trace if r["population_sha256"]],
                                  ["initial", "partial"])
 
+    def test_binary_profiles(self):
+        for task in ("leadingones", "royalroad8", "trap5"):
+            sizes = (30, 65, 130, 255) if task == "trap5" else (32, 64, 128, 256)
+            for n in sizes:
+                out = self.invoke(f"{task}-{n}", 1000, "--task", task, "--dimension", str(n))
+                run, trace = self.check_run(out)
+                self.assertEqual(run["objective"], task + "-v1")
+                for row in trace:
+                    bits = row["genome"]
+                    if not bits:
+                        continue
+                    self.assertEqual(len(bits), n)
+                    if task == "leadingones":
+                        score = len(bits.split("0")[0])
+                    elif task == "royalroad8":
+                        score = sum(8 for i in range(0, n, 8) if bits[i:i+8] == "11111111")
+                    else:
+                        score = sum([4, 3, 2, 1, 0, 5][bits[i:i+5].count("1")]
+                                    for i in range(0, n, 5))
+                    self.assertEqual(score, int(row["best"]))
+                self.assertEqual(int(run["error"]), n - int(run["best"]))
+
+    def test_trap_operators(self):
+        hashes, configs, traces = set(), set(), set()
+        for i, flags in enumerate([[], ["--crossover", "singlepoints"],
+                                   ["--mutation", "multipoint"],
+                                   ["--survival", "one_parent_survives"]]):
+            out = self.invoke(str(i), 5000, "--task", "trap5", "--dimension", "30", *flags)
+            run, trace = self.check_run(out)
+            configs.add(run["configuration"])
+            hashes.add(next(r["population_sha256"] for r in trace if r["event"] == "initial"))
+            traces.add(tuple((r["calls"], r["genome"]) for r in trace))
+        self.assertEqual((len(hashes), len(configs), len(traces)), (1, 4, 4))
+
+    def test_historical_champions(self):
+        # SHA-256 of the 101 generation/score/genome lines in the 0.1852-0
+        # evidence files trace.txt and onemax_mt19937.txt, normalized to LF.
+        expected = {
+            "builtin": "b032b304e2115dcf581e292a5257d5b91c5d5d193b22d1462bd9efad933535a2",
+            "mt19937": "dc909e672308c1ca772f28ed6253684215f4518a99d668c300944ff033977fa0",
+        }
+        for rng, digest in expected.items():
+            output = subprocess.check_output(
+                [AUDIT, "64", "19100", "12345678", rng, "fixed", "onemax",
+                 "doublepoints", "singlepoint", "parents_die"],
+                env=dict(os.environ, BENCH_CHAMPIONS="1", OMP_NUM_THREADS="1",
+                         OMP_THREAD_LIMIT="1"), timeout=30)
+            rows = [line[9:] for line in output.splitlines() if line.startswith(b"champion ")]
+            self.assertEqual(len(rows), 101)
+            self.assertEqual(hashlib.sha256(b"\n".join(rows) + b"\n").hexdigest(), digest)
+
+    def test_unsupported_pairs(self):
+        for flags in [("--task", "trap5"), ("--task", "leadingones", "--prng", "mt19937"),
+                      ("--task", "royalroad8", "--mutation", "multipoint"),
+                      ("--task", "trap5", "--dimension", "30", "--prng", "mt19937")]:
+            self.assertFalse(self.invoke("bad", 10, *flags, fail=True).exists())
+
     def test_invalid_and_overwrite(self):
         for flag, value in [("--dimension", "33"), ("--budget", "-1"),
                             ("--seed", "4294967296"), ("--prng", "unknown"),

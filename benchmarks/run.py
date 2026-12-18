@@ -41,13 +41,21 @@ def arguments():
     parser.add_argument("--seed", type=uint, required=True)
     parser.add_argument("--prng", choices=["builtin", "mt19937"], default="builtin")
     parser.add_argument("--stop", choices=["fixed", "target"], default="fixed")
+    parser.add_argument("--crossover", choices=["doublepoints", "singlepoints"], default="doublepoints")
+    parser.add_argument("--mutation", choices=["singlepoint", "multipoint"], default="singlepoint")
+    parser.add_argument("--survival", choices=["parents_die", "one_parent_survives"], default="parents_die")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     matrix = json.loads(MATRIX.read_bytes())
-    if (args.task, args.algorithm) != ("onemax", "ga"):
+    task = matrix["tasks"].get(args.task, {})
+    if (task.get("group") != "binary" or args.algorithm != "ga" or
+            args.prng not in (matrix["default_rng"], task.get("optional_rng"))):
         parser.error(f"unsupported combination: {args.task}/{args.algorithm}/{args.prng}")
-    if args.dimension not in matrix["tasks"][args.task]["sizes"]:
-        parser.error("unsupported OneMax dimension")
+    if args.dimension not in task["sizes"]:
+        parser.error(f"unsupported {args.task} dimension")
+    if args.task != "trap5" and (args.crossover, args.mutation, args.survival) != (
+            "doublepoints", "singlepoint", "parents_die"):
+        parser.error("alternative operators require trap5")
     return args
 
 
@@ -116,7 +124,7 @@ def collect(args, key, elapsed, code):
         writer.writerow([*key.values(), status, calls, generation, best, genome, None, None])
     valid = status in ("budget", "target")
     error = args.dimension - best if best is not None else None
-    write_row(out / "runs.csv", dict(key, objective="onemax-v1", budget=args.budget,
+    write_row(out / "runs.csv", dict(key, objective=f"{args.task}-v1", budget=args.budget,
               calls=calls, gradients=0, status=status, first_hit=hit or None,
               best=best, error=error, seconds=elapsed, size=size, diversity=diversity,
               peak_size=peak, peak_bytes=rss, failure=None if valid else status, worker_exit=code))
@@ -149,14 +157,16 @@ def main():
         encoding="utf-8").splitlines()
     config = dict(task=args.task, version=1, algorithm=args.algorithm, dimension=args.dimension,
                   population=100, representation="bitstring", selection="bestof2",
-                  crossover=["doublepoints", 0.9], mutation=["singlepoint", 0.1],
-                  survival="parents_die", prng=args.prng, stop=args.stop,
+                  crossover=[args.crossover, 0.9], mutation=[args.mutation, 0.1],
+                  survival=args.survival, prng=args.prng, stop=args.stop,
                   repair=None, gradient=None, budget=args.budget)
+    if args.mutation == "multipoint":
+        config["allele_mutation_probability"] = 1 / args.dimension
     config_hash = digest(json.dumps(config, sort_keys=True).encode())
-    key = dict(configuration="onemax-ga-v1-" + config_hash, instance=args.dimension,
+    key = dict(configuration=f"{args.task}-ga-v1-" + config_hash, instance=args.dimension,
                seed=args.seed, replicate=0)
     command = [str(worker), str(args.dimension), str(args.budget), str(args.seed),
-               args.prng, args.stop]
+               args.prng, args.stop, args.task, args.crossover, args.mutation, args.survival]
     manifest = dict(schema="gaul-trial-v1", source=revision or None, configuration=config,
                     configuration_sha256=config_hash, matrix_sha256=file_hash(MATRIX),
                     seed=args.seed, seed_sha256=digest(f"{args.seed}\n".encode()),

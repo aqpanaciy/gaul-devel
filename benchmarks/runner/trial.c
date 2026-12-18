@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Private OneMax worker. The public CLI validates the matrix and owns the files. */
+/* Private binary worker. The public CLI validates the matrix and owns the files. */
 #include <gaul.h>
+#include "../binary/tasks.h"
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -11,6 +12,7 @@ double peak_bytes(void);
 
 enum { SIZE = 100, MAX_BITS = 256 };
 typedef struct {
+  binary_task task;
   ga_mt19937 *rng;
   unsigned budget, calls, hit;
   int partial, stop_on_hit, peak_size;
@@ -38,9 +40,9 @@ static void bits(entity *item, int n, char *out)
   out[n] = 0;
 }
 
-static boolean onemax(population *pop, entity *item)
+static boolean objective_score(population *pop, entity *item)
 {
-  int i;
+  char genome[MAX_BITS + 1];
 #ifdef GAUL_BENCH_TEST
   const char *fault = getenv("BENCH_FAULT");
   if (fault && context(pop)->calls == 3) {
@@ -51,10 +53,9 @@ static boolean onemax(population *pop, entity *item)
     }
   }
 #endif
-  item->fitness = 0;
-  for (i = 0; i < pop->len_chromosomes; ++i)
-    if (ga_bit_get(item->chromosome[0], i)) ++item->fitness;
-  return TRUE;
+  bits(item, pop->len_chromosomes, genome);
+  item->fitness = binary_score(context(pop)->task, genome, pop->len_chromosomes);
+  return item->fitness >= 0;
 }
 
 static void record(trial *t, const char *event, int generation)
@@ -97,9 +98,9 @@ static boolean evaluate(population *pop, entity *item, GAevaluate objective)
 static boolean score(population *pop, entity *item)
 {
 #ifdef GAUL_BENCH_TEST
-  if (getenv("BENCH_RESCORE") && !evaluate(pop, item, onemax)) return FALSE;
+  if (getenv("BENCH_RESCORE") && !evaluate(pop, item, objective_score)) return FALSE;
 #endif
-  return evaluate(pop, item, onemax);
+  return evaluate(pop, item, objective_score);
 }
 
 static void snapshot(population *pop, const char *label)
@@ -118,6 +119,14 @@ static boolean generation(int g, population *pop)
 {
   trial *t = context(pop);
   if (t->partial || t->failure) return FALSE;
+#ifdef GAUL_BENCH_TEST
+  if (getenv("BENCH_CHAMPIONS")) {
+    char genome[MAX_BITS + 1];
+    entity *champion = ga_get_entity_from_rank(pop, 0);
+    bits(champion, pop->len_chromosomes, genome);
+    printf("champion %d %.0f %s\n", g, champion->fitness, genome);
+  }
+#endif
   record(t, "generation", g);
   if (!g) snapshot(pop, "initial");
   return !stopped(t);
@@ -154,18 +163,26 @@ int main(int argc, char **argv)
 {
   trial t = {0};
   population *pop;
-  int n, mt;
+  int n, mt, single, multi, elite;
   unsigned seed;
 #ifdef GAUL_BENCH_TEST
   random_state before, after;
 #endif
-  if (argc != 6) return EXIT_FAILURE;
+  if (argc != 10) return EXIT_FAILURE;
   n = (int)number(argv[1]);
   t.budget = number(argv[2]);
   seed = number(argv[3]);
   mt = !strcmp(argv[4], "mt19937");
   t.stop_on_hit = !strcmp(argv[5], "target");
-  if ((n != 32 && n != 64 && n != 128 && n != 256) ||
+  t.task = binary_lookup(argv[6]);
+  single = !strcmp(argv[7], "singlepoints");
+  multi = !strcmp(argv[8], "multipoint");
+  elite = !strcmp(argv[9], "one_parent_survives");
+  if (!binary_dimension(t.task, n) || (mt && t.task != ONEMAX) ||
+      ((single || multi || elite) && t.task != TRAP5) ||
+      (!single && strcmp(argv[7], "doublepoints")) ||
+      (!multi && strcmp(argv[8], "singlepoint")) ||
+      (!elite && strcmp(argv[9], "parents_die")) ||
       (!mt && strcmp(argv[4], "builtin")) ||
       (!t.stop_on_hit && strcmp(argv[5], "fixed"))) return EXIT_FAILURE;
   if (mt) {
@@ -181,11 +198,14 @@ int main(int argc, char **argv)
     pop = ga_genesis_bitstring(SIZE, 1, n, generation, NULL, NULL, NULL, score,
         mt ? seed_bits : ga_seed_bitstring_random, NULL,
         mt ? select_one : ga_select_one_bestof2, mt ? select_two : ga_select_two_bestof2,
-        mt ? mutate : ga_mutate_bitstring_singlepoint,
-        mt ? crossover : ga_crossover_bitstring_doublepoints, NULL, &t);
+        mt ? mutate : multi ? ga_mutate_bitstring_multipoint : ga_mutate_bitstring_singlepoint,
+        mt ? crossover : single ? ga_crossover_bitstring_singlepoints :
+            ga_crossover_bitstring_doublepoints, NULL, &t);
     if (!pop) return EXIT_FAILURE;
-    ga_population_set_parameters(pop, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE,
+    ga_population_set_parameters(pop, GA_SCHEME_DARWIN,
+                                 elite ? GA_ELITISM_ONE_PARENT_SURVIVES : GA_ELITISM_PARENTS_DIE,
                                  0.9, 0.1, 0.0);
+    if (multi) ga_population_set_allele_mutation_prob(pop, 1.0 / n);
     ga_evolution(pop, INT_MAX);
     if (!stopped(&t)) t.failure = "extinction";
     snapshot(pop, t.partial || t.failure ? "partial" : "final");

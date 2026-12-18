@@ -8,7 +8,7 @@ endif()
 
 function(benchmark_worker name)
   gaul_program(${name} runner/trial.c)
-  target_sources(${name} PRIVATE runner/memory.c)
+  target_sources(${name} PRIVATE runner/memory.c binary/tasks.c)
   if(WIN32)
     target_link_libraries(${name} PRIVATE psapi)
     set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
@@ -24,6 +24,8 @@ endfunction()
 
 benchmark_worker(gaul_benchmark)
 if(BUILD_TESTING)
+  add_executable(benchmark_binary binary/test_tasks.c binary/tasks.c)
+  add_test(NAME benchmark_binary COMMAND benchmark_binary)
   benchmark_worker(benchmark_audit)
   target_compile_definitions(benchmark_audit PRIVATE GAUL_BENCH_TEST)
   add_test(NAME benchmark_runner COMMAND Python3::Interpreter -B
