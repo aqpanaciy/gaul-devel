@@ -153,6 +153,23 @@ parent selection. Use `nsga2_190` or `nsga2` for crowded tournaments with
 190 or 100 offspring respectively. These policies are private to the
 benchmark. The original matrix and library defaults remain unchanged.
 
+The [fixed-mutation comparison](../docs/benchmark-zdt-hybrid-0.1853.md)
+uses 100 or 180 offspring with exactly 10% single-axis mutants per
+completed generation. Choose one of these `--survival` profiles.
+
+| Policy | 100 offspring | 180 offspring |
+| --- | --- | --- |
+| Maximin with scalar tournaments | maximin_100 | maximin_180 |
+| NSGA-II | nsga2 | nsga2_180 |
+| Crowded tournaments and first-front Maximin | hybrid_100 | hybrid_180 |
+| Crowded tournaments and Maximin on the split layer | hybrid_rank_100 | hybrid_rank_180 |
+
+For capped policies, runs.csv includes crossover_children and
+mutation_children. These count children created by the two operators,
+including any unscored suffix of a partial batch. Only completed
+generations are subject to the fraction check. The original `maximin`
+and `nsga2_190` profiles still use ten mutants among 190 children.
+
 ## Reading the result
 
 Choose a new output directory for each attempt, including retries.

@@ -18,13 +18,13 @@ TASKS = ("zdt1", "zdt2", "zdt3")
 MODES = ("best_set", "pareto_set", "maximin", "fronts", "nsga2_190", "nsga2")
 
 
-def replay(folder, manifest, worker):
+def replay(folder, manifest, worker, seeds=range(185200, 185210),
+           modes=tuple(m for m in MODES if m != "pareto_set")):
     """Time one worker at a time in balanced order, including its event writes."""
     if hashlib.sha256(worker.read_bytes()).hexdigest() != manifest["worker_sha256"]:
         raise ValueError("use the original worker")
     rows = []
-    for task, seed in product(TASKS, range(185200, 185210)):
-        modes = [m for m in MODES if m != "pareto_set"]
+    for task, seed in product(TASKS, seeds):
         shift = seed % len(modes)
         for mode in modes[shift:] + modes[:shift]:
             command = [str(worker), "30", "100000", str(seed), "builtin", "fixed", task, mode]

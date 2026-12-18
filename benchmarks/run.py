@@ -12,7 +12,9 @@ import sys
 import time
 
 MATRIX = Path(__file__).resolve().parents[1] / "docs/benchmark/0.1853/matrix.json"
-ZDT_MODES = ("best_set", "pareto_set", "maximin", "fronts", "nsga2_190", "nsga2")
+ZDT_MODES = ("best_set", "pareto_set", "maximin", "fronts", "nsga2_190", "nsga2",
+             "nsga2_180", "maximin_100", "maximin_180", "hybrid_100", "hybrid_180",
+             "hybrid_rank_100", "hybrid_rank_180")
 
 
 def digest(data):
@@ -211,10 +213,14 @@ def main():
             settings["moga"] = dict(settings["ga"], survival=args.survival,
                                     ranking="negative_sum", reference_version=1, reference_sha256=sha)
             if args.survival not in ("best_set", "pareto_set"):
-                pairs = 45 if args.survival == "nsga2" else 90
-                settings["moga"].update(offspring=2*pairs+10, crossover=["blend", 0.5, pairs/100],
+                batch = 100 if args.survival == "nsga2" or args.survival.endswith("_100") else (
+                    180 if args.survival.endswith("_180") else 190)
+                mutants = 18 if batch == 180 else 10
+                pairs = (batch-mutants)//2
+                settings["moga"].update(offspring=batch, crossover=["blend", 0.5, pairs/100],
+                                        mutation=["gaussian_one_axis", 0.1, mutants/100],
                                         survivor_limit=100, experimental=True)
-                if args.survival.startswith("nsga2"):
+                if args.survival.startswith(("nsga2", "hybrid")):
                     settings["moga"]["selection"] = "rank_crowding_tournament"
         config = dict(task=args.task, version=1, algorithm=args.algorithm,
                       dimension=args.dimension, population=100, representation="double",

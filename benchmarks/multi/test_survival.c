@@ -59,6 +59,21 @@ int main(void)
   CHECK(isinf(p[0].crowding) && isinf(p[4].crowding) && p[1].crowding == 1);
   CHECK(bounded_select(p, 5, 3, MAXIMIN));
   CHECK(p[0].keep && p[2].keep && p[4].keep);
+  CHECK(bounded_select(p, 5, 3, HYBRID));
+  CHECK(p[0].keep && p[2].keep && p[4].keep && p[2].crowding == 1);
+  CHECK(bounded_select(p, 5, 3, HYBRID_RANK));
+  CHECK(p[0].keep && p[2].keep && p[4].keep);
+  {
+    /* A third-layer point has better scalar fitness than a second-layer
+     * extreme. Only the scalar-fill hybrid keeps it. */
+    candidate q[] = {{0,0}, {1,1}, {2,2}, {0,5}, {5,0}};
+    CHECK(bounded_select(q, 5, 3, HYBRID));
+    CHECK(q[0].keep && q[1].keep && q[2].keep && !q[3].keep && !q[4].keep);
+    CHECK(q[1].rank == 1 && q[1].crowding == 2);
+    CHECK(q[2].rank == 2 && isinf(q[2].crowding));
+    CHECK(bounded_select(q, 5, 3, HYBRID_RANK));
+    CHECK(q[0].keep && !q[1].keep && !q[2].keep && q[3].keep && q[4].keep);
+  }
   p[1] = p[0];
   CHECK(bounded_select(p, 5, 4, MAXIMIN));
   CHECK(!p[1].keep && p[0].keep && p[2].keep && p[3].keep && p[4].keep);

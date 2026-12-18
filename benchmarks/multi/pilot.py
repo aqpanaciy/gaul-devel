@@ -18,11 +18,12 @@ def read(path):
         return list(csv.DictReader(f))
 
 
-def trial(item):
+def trial(item, options=None):
+    settings = options or args
     task, seed, budget, mode = item
-    out = args.out / f"{task}-{seed}-{budget}-{mode}"
+    out = settings.out / f"{task}-{seed}-{budget}-{mode}"
     cmd = [sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "run.py"),
-           "--worker", str(args.worker), "--seed", str(seed), "--budget", str(budget),
+           "--worker", str(settings.worker), "--seed", str(seed), "--budget", str(budget),
            "--task", task, "--dimension", "30", "--algorithm", "moga",
            "--survival", mode, "--out", str(out)]
     code = subprocess.run(cmd).returncode

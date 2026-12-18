@@ -22,6 +22,8 @@ typedef struct {
   double (*last)[DIM];
   ga_elitism_type survival;
   policy mode;
+  int pairs, mutants;
+  unsigned long long crossed, mutated;
   candidate parents[COUNT];
 } run;
 
@@ -125,6 +127,8 @@ static void blend(population *pop, entity *a, entity *b, entity *c, entity *d)
   int i;
   double *x = a->chromosome[0], *y = b->chromosome[0];
   double *p = c->chromosome[0], *q = d->chromosome[0];
+  run *r = ga_population_get_data(pop);
+  r->crossed += 2;
   for (i = 0; i < pop->len_chromosomes; ++i) {
     double u = 2*uniform()-0.5;
     p[i] = x[i] + u*(y[i]-x[i]);
@@ -137,6 +141,7 @@ static void drift(population *pop, entity *parent, entity *child)
   run *r = ga_population_get_data(pop);
   double *x = child->chromosome[0];
   int i = random_int(r->task.n);
+  ++r->mutated;
   memcpy(x, parent->chromosome[0], r->task.n*sizeof(double));
   x[i] += 0.1*(r->task.hi-r->task.lo)*random_unit_gaussian();
 }
@@ -165,7 +170,9 @@ static boolean score_real(population *pop, entity *item)
 static int truncate_pool(run *r, population *pop, int generation)
 {
   candidate pool[POOL_LIMIT];
-  int i, n = 0, expected = r->mode == NSGA100 ? 200 : POOL_LIMIT;
+  int i, n = 0, expected = COUNT + 2*r->pairs + r->mutants;
+  if (r->crossed != (unsigned long long)generation * 2 * r->pairs ||
+      r->mutated != (unsigned long long)generation * r->mutants) return 0;
   if (pop->size != (generation ? expected : COUNT)) return 0;
   for (i = 0; i < pop->size; ++i) {
     entity *e = pop->entity_iarray[i];
@@ -226,9 +233,9 @@ static int tournament(population *pop, int exclude)
 static boolean one(population *pop, entity **a)
 {
   run *r = ga_population_get_data(pop);
-  if (r->mode == NSGA190 || r->mode == NSGA100) {
+  if (r->mode == NSGA2 || r->mode == HYBRID || r->mode == HYBRID_RANK) {
     *a = pop->entity_iarray[tournament(pop, -1)];
-    return ++pop->select_state > 10 || limit(pop, 1);
+    return ++pop->select_state > r->mutants || limit(pop, 1);
   }
   return ga_select_one_bestof2(pop, a) || limit(pop, 1);
 }
@@ -236,11 +243,11 @@ static boolean one(population *pop, entity **a)
 static boolean two(population *pop, entity **a, entity **b)
 {
   run *r = ga_population_get_data(pop);
-  if (r->mode == NSGA190 || r->mode == NSGA100) {
+  if (r->mode == NSGA2 || r->mode == HYBRID || r->mode == HYBRID_RANK) {
     int first = tournament(pop, -1);
     *a = pop->entity_iarray[first];
     *b = pop->entity_iarray[tournament(pop, first)];
-    return ++pop->select_state > (r->mode == NSGA100 ? 45 : 90) || limit(pop, 2);
+    return ++pop->select_state > r->pairs || limit(pop, 2);
   }
   return ga_select_two_bestof2(pop, a, b) || limit(pop, 2);
 }
@@ -263,7 +270,8 @@ static void evolve(run *r, int de, unsigned seed, double weight, double cr)
       pop->select_two = two;
     }
     ga_population_set_parameters(pop, GA_SCHEME_DARWIN,
-        r->zdt ? r->survival : GA_ELITISM_PARENTS_DIE, 0.9, 0.1, 0);
+        r->zdt ? r->survival : GA_ELITISM_PARENTS_DIE,
+        r->mode ? r->pairs/(double)COUNT : 0.9, r->mode ? r->mutants/(double)COUNT : 0.1, 0);
     if (de) {
       ga_population_set_differentialevolution_parameters(pop, GA_DE_STRATEGY_RAND,
           GA_DE_CROSSOVER_BINOMIAL, 1, weight, weight, cr);
@@ -338,11 +346,23 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
     else if (!strcmp(algorithm, "pareto_set")) r.survival = GA_ELITISM_PARETO_SET_SURVIVE;
     else {
       r.survival = GA_ELITISM_PARENTS_SURVIVE;
-      if (!strcmp(algorithm, "maximin")) r.mode = MAXIMIN;
-      else if (!strcmp(algorithm, "fronts")) r.mode = FRONTS;
-      else if (!strcmp(algorithm, "nsga2_190")) r.mode = NSGA190;
-      else if (!strcmp(algorithm, "nsga2")) r.mode = NSGA100;
-      else return EXIT_FAILURE;
+      static const struct { const char *name; policy mode; int pairs, mutants; } profiles[] = {
+        {"maximin", MAXIMIN, 90, 10}, {"fronts", FRONTS, 90, 10},
+        {"nsga2_190", NSGA2, 90, 10}, {"nsga2", NSGA2, 45, 10},
+        {"nsga2_180", NSGA2, 81, 18},
+        {"maximin_100", MAXIMIN, 45, 10}, {"maximin_180", MAXIMIN, 81, 18},
+        {"hybrid_100", HYBRID, 45, 10}, {"hybrid_180", HYBRID, 81, 18},
+        {"hybrid_rank_100", HYBRID_RANK, 45, 10}, {"hybrid_rank_180", HYBRID_RANK, 81, 18}
+      };
+      size_t i;
+      for (i = 0; i < sizeof profiles/sizeof profiles[0]; ++i) {
+        if (strcmp(algorithm, profiles[i].name)) continue;
+        r.mode = profiles[i].mode;
+        r.pairs = profiles[i].pairs;
+        r.mutants = profiles[i].mutants;
+        break;
+      }
+      if (!r.mode) return EXIT_FAILURE;
     }
     r.zdt = name[3] - '0';
     r.task.n = n;
@@ -355,6 +375,7 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
     evolve(&r, !strcmp(algorithm, "de"), seed, weight, cr);
   else return EXIT_FAILURE;
   if (peak_bytes() > 1073741824.0) r.failure = "resource";
+  if (r.mode) printf("operators %llu %llu\n", r.crossed, r.mutated);
   printf("targets %u %u %llu\n", r.hit[0], r.hit[1], r.repairs);
   printf("end %u %u %d %.0f %s\n", r.calls, r.hit[2], r.peak, peak_bytes(),
          r.failure ? r.failure : early && r.hit[2] ? "target" : "budget");

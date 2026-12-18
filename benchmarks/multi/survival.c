@@ -101,11 +101,15 @@ int bounded_select(candidate *pool, int size, int target, policy mode)
     pool[i].keep = 0;
   }
   count = layers(order, size);
-  for (rank = 0; rank < count && left; ++rank) {
+  for (rank = 0; rank < count; ++rank) {
     int n = 0;
     for (i = 0; i < size; ++i)
       if (order[i]->rank == rank) front[n++] = order[i];
-    if (mode == MAXIMIN) {
+    crowd(front, n);
+    /* Scalar fill can retain parents from any layer. Their tournaments
+     * need distances computed within each original layer. */
+    if (mode == HYBRID && rank > 0) continue;
+    if (mode == MAXIMIN || mode == HYBRID) {
       if (n > left) farthest(front, n, left);
       else {
         for (i = 0; i < n; ++i) front[i]->keep = 1;
@@ -115,11 +119,19 @@ int bounded_select(candidate *pool, int size, int target, policy mode)
             ++n;
           }
       }
+      if (mode == HYBRID && n <= target) {
+        left = 0;
+        continue;
+      }
       return 1;
     }
-    crowd(front, n);
+    if (mode == HYBRID_RANK && n > left) {
+      farthest(front, n, left);
+      return 1;
+    }
     if (n > left) qsort(front, n, sizeof *front, compare_crowding);
     for (i = 0; i < n && left; ++i, --left) front[i]->keep = 1;
+    if (!left) break;
   }
   return left == 0;
 }

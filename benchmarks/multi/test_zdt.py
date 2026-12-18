@@ -139,6 +139,25 @@ class Runner(unittest.TestCase):
                 self.assertEqual(run["status"], "budget")
             self.assertEqual(len(initial), 1)
 
+    def test_fixed_mutation(self):
+        with tempfile.TemporaryDirectory() as root:
+            initial = set()
+            for batch in (100, 180):
+                for family in ("maximin", "nsga2", "hybrid", "hybrid_rank"):
+                    mode = "nsga2" if (batch, family) == (100, "nsga2") else f"{family}_{batch}"
+                    out = Path(root) / mode
+                    result = self.invoke(out, "zdt3", mode, 1000)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    run, = rows(out / "runs.csv")
+                    self.assertEqual((run["mutation_children"], run["crossover_children"]), ("90", "810"))
+                    self.assertEqual(int(run["generation"]), 900 // batch)
+                    self.assertEqual(run["survivor_calls"], "1000")
+                    self.assertEqual(int(run["peak_size"]), 100 + batch)
+                    self.assertEqual(run["size"], "100")
+                    initial.update(r["population_sha256"] for r in rows(out / "trace.csv")
+                                   if r["event"] == "initial")
+            self.assertEqual(len(initial), 1)
+
     def test_prefix_and_invalid(self):
         with tempfile.TemporaryDirectory() as root:
             for n in (0, 1, 99, 100):

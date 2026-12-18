@@ -39,6 +39,7 @@ def collect(args, key, elapsed, code, sha, parts):
     out = args.out
     calls = size = peak = rss = repairs = streams = completed = 0
     generation = distance = None
+    operators = dict(crossover_children=None, mutation_children=None)
     archive = Counter()
     survivors = {}
     status = "worker"
@@ -103,6 +104,8 @@ def collect(args, key, elapsed, code, sha, parts):
                 streams += 1
                 record("stream_start" if streams == 1 else "stream_end",
                        stream=digest(bytes.fromhex(fields[2])))
+            elif tag == "operators":
+                operators = dict(crossover_children=int(fields[1]), mutation_children=int(fields[2]))
             elif tag == "targets":
                 repairs = int(fields[-1])
             elif tag == "end":
@@ -128,7 +131,7 @@ def collect(args, key, elapsed, code, sha, parts):
           calls=calls, gradients=0, status=status, first_hit=None, best=None, error=None,
           seconds=elapsed, size=size, diversity=distance, peak_size=peak, peak_bytes=rss,
           failure=None if valid else status, worker_exit=code, repairs=repairs,
-          generation=generation, survivor_calls=completed, **counts(survivors))])
+          generation=generation, survivor_calls=completed, **counts(survivors), **operators)])
     (out / "report.md").write_bytes((
         f"# {args.task} / {args.survival}\n\nSeed {args.seed}. {status} after {calls} of "
         f"{args.budget} calls. Worker time {elapsed:.6f} s. Peak {peak} individuals, {rss} bytes.\n\n"
