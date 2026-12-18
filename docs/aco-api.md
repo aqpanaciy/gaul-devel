@@ -3,7 +3,7 @@
 GAUL 0.1852 adds a sequential Ant System solver for a weighted,
 undirected graph. It returns the best Hamiltonian cycle observed within
 a fixed budget. It does not certify optimality or prove infeasibility.
-The entry points live in [gaul.h](../src/gaul.h) and link through
+The entry points live in [gaul.h](https://github.com/aqpanaciy/gaul-devel/blob/master/src/gaul.h) and link through
 `GAUL::gaul`. With Autotools link libgaul and libgaul_util.
 
 ## Example
@@ -80,10 +80,10 @@ ga_aco_status ga_aco_tsp(int n, const int *weights, size_t weight_count,
 | two_opt_probes | 0 | Exchange proposals per eligible tour |
 
 Both 2-opt fields must be zero or both positive. Enabling local search
-requires at least four cities. To reproduce the [2-opt study](tsp-local.md),
+requires at least four cities. To reproduce the [2-opt study](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/tsp-local.md),
 use 512 tours and 32 probes per tour. Each proposal counts even when
 the new edges are unavailable or the exchange is rejected. Local search
-is optional because its benefit varied across [TSPLIB cases](tsp-tsplib.md).
+is optional because its benefit varied across [TSPLIB cases](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/tsp-tsplib.md).
 
 | Status | Output contract |
 | --- | --- |
@@ -123,7 +123,7 @@ and input sizes appropriate to the host.
 
 ## Validation
 
-The installed [C client](../tests/consumer/aco.c) covers the original
+The installed [C client](https://github.com/aqpanaciy/gaul-devel/blob/master/tests/consumer/aco.c) covers the original
 ten-city trajectory, missing edges, deterministic replay, local search,
 large costs, invalid inputs and the built-in PRNG. The C++ client calls
 both functions. The API adds two symbols without changing existing

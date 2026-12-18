@@ -3,7 +3,7 @@
 Include `<gaul.h>` from C or C++. With the CMake installation, link to
 `GAUL::gaul`. This supplies the platform configuration, DLL import settings
 and libraries for enabled features. With Autotools, link the libraries shown
-in the [function inventory](../tests/consumer/api.tsv). Neural networks use
+in the [function inventory](https://github.com/aqpanaciy/gaul-devel/blob/master/tests/consumer/api.tsv). Neural networks use
 libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Header ownership
@@ -72,7 +72,7 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the binary comparison, follow the [baseline setup](baseline-0.1851.md).
+For the binary comparison, follow the [baseline setup](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/baseline-0.1851.md).
 Use the current probe scripts with the same extracted 0.1851-0 source tree
 for both captures. Set OLD and NEW to the installed reference and candidate
 prefixes. D must be a fresh scratch directory. For Linux CMake run the following commands.

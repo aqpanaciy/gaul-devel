@@ -138,10 +138,10 @@ extern int errno;
 #define HAVE_DPOW 0
 
 #define GA_MAJOR_VERSION 0
-#define GA_MINOR_VERSION 1851
-#define GA_LT_MINOR_VERSION 51
+#define GA_MINOR_VERSION 1852
+#define GA_LT_MINOR_VERSION 52
 #define GA_PATCH_VERSION 0
-#define GA_VERSION_STRING "0.1851-0"
+#define GA_VERSION_STRING "0.1852-0"
 #define GA_UNAME_STRING "Linux localhost.localdomain 2.6.14-1.1696_FC5 #1 SMP Sat Nov 19 19:00:28 EST 2005 x86_64 x86_64 x86_64 GNU/Linux"
 #define GA_BUILD_DATE_STRING "05/10/06"
 

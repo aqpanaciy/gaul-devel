@@ -11,18 +11,33 @@ and functions for handling and manipulation of the data required for a
 genetic algorithm. Additional stochastic algorithms are provided for
 comparison to the genetic algorithms.
 
-The 0.1852 development tree also provides [ant colony optimisation](docs/aco-api.md)
+## GAUL 0.1852-0
+
+Include `<gaul.h>` from C or C++ for the public evolutionary API. See
+[header compatibility](docs/public-api.md) for specialised headers,
+legacy macros and the differences between Windows toolchains.
+
+GAUL provides [ant colony optimisation](docs/aco-api.md)
 for symmetric travelling salesman problems, with optional 2-opt search.
 For bounded real vectors, use [sequential particle swarm optimisation](docs/pso-api.md).
 Start with [Sphere](examples/pso_sphere.c) to minimise a function with
 default settings, or [fit a line](examples/pso_fit.c) to pass data to a
 callback, maximise a score and resume an interrupted swarm.
 
-## GAUL 0.1851-0
+Default fitness ranking uses stable Merge Sort when a full sort preserves
+the tail. Custom ranking callbacks keep the previous shuffle sort and
+comparison order. Survival fixes can change selected individuals and
+trajectories. The six elitism modes remain available. The experimental
+survival callback stays outside the public API. Rebuild all MPI peers
+together. See [LatestChanges](LatestChanges) for migration details.
 
-See [LatestChanges](LatestChanges) for compatibility changes. The binary
-packages include two standalone OneMax examples. Follow the
-[package instructions](INSTALL) to build them without a GAUL checkout.
+The [binary packages](INSTALL) include two OneMax and two PSO examples.
+Build them directly from the extracted package. MinGW-w64 x64 has a
+separate archive from MSVC x86 and x64.
+
+The source tree contains the [Benchmark Suite specification](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-suite.md)
+and [historical pilot](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-baseline-0.1852.md). The pilot
+predates the Polynomial bounds fix. The full suite is planned for 0.1853.
 
 ## Quick start from source
 
@@ -110,7 +125,7 @@ python3 ci/verify.py Release --backend slang --out build/slang
 ### Release candidates
 
 [Release candidates](https://github.com/aqpanaciy/gaul-devel/actions/workflows/release.yml)
-are built manually or on version tags such as `v0.1851-0` after the checks
+are built manually or on version tags such as `v0.1852-0` after the checks
 pass. The workflow uploads verified archives and SHA-256 files for review.
 Use the `win64-mingw.zip` variant with MinGW-w64. The `win32.zip` and
 `win64.zip` variants use MSVC. Keep their installation directories separate.

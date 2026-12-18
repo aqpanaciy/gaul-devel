@@ -107,19 +107,25 @@ def package(prefix):
     docs = restored / "share/doc/GAUL"
     for path in ("README.md", "INSTALL", "LatestChanges", "AUTHORS", "COPYING",
                  "docs/mt19937.md", "docs/prng-pilot.md", "tests/README",
-                 "docs/pso-api.md", "examples/onemax.c", "examples/onemax_mt19937.c",
+                 "docs/aco-api.md", "docs/public-api.md", "docs/pso-api.md",
+                 "examples/onemax.c", "examples/onemax_mt19937.c",
                  "examples/pso_sphere.c", "examples/pso_fit.c"):
         if (docs / path).read_bytes() != (src / path).read_bytes():
             raise SystemExit(f"Incorrect packaged file: {path}")
     if (restored / "share/licenses/GAUL/COPYING").read_bytes() != (src / "COPYING").read_bytes():
         raise SystemExit("Incorrect packaged license")
-    header = (restored / "include/gaul/gaul_config.h").read_text()
-    if f'#define GA_VERSION_STRING "{version}"' not in header.splitlines():
-        raise SystemExit("Installed GAUL version does not match configure.in")
+    headers = ["gaul_config.h"]
+    if os.name == "nt":
+        headers.append("gaul_config_win.h")
+    for name in headers:
+        header = (restored / "include/gaul" / name).read_text(encoding="latin1")
+        if f'#define GA_VERSION_STRING "{version}"' not in header.splitlines():
+            raise SystemExit(f"Installed {name} does not match configure.in")
     suffix = ".exe" if os.name == "nt" else ""
     run(restored / "bin" / ("gaul_diagnostics" + suffix), cwd=reports, env=runtime)
     demo = out / "examples"
-    run("cmake", "-S", docs / "examples", "-B", demo, *options)
+    run("cmake", "-S", docs / "examples", "-B", demo, *options,
+        "-DGAUL_EXPECTED_VERSION=" + version.replace("-", "."))
     run("cmake", "--build", demo, "--parallel", "2")
     for example in ("onemax", "onemax_mt19937", "pso_sphere", "pso_fit"):
         run(sys.executable, src / "tests/run_example.py", demo / (example + suffix), env=runtime)

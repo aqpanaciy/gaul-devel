@@ -25,7 +25,9 @@ These milestone requirements are subject to change ;)
             |  Integrate stable Merge Sort for population ranking.
             |  Preserve tie order, the partially sorted tail and
             |  evolution trajectories. Keep shuffle sort as a fallback.
-            |  Callback for survival/elitism?
+            |  Correct survival and elitism across execution modes.
+            |  Keep the six policies and the existing public ABI.
+            |  Leave the survival callback in the experimental study.
             |  Add a Windows build with MinGW-w64, including CI tests
             |  and a separate release package.
             |  Specify the GAUL Benchmark Suite and record baseline

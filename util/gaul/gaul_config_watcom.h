@@ -69,9 +69,9 @@ extern int errno;
  * These need to be modified for each release:
  */
 #define GA_MAJOR_VERSION 0
-#define GA_MINOR_VERSION 1851
+#define GA_MINOR_VERSION 1852
 #define GA_PATCH_VERSION 0
-#define GA_VERSION_STRING "0.1851-0"
+#define GA_VERSION_STRING "0.1852-0"
 #define GA_UNAME_STRING "<Unknown windows machine>"
 #define GA_BUILD_DATE_STRING "13/11/08"
 

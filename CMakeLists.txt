@@ -216,7 +216,8 @@ if(UNIX)
 endif()
 install(FILES COPYING DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/GAUL)
 install(FILES README.md INSTALL LatestChanges AUTHORS COPYING DESTINATION ${CMAKE_INSTALL_DOCDIR})
-install(FILES docs/mt19937.md docs/prng-pilot.md docs/pso-api.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/docs)
+install(FILES docs/mt19937.md docs/prng-pilot.md docs/aco-api.md docs/pso-api.md
+  docs/public-api.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/docs)
 install(FILES tests/README DESTINATION ${CMAKE_INSTALL_DOCDIR}/tests)
 install(FILES examples/onemax.c examples/onemax_mt19937.c examples/pso_sphere.c examples/pso_fit.c
   DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)

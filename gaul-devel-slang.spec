@@ -1,6 +1,6 @@
 Name:		gaul-devel
 Summary:	Genetic Algorithm Utility Library
-Version:	0.1851
+Version:	0.1852
 Release:	0
 License:	Copyright (c) 2000-2009, Stewart Adcock.  Licensed under terms of the GNU GPL.
 Vendor:		Stewart Adcock

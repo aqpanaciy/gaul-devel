@@ -1,4 +1,4 @@
-Using the GAUL 0.1851-0 binary packages
+Using the GAUL 0.1852-0 binary packages
 ========================================
 
 Verify the archive against the supplied SHA-256 file before extraction.
@@ -26,16 +26,21 @@ generator. Keep the application-owned stream alive until all callbacks
 finish and serialize access to it. Among the GA examples, sequential OneMax demonstrates
 full integration. Other operators continue to call random_*.
 
-Packages built from the 0.1852 development tree also include pso_sphere
+The 0.1852-0 packages also include pso_sphere
 and pso_fit. Use the same demo build above and run demo/pso_sphere and
 demo/pso_fit (append .exe on Windows). See share/doc/GAUL/docs/pso-api.md
 for the objective, evaluation budget and pause/resume rules. Each swarm
-owns its random stream. These examples are absent from v0.1851-0.
+owns its random stream.
+
+See share/doc/GAUL/docs/aco-api.md for the sequential symmetric TSP
+solver and its C example. The public-api.md guide in the same directory
+explains header ownership. Use the matching source tree for the test
+inventory, research data and scripts referenced by the guides.
 
 The GPL text is in share/licenses/GAUL/COPYING. Keep the matching source
 tree and build instructions with the binaries for redistribution.
 
-Building GAUL 0.1851-0 with CMake
+Building GAUL 0.1852-0 with CMake
 ==================================
 
 Run from the repository root. Use CMake 3.20 or newer with a generator
@@ -108,7 +113,9 @@ Scope and use from a separate CMake project
 The shared library contains the core, utilities and neural network routines.
 The diagnostic program checks the version of the linked library against its
 headers. CMake reads the release numbers from configure.in.
-The CMake package version 0.1851.0 corresponds to GAUL string 0.1851-0.
+The CMake package version 0.1852.0 corresponds to GAUL string 0.1852-0.
+Update clients that explicitly request the 0.1851 minor version. The
+CMake package requires a matching major and minor version.
 Windows DLL export definitions are private to the library target.
 
     find_package(GAUL CONFIG REQUIRED)
@@ -264,8 +271,8 @@ Reading failures
    ctest --test-dir build/win64/build -R "^nnevolve$" -V
    or run the entire regression suite with -R "^regressions$".
    Check gaul_diagnostics for feature flags and version mismatches.
-4. The default Windows build has 52 CTest entries and 9 explicit skips.
-   Default Linux adds four parallel checks for 56 entries with 5 skips.
+4. The default Windows build has 56 CTest entries and 9 explicit skips.
+   Default Linux adds four parallel checks for 60 entries with 5 skips.
    See tests/README for the list. Regressions allow only disabled S-Lang
    to skip. An unexpected skip, timeout or crash blocks packaging.
 
@@ -273,12 +280,25 @@ Release candidates and rollback
 -------------------------------
 
 Use a clean commit. The release workflow can run manually or on a tag
-matching configure.in, such as v0.1851-0. Review the matrix, Autotools
+matching configure.in, such as v0.1852-0. Review the matrix, Autotools
 and sanitizer reports for the same commit before distributing any package.
 Keep the archive, checksum, commit ID and original inputs alongside the
 previous working install. Use a fresh versioned prefix. Check SHA-256 with
 sha256sum -c on Linux or compare certutil -hashfile ARCHIVE SHA256 with
 the .sha256 file on Windows. Do not mix DLLs and import libraries.
+
+For 0.1852-0 the binary archive names are
+
+    gaul-0.1852-0-win32.zip
+    gaul-0.1852-0-win64.zip
+    gaul-0.1852-0-win64-mingw.zip
+    gaul-0.1852-0-linux-x86_64.tar.gz
+
+Use a separate prefix for each toolchain. MSVC and MinGW-w64 can have
+different population layouts even on x64. For the first MinGW-w64
+package, test removal and reinstallation in an isolated directory.
+Rebuild all MPI processes together when upgrading or rolling back.
+The migration messages changed in this release.
 
 POPULATION 004 and ENTITY 001 snapshots are native. Match integer sizes,
 byte order, floating-point representation and callback IDs. On Windows

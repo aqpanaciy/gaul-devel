@@ -1,4 +1,14 @@
-Changes since release 0.1851-0:
+GAUL 0.1852-0 changes since release 0.1851-0
+- Include <gaul.h> for the public evolutionary API in C and C++.
+  Existing algorithm headers remain usable. Include gaul/ga_search.h
+  explicitly for its legacy macros. See docs/public-api.md for details.
+- Add a separate Windows x64 MinGW-w64 package alongside MSVC x86,
+  MSVC x64 and Linux x86_64. Keep toolchains and native data separate.
+- Keep Polynomial GA, MOGA and SA coefficients in [0,2] during seeding
+  and Gaussian drift. Wrap large steps across multiple periods before
+  evaluation to avoid overflow. Example trajectories can change.
+- Specify the Benchmark Suite for 0.1853 and record a pre-fix baseline
+  for existing examples. See docs/benchmark-baseline-0.1852.md.
 - Add sequential particle swarm optimisation with independent random
   streams, resumable evaluation budgets and optional partial restarts.
   See docs/pso-api.md.
@@ -27,7 +37,8 @@ Changes since release 0.1851-0:
   parent even when the child moves up the ranking. This can change
   steady-state evolution trajectories for the same seed.
 - Characterized survival and replacement in an isolated callback study.
-  See docs/survival.md. The public API and elitism modes are unchanged.
+  See docs/survival.md. The six elitism modes remain available.
+  The prototype survival callback is confined to the study.
 - Use stable bottom-up Merge Sort for finite built-in fitness rankings
   when full ordering preserves the original tail. Retain shuffle sort for
   custom rank callbacks, partial cutoffs, nonfinite fitness and unavailable
