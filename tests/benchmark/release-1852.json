@@ -1,0 +1,10 @@
+{
+  "profile": "release-1852-v1",
+  "source": "c44955090d5f001613206cb5c8526f1191761594",
+  "sha256": {
+    "examples/polynomial_ga.c": "c8e508e2b0591d3ca994ece6c8c834d625d97cb352ca4e1aaba74496c59ade1c",
+    "examples/polynomial_moga.c": "5dc3e6fa60d1f0b170857c2d4ea35fff2029bceafb8e9666455236e71282743d",
+    "examples/polynomial_sa.c": "662d52f26e43ba7158264e94f5da98b2c631db9719f225746c94e3c9f08944dc",
+    "examples/polynomial_bounds.h": "6401470ac43e7fda3d2ba2bec052236bf7bc2252d6a25b08bc7bafeeddf88a91"
+  }
+}

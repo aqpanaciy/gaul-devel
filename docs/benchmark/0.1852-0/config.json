@@ -1,0 +1,463 @@
+{
+  "schema": 1,
+  "source": "c44955090d5f001613206cb5c8526f1191761594",
+  "profile": "release-1852-v1",
+  "seeds": [
+    185200,
+    185201,
+    185202,
+    185203,
+    185204,
+    185205,
+    185206,
+    185207,
+    185208,
+    185209
+  ],
+  "warmup": 185199,
+  "cap": 100000,
+  "thresholds": [
+    0.01,
+    0.0001,
+    1e-06
+  ],
+  "configurations": {
+    "onemax": {
+      "source": "onemax",
+      "prng": "builtin",
+      "size": 100,
+      "limit": 100,
+      "dimension": 64,
+      "operators": "bit single bestof2 doublepoints 0.9/0.1 die",
+      "target": 64
+    },
+    "onemax_mt19937": {
+      "source": "onemax_mt19937",
+      "prng": "mt19937",
+      "size": 100,
+      "limit": 100,
+      "dimension": 64,
+      "operators": "private five callbacks bestof2 doublepoints 0.9/0.1 die",
+      "target": 64
+    },
+    "royalroad": {
+      "source": "royalroad",
+      "prng": "builtin",
+      "size": 512,
+      "limit": 100,
+      "dimension": 240,
+      "operators": "boolean multi 0.02 bestof2 doublepoints 0.9/0.1 die",
+      "target": 12.8
+    },
+    "royalroad_bitstring": {
+      "source": "royalroad_bitstring",
+      "prng": "builtin",
+      "size": 512,
+      "limit": 100,
+      "dimension": 240,
+      "operators": "bit single bestof2 doublepoints 0.9/0.1 die",
+      "target": 12.8
+    },
+    "royalroad_mutation_prob_demo": {
+      "source": "royalroad_mutation_prob_demo",
+      "prng": "builtin",
+      "size": 512,
+      "limit": 100,
+      "dimension": 240,
+      "operators": "boolean multi 0.6 bestof2 doublepoints 0.9/0.1 die",
+      "target": 12.8
+    },
+    "royalroad_ss": {
+      "source": "royalroad_ss",
+      "prng": "builtin",
+      "size": 512,
+      "limit": 50000,
+      "dimension": 240,
+      "operators": "steady boolean single replace_by_fitness bestof2 doublepoints 0.9/0.1 die",
+      "target": 12.8
+    },
+    "polynomial_ga": {
+      "source": "polynomial_ga",
+      "prng": "builtin",
+      "size": 200,
+      "limit": 500,
+      "dimension": 4,
+      "operators": "drift bestof2 doublepoints 0.8/0.2 survive",
+      "target": -1e-06,
+      "bounds": [
+        0,
+        2
+      ],
+      "repair": "periodic",
+      "seed_callback": "ga_seed_double_random"
+    },
+    "polynomial_moga": {
+      "source": "polynomial_moga",
+      "prng": "builtin",
+      "size": 100,
+      "limit": 200,
+      "dimension": 4,
+      "operators": "drift four components first block bestof2 doublepoints 0.8/0.2 survive",
+      "target": -1e-06,
+      "bounds": [
+        0,
+        2
+      ],
+      "repair": "periodic",
+      "seed_callback": "ga_seed_double_random"
+    },
+    "polynomial_simplex": {
+      "source": "polynomial_simplex",
+      "prng": "builtin",
+      "size": 50,
+      "limit": 1000,
+      "dimension": 4,
+      "operators": "initial step 0.5",
+      "target": -1e-06
+    },
+    "polynomial_sd": {
+      "source": "polynomial_sd",
+      "prng": "builtin",
+      "size": 50,
+      "limit": 1000,
+      "dimension": 4,
+      "operators": "example gradient step 0.1",
+      "target": -1e-06
+    },
+    "polynomial_sa": {
+      "source": "polynomial_sa",
+      "prng": "builtin",
+      "size": 40,
+      "limit": 10000,
+      "dimension": 4,
+      "operators": "Boltzmann 100 to 0 step 1 every 10 drift",
+      "target": -1e-06,
+      "bounds": [
+        0,
+        2
+      ],
+      "repair": "periodic",
+      "seed_callback": "ga_seed_double_random"
+    },
+    "polynomial_de_00": {
+      "source": "polynomial_de",
+      "index": 0,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_EXPONENTIAL 1 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_01": {
+      "source": "polynomial_de",
+      "index": 1,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_EXPONENTIAL 1 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_02": {
+      "source": "polynomial_de",
+      "index": 2,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_EXPONENTIAL 2 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_03": {
+      "source": "polynomial_de",
+      "index": 3,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_EXPONENTIAL 2 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_04": {
+      "source": "polynomial_de",
+      "index": 4,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_EXPONENTIAL 3 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_05": {
+      "source": "polynomial_de",
+      "index": 5,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_EXPONENTIAL 3 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_06": {
+      "source": "polynomial_de",
+      "index": 6,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_EXPONENTIAL 1 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_07": {
+      "source": "polynomial_de",
+      "index": 7,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_EXPONENTIAL 1 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_08": {
+      "source": "polynomial_de",
+      "index": 8,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_EXPONENTIAL 2 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_09": {
+      "source": "polynomial_de",
+      "index": 9,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_EXPONENTIAL 2 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_10": {
+      "source": "polynomial_de",
+      "index": 10,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_EXPONENTIAL 3 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_11": {
+      "source": "polynomial_de",
+      "index": 11,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_EXPONENTIAL 3 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_12": {
+      "source": "polynomial_de",
+      "index": 12,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_EXPONENTIAL 1 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_13": {
+      "source": "polynomial_de",
+      "index": 13,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_EXPONENTIAL 1 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_14": {
+      "source": "polynomial_de",
+      "index": 14,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_EXPONENTIAL 2 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_15": {
+      "source": "polynomial_de",
+      "index": 15,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_EXPONENTIAL 2 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_16": {
+      "source": "polynomial_de",
+      "index": 16,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_BINOMIAL 1 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_17": {
+      "source": "polynomial_de",
+      "index": 17,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_BINOMIAL 1 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_18": {
+      "source": "polynomial_de",
+      "index": 18,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_BINOMIAL 2 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_19": {
+      "source": "polynomial_de",
+      "index": 19,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_BINOMIAL 2 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_20": {
+      "source": "polynomial_de",
+      "index": 20,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_BINOMIAL 3 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_21": {
+      "source": "polynomial_de",
+      "index": 21,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_BEST GA_DE_CROSSOVER_BINOMIAL 3 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_22": {
+      "source": "polynomial_de",
+      "index": 22,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_BINOMIAL 1 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_23": {
+      "source": "polynomial_de",
+      "index": 23,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_BINOMIAL 1 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_24": {
+      "source": "polynomial_de",
+      "index": 24,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_BINOMIAL 2 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_25": {
+      "source": "polynomial_de",
+      "index": 25,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_BINOMIAL 2 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_26": {
+      "source": "polynomial_de",
+      "index": 26,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_BINOMIAL 3 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_27": {
+      "source": "polynomial_de",
+      "index": 27,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RAND GA_DE_CROSSOVER_BINOMIAL 3 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_28": {
+      "source": "polynomial_de",
+      "index": 28,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_BINOMIAL 1 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_29": {
+      "source": "polynomial_de",
+      "index": 29,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_BINOMIAL 1 0.8 2.0 0.0",
+      "target": -1e-06
+    },
+    "polynomial_de_30": {
+      "source": "polynomial_de",
+      "index": 30,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_BINOMIAL 2 0.8 0.5 0.5",
+      "target": -1e-06
+    },
+    "polynomial_de_31": {
+      "source": "polynomial_de",
+      "index": 31,
+      "prng": "builtin",
+      "size": 40,
+      "limit": 50,
+      "dimension": 4,
+      "operators": "GA_DE_STRATEGY_RANDTOBEST GA_DE_CROSSOVER_BINOMIAL 2 0.8 2.0 0.0",
+      "target": -1e-06
+    }
+  }
+}

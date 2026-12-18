@@ -1,6 +1,8 @@
 # GAUL Benchmark Suite specification v1
 
-The 0.1852 deliverable is this protocol and the [example baseline](benchmark-baseline-0.1852.md).
+Use the [0.1852-0 candidate baseline](benchmark-release-0.1852.md) for
+comparisons with 0.1853. The [historical pilot](benchmark-baseline-0.1852.md)
+preserves results before the Polynomial bounds fix.
 Implementation of the eleven task adapters, a common runner and front metrics
 belongs to 0.1853. The pilot measures historical examples under their own rules.
 

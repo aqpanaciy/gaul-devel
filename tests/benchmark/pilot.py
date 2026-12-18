@@ -22,7 +22,7 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def generate(name, directory, prefix):
+def generate(name, directory, prefix, *, historical=True):
     source = (ROOT / "examples" / (name+".c")).read_text(encoding="latin1")
     cfg = next(c for c in CONFIG["configurations"].values() if c["source"] == name)
     objective = {"onemax": "onemax_score", "onemax_mt19937": "score",
@@ -55,7 +55,7 @@ def generate(name, directory, prefix):
     if name == "polynomial_sd":
         head = head.replace("double polynomial_analytical_gradient(", "static int gradient_calls;\ndouble polynomial_analytical_gradient(")
         head = re.sub(r"(double polynomial_analytical_gradient\([^{]+\{)", r"\1\n  ++gradient_calls;", head)
-    if name in DRIFT:
+    if historical and name in DRIFT:
         setter = "ga_population_set_sa_parameters" if name.endswith("_sa") else "ga_population_set_parameters"
         body = body.replace(setter+"(", """
   if (atoi(getenv("RANGE_CONTROL"))) {
@@ -108,36 +108,67 @@ def main():
     parser.add_argument("prefix", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--sample", action="store_true", help="repeat the first seed of each configuration")
+    parser.add_argument("--release-1852", action="store_true",
+                        help="measure the corrected examples without legacy range controls")
     args = parser.parse_args()
     out, prefix = args.out.resolve(), args.prefix.resolve()
     out.mkdir(parents=True)
     work = out/"work"
     work.mkdir()
     configs = CONFIG["configurations"].copy()
-    for name in DRIFT:
-        configs[name+"_range"] = dict(configs[name], control=1)
+    expected = json.loads((HERE/"sources.json").read_bytes())
+    controls = [] if args.release_1852 else list(DRIFT)
+    if args.release_1852:
+        release = json.loads((HERE/"release-1852.json").read_bytes())
+        header = (prefix/"include/gaul/gaul_config.h").read_text()
+        if '#define GA_VERSION_STRING "0.1852-0"' not in header.splitlines():
+            raise ValueError("Expected a 0.1852-0 installation")
+        expected.update(release["sha256"])
+        for name in DRIFT:
+            configs[name] = dict(configs[name], bounds=[0, 2], repair="periodic",
+                                 seed_callback="ga_seed_double_random")
+        config = dict(CONFIG, profile=release["profile"], source=release["source"],
+                      configurations=configs)
+        (out/"config.json").write_text(json.dumps(config, indent=2)+"\n")
+        shutil.copy(HERE/"release-1852.json", out)
+    else:
+        config = CONFIG
+        shutil.copy(HERE/"config.json", out)
+        for name in controls:
+            configs[name+"_range"] = dict(configs[name], control=1)
     names = sorted({c["source"] for c in configs.values()})
     inputs = [ROOT/"examples"/(n+".c") for n in names]
+    if args.release_1852:
+        inputs.append(ROOT/"examples/polynomial_bounds.h")
     hashes = {str(f.relative_to(ROOT)): digest(f) for f in inputs}
-    if hashes != json.loads((HERE/"sources.json").read_bytes()):
-        raise ValueError("The pilot requires unmodified examples at " + CONFIG["source"])
+    if hashes != expected:
+        raise ValueError("The pilot requires unmodified examples at " + config["source"])
+    if args.release_1852:
+        shutil.copy(ROOT/"examples/polynomial_bounds.h", work)
     for name in names:
-        generate(name, work, prefix)
+        generate(name, work, prefix, historical=not args.release_1852)
     seeds = CONFIG["seeds"][:1] if args.sample else CONFIG["seeds"]
-    for file in ("config.json", "observe.h", "pilot.py", "sources.json", "summary.py"):
+    for file in ("observe.h", "pilot.py", "sources.json", "summary.py"):
         shutil.copy(HERE/file, out)
-    manifest = dict(schema=1, source=CONFIG["source"], host=platform.platform(),
+    manifest = dict(schema=1, source=config["source"], host=platform.platform(),
                     cpu=next(s.split(":")[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines()
                              if s.startswith("model name")),
                     os=Path("/etc/os-release").read_text().splitlines()[0],
                     gcc=subprocess.check_output(["gcc", "--version"], text=True).splitlines()[0],
                     flags="-O3 -DNDEBUG", threads=1, python=sys.version, seeds=seeds,
                     warmup=CONFIG["warmup"], repetitions=1, clock="CLOCK_MONOTONIC",
-                    command="python3 tests/benchmark/pilot.py PREFIX OUT"+(" --sample" if args.sample else ""),
+                    command="python3 tests/benchmark/pilot.py PREFIX OUT"
+                    + (" --release-1852" if args.release_1852 else "")
+                    + (" --sample" if args.sample else ""),
                     sha256=hashes,
                     library_sha256=digest(prefix/"lib/libgaul.so"),
-                    range_controls=list(DRIFT), range_endpoints=[0, 2],
+                    range_controls=controls, range_endpoints=[0, 2],
                     config_sha256=digest(out/"config.json"))
+    if args.release_1852:
+        manifest["client_sha256"] = {f.name: digest(f) for f in sorted(work.glob("*.c"))}
+        manifest["tools_sha256"] = {f: digest(HERE/f) for f in
+                                    ("config.json", "sources.json", "release-1852.json",
+                                     "pilot.py", "observe.h", "summary.py")}
     (out/"manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
     with (out/"runs.csv").open("w") as runs, (out/"trace.csv").open("w") as trace:
         rw, tw = [csv.writer(f, lineterminator="\n") for f in (runs, trace)]

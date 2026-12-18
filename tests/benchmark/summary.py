@@ -50,7 +50,10 @@ def validate(folder):
     require(hashlib.sha256(config).hexdigest() == manifest["config_sha256"], "config")
     cfg = json.loads(config)
     require(cfg["source"] == manifest["source"], "revision")
-    require(manifest["range_controls"] == ["polynomial_ga", "polynomial_moga", "polynomial_sa"]
+    drift = ["polynomial_ga", "polynomial_moga", "polynomial_sa"]
+    release = cfg["profile"] == "release-1852-v1"
+    require(release or cfg["profile"] == "legacy-pilot-v1", "unknown profile")
+    require(manifest["range_controls"] == ([] if release else drift)
             and manifest["range_endpoints"] == [0, 2], "control definitions")
     configs = cfg["configurations"]
     for name in manifest["range_controls"]:
@@ -64,6 +67,8 @@ def validate(folder):
         count, score = int(t["evaluations"]), float(t["best"])
         require(math.isfinite(score) and math.isclose(score, rescore(key[0], t["genome"]),
                 rel_tol=1e-13, abs_tol=1e-14), (key, t))
+        if release and key[0] in drift:
+            require(all(0 <= float(x) <= 2 for x in t["genome"].split()), ("bounds", key))
         traces[key].append((count, score, t["genome"]))
     require(set(traces) == expected, "trace coverage")
     runs = {}
@@ -85,6 +90,8 @@ def validate(folder):
             require(first == int(r[column]), (key, column))
         require(float(r["error"]) == max(0, max(0, goal)-score), key)
         bad = int(r["nonfinite"])
+        if release:
+            require(bad == 0, ("nonfinite release evaluation", key))
         require(0 <= int(r["extreme"]) <= bad <= n, key)
         require(0 < int(r["first_bad"]) <= n if bad else r["first_bad"] == "0", key)
         require(float(r["seconds"]) > 0 and math.isfinite(float(r["seconds"])), key)

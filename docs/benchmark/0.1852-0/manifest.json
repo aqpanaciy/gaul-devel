@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "source": "c44955090d5f001613206cb5c8526f1191761594",
+  "host": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpu": "Intel(R) Xeon(R) CPU           X5675  @ 3.07GHz",
+  "os": "PRETTY_NAME=\"Ubuntu 26.04.1 LTS\"",
+  "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "flags": "-O3 -DNDEBUG",
+  "threads": 1,
+  "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "seeds": [
+    185200,
+    185201,
+    185202,
+    185203,
+    185204,
+    185205,
+    185206,
+    185207,
+    185208,
+    185209
+  ],
+  "warmup": 185199,
+  "repetitions": 1,
+  "clock": "CLOCK_MONOTONIC",
+  "command": "python3 tests/benchmark/pilot.py PREFIX OUT --release-1852",
+  "sha256": {
+    "examples/onemax.c": "445b2a27d20e3441a95f35f067b49465c998c251b5525c56dcbcbdc53f10e866",
+    "examples/onemax_mt19937.c": "9431f6f15c3cbd7b89dfa6ecce0c77384ebaa109b25fd1fe3d0be9fed14b6154",
+    "examples/polynomial_de.c": "b6b475c2c21c857f7b3c71cdbb975042bb67726948cf1aedc76083e32b8e47d9",
+    "examples/polynomial_ga.c": "c8e508e2b0591d3ca994ece6c8c834d625d97cb352ca4e1aaba74496c59ade1c",
+    "examples/polynomial_moga.c": "5dc3e6fa60d1f0b170857c2d4ea35fff2029bceafb8e9666455236e71282743d",
+    "examples/polynomial_sa.c": "662d52f26e43ba7158264e94f5da98b2c631db9719f225746c94e3c9f08944dc",
+    "examples/polynomial_sd.c": "ada71ffb841c22dee69ac8fbad0c750e06546f49b221b253e241902e261e8bad",
+    "examples/polynomial_simplex.c": "b25bf9619f39b5df021eb88472cfd1658e06259d78013cc273f8eaad5c339d01",
+    "examples/royalroad.c": "8be9cb66817eaf4ed1dbd7224d665b983a90a2d801464165fe8d591f15886ab4",
+    "examples/royalroad_bitstring.c": "8fc7539cb0d29b12491a9c181b1dc288cd96caacefd17d3c33d0d8c50903cebe",
+    "examples/royalroad_mutation_prob_demo.c": "70fbfe85d0abc7d74e38c2cd24c2489e1ea3de2143edfc17b569c0ccf37a50ee",
+    "examples/royalroad_ss.c": "9cd7402d8158c1974b5ad33bcc6d1d9de8a7f96af0135dee9b99bf559ce2297c",
+    "examples/polynomial_bounds.h": "6401470ac43e7fda3d2ba2bec052236bf7bc2252d6a25b08bc7bafeeddf88a91"
+  },
+  "library_sha256": "344fb0dac4e90fb6d4d48374995eb7166e9514c8bf387a1a34507f7c5a3cbaeb",
+  "range_controls": [],
+  "range_endpoints": [
+    0,
+    2
+  ],
+  "config_sha256": "6a1c0c5858132d50be8eb4a4a4f1416e55bd1e00c3301e13e367248584aea5de",
+  "client_sha256": {
+    "onemax.c": "36a7af845274fca41ce00acd16e3bf592d3f909ad39b611edf6a043bed46c365",
+    "onemax_mt19937.c": "d9173f2293ff0f30cc83b29817fc58965aa3f5c5523f60fbd672d08f9c8557a4",
+    "polynomial_de.c": "1166c8c81d6331d1e02a2a76c00fe2fa5664d6ca019c1ab6ad4e4a5c3f617173",
+    "polynomial_ga.c": "891456fc729e57521a7db42e42a2a441f009ad13ad1a9a3bc8de35cb5b36a946",
+    "polynomial_moga.c": "ecd711d8d0f29e47a1cac88e937aa5baf6a1479dc607851033a0730f13a3c438",
+    "polynomial_sa.c": "2a67afb8661607ce5bffad521666ea029b675efd4bdbba1ff0e4cf5dc54ab2d3",
+    "polynomial_sd.c": "4063b7431927adbe5d5fc29747e9d1838105e75f4a50437e172722ccca975743",
+    "polynomial_simplex.c": "da25c47058b8f1ddaa9823c58ae2b9763f036f41eb30036b04de3c6ddf5b3e9f",
+    "royalroad.c": "1c29123f19547ef656c1cb94a2caff1ed7b12f9447fafd01247b13c5aa6bb026",
+    "royalroad_bitstring.c": "f2722667cf87f9681efc5c6a9ed2e083c133ea0ffb104ace22beb766f200c6ff",
+    "royalroad_mutation_prob_demo.c": "c6862786cd076c743c07cab5c154dbd482386e8d710168a0e89645194330cb47",
+    "royalroad_ss.c": "dd8cf1f68c5d84f639f51db3c663262e959b85a77e8f0a43c3a7d9731d0b9bdd"
+  },
+  "tools_sha256": {
+    "config.json": "2abf1ded3127b26b620f03beecaee58d1cbc190f1d621ce38bc47bb30e64af3e",
+    "sources.json": "1ae1adcc36d345a339ad6847367f58c0d8aa6f8acb24a8a8fe3f787781f7356d",
+    "release-1852.json": "dffe11cd3e0015c69772b8208926c2ba110f5af0116edd77daadb575ae7d8bc3",
+    "pilot.py": "e97e806e59e9af350db79c516ee6977c6a998dd420ce82acb1539768561aa95b",
+    "observe.h": "d020672f78261a2fab01e9abfd711f312f952c29c38516a792e9960b4c6ba8a8",
+    "summary.py": "ce840157d69921bbd80174167f00f08f09e5b6cb8ff3586a6bf6bbd68c58a3cd"
+  }
+}
