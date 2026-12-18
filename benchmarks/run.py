@@ -12,6 +12,7 @@ import sys
 import time
 
 MATRIX = Path(__file__).resolve().parents[1] / "docs/benchmark/0.1853/matrix.json"
+ZDT_MODES = ("best_set", "pareto_set", "maximin", "fronts", "nsga2_190", "nsga2")
 
 
 def digest(data):
@@ -47,7 +48,7 @@ def arguments():
     parser.add_argument("--crossover", choices=["doublepoints", "singlepoints"], default="doublepoints")
     parser.add_argument("--mutation", choices=["singlepoint", "multipoint"], default="singlepoint")
     parser.add_argument("--survival", choices=["parents_die", "one_parent_survives",
-                                               "best_set", "pareto_set"])
+                                               *ZDT_MODES])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     matrix = json.loads(MATRIX.read_bytes())
@@ -60,9 +61,9 @@ def arguments():
     algorithms = ("ga", "de", "pso") if args.real else ("ga",)
     if args.zdt:
         algorithms = ("moga",)
-        if args.survival not in ("best_set", "pareto_set") or args.stop != "fixed":
+        if args.survival not in ZDT_MODES or args.stop != "fixed":
             parser.error("ZDT requires set survival and fixed cost")
-    elif args.survival in ("best_set", "pareto_set"):
+    elif args.survival in ZDT_MODES:
         parser.error("set survival requires ZDT")
     if (task.get("group") not in ("binary", "real", "zdt") or args.algorithm not in algorithms or
             args.prng not in (matrix["default_rng"], task.get("optional_rng"))):
@@ -209,6 +210,12 @@ def main():
             sha, parts = indicators.reference(args.task)
             settings["moga"] = dict(settings["ga"], survival=args.survival,
                                     ranking="negative_sum", reference_version=1, reference_sha256=sha)
+            if args.survival not in ("best_set", "pareto_set"):
+                pairs = 45 if args.survival == "nsga2" else 90
+                settings["moga"].update(offspring=2*pairs+10, crossover=["blend", 0.5, pairs/100],
+                                        survivor_limit=100, experimental=True)
+                if args.survival.startswith("nsga2"):
+                    settings["moga"]["selection"] = "rank_crowding_tournament"
         config = dict(task=args.task, version=1, algorithm=args.algorithm,
                       dimension=args.dimension, population=100, representation="double",
                       bounds=args.bounds, direction="minimize", targets=[] if args.zdt else [1e-2, 1e-4, 1e-6],

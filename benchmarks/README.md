@@ -8,7 +8,7 @@ runs one worker and writes [suite](../docs/benchmark-suite.md) artifacts.
 
 ```sh
 cmake -S . -B build/bench -DGAUL_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness
+cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness benchmark_survival
 ctest --test-dir build/bench -R benchmark_ --output-on-failure
 python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --task onemax --algorithm ga --dimension 64 --budget 100000 \
@@ -145,6 +145,13 @@ The [ZDT pilot](../docs/benchmark-zdt-0.1853.md) explains the reference
 files, indicators and resource stops. A growing Pareto set can reach
 the live population cap before 100000 calls. Run both modes separately
 at 10000 for a matched comparison. A resource stop exits with code 1.
+
+The [bounded study](../docs/benchmark-zdt-bounded-0.1853.md) adds four
+experimental `--survival` choices. All keep 100 survivors. Use `maximin`
+for a capped first front or `fronts` for rank and crowding with scalar
+parent selection. Use `nsga2_190` or `nsga2` for crowded tournaments with
+190 or 100 offspring respectively. These policies are private to the
+benchmark. The original matrix and library defaults remain unchanged.
 
 ## Reading the result
 

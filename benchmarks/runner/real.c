@@ -8,6 +8,7 @@
 #include "real.h"
 #include "../continuous/tasks.h"
 #include "../multi/zdt.h"
+#include "../multi/survival.h"
 
 enum { COUNT = 100, DIM = ZDT_DIM, LIVE_LIMIT = 10000 };
 typedef struct {
@@ -20,6 +21,8 @@ typedef struct {
   int zdt, last_size;
   double (*last)[DIM];
   ga_elitism_type survival;
+  policy mode;
+  candidate parents[COUNT];
 } run;
 
 static int done(const run *r)
@@ -159,10 +162,34 @@ static boolean score_real(population *pop, entity *item)
   return isfinite(item->fitness);
 }
 
+static int truncate_pool(run *r, population *pop, int generation)
+{
+  candidate pool[POOL_LIMIT];
+  int i, n = 0, expected = r->mode == NSGA100 ? 200 : POOL_LIMIT;
+  if (pop->size != (generation ? expected : COUNT)) return 0;
+  for (i = 0; i < pop->size; ++i) {
+    entity *e = pop->entity_iarray[i];
+    pool[i].x = -e->fitvector[0];
+    pool[i].y = -e->fitvector[1];
+  }
+  if (!bounded_select(pool, pop->size, COUNT, r->mode)) return 0;
+  /* Deleting from the tail preserves the order of the retained parents. */
+  for (i = 0; i < pop->size; ++i)
+    if (pool[i].keep) r->parents[n++] = pool[i];
+  for (i = pop->size - 1; i >= 0; --i)
+    if (!pool[i].keep) ga_entity_dereference_by_rank(pop, i);
+  /* After initialization let GAUL rank the whole union before this hook. */
+  return n == COUNT && ga_population_set_stablesize(pop, expected);
+}
+
 static boolean generation_real(int g, population *pop)
 {
   run *r = ga_population_get_data(pop);
   if (r->partial || r->failure) return FALSE;
+  if (r->mode && !truncate_pool(r, pop, g)) {
+    r->failure = "invalid_pool";
+    return FALSE;
+  }
   if (r->zdt) {
     int i;
     /* Preserve the last completed population if the next batch is cut short. */
@@ -187,13 +214,34 @@ static boolean limit(population *pop, int children)
   return r->failure != NULL;
 }
 
+static int tournament(population *pop, int exclude)
+{
+  run *r = ga_population_get_data(pop);
+  int a, b;
+  do a = random_int(pop->orig_size); while (a == exclude);
+  b = random_int(pop->orig_size);
+  return b != exclude && crowded_better(r->parents+b, r->parents+a) ? b : a;
+}
+
 static boolean one(population *pop, entity **a)
 {
+  run *r = ga_population_get_data(pop);
+  if (r->mode == NSGA190 || r->mode == NSGA100) {
+    *a = pop->entity_iarray[tournament(pop, -1)];
+    return ++pop->select_state > 10 || limit(pop, 1);
+  }
   return ga_select_one_bestof2(pop, a) || limit(pop, 1);
 }
 
 static boolean two(population *pop, entity **a, entity **b)
 {
+  run *r = ga_population_get_data(pop);
+  if (r->mode == NSGA190 || r->mode == NSGA100) {
+    int first = tournament(pop, -1);
+    *a = pop->entity_iarray[first];
+    *b = pop->entity_iarray[tournament(pop, first)];
+    return ++pop->select_state > (r->mode == NSGA100 ? 45 : 90) || limit(pop, 2);
+  }
   return ga_select_two_bestof2(pop, a, b) || limit(pop, 2);
 }
 
@@ -288,7 +336,14 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
     if (early) return EXIT_FAILURE;
     if (!strcmp(algorithm, "best_set")) r.survival = GA_ELITISM_BEST_SET_SURVIVE;
     else if (!strcmp(algorithm, "pareto_set")) r.survival = GA_ELITISM_PARETO_SET_SURVIVE;
-    else return EXIT_FAILURE;
+    else {
+      r.survival = GA_ELITISM_PARENTS_SURVIVE;
+      if (!strcmp(algorithm, "maximin")) r.mode = MAXIMIN;
+      else if (!strcmp(algorithm, "fronts")) r.mode = FRONTS;
+      else if (!strcmp(algorithm, "nsga2_190")) r.mode = NSGA190;
+      else if (!strcmp(algorithm, "nsga2")) r.mode = NSGA100;
+      else return EXIT_FAILURE;
+    }
     r.zdt = name[3] - '0';
     r.task.n = n;
     r.task.hi = 1;

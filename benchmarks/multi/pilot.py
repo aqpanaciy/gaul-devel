@@ -48,15 +48,28 @@ if __name__ == "__main__":
     parser.add_argument("worker", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--bounded", action="store_true",
+                        help="replay completed controls and compare four capped policies")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     grid = list(product(("zdt1", "zdt2", "zdt3"), range(185200, 185210),
                         (10000, 100000), ("best_set", "pareto_set")))
+    if args.bounded:
+        grid = [row for row in grid if row[2:] != (100000, "pareto_set")]
+        grid.extend(product(("zdt1", "zdt2", "zdt3"), range(185200, 185210),
+                            (100000,), ("maximin", "fronts", "nsga2_190", "nsga2")))
     (args.out / "grid.json").write_text(json.dumps(grid), encoding="utf-8")
     initial, prefix = {}, {}
     runs, summaries = [], []
     with ThreadPoolExecutor(args.jobs) as pool:
         for row, metrics, folder in pool.map(trial, grid):
+            if args.bounded:
+                if row["status"] != "budget" or row["calls"] != row["budget"]:
+                    raise ValueError(f"incomplete trial {folder}")
+                if row["mode"] != "pareto_set":
+                    peak = 200 if row["mode"] == "nsga2" else 290
+                    if row["max_population"] != 100 or int(row["peak_size"]) != peak:
+                        raise ValueError(f"population bound {folder}")
             seed = row["seed"]
             if initial.setdefault(seed, row["initial"]) != row["initial"]:
                 raise ValueError(f"unpaired trial {folder}")

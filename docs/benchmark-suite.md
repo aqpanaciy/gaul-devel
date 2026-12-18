@@ -126,6 +126,8 @@ on unique nondominated raw points without per-run rescaling.
 
 See the [ZDT pilot](benchmark-zdt-0.1853.md) for frozen v1 references,
 matched-budget results, resource stops and survivor growth.
+The [bounded selection study](benchmark-zdt-bounded-0.1853.md) compares
+maximum minimum distance and NSGA-II on the same inputs.
 
 ## Run contract
 

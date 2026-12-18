@@ -119,6 +119,26 @@ class Runner(unittest.TestCase):
                     self.assertEqual(config["survival"], mode)
             self.assertEqual(len(initial), 1)
 
+    def test_bounded(self):
+        with tempfile.TemporaryDirectory() as root:
+            initial = set()
+            for mode in ("maximin", "fronts", "nsga2_190", "nsga2"):
+                out = Path(root) / mode
+                result = self.invoke(out, "zdt3", mode, 1001)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                run, = rows(out / "runs.csv")
+                trace = rows(out / "trace.csv")
+                initial.update(r["population_sha256"] for r in trace if r["event"] == "initial")
+                batch = 100 if mode == "nsga2" else 190
+                self.assertEqual(int(run["peak_size"]), 100 + batch)
+                self.assertEqual(run["calls"], "1001")
+                self.assertEqual(int(run["survivor_calls"]), 100 + (901 // batch) * batch)
+                self.assertEqual([int(r["calls"]) for r in trace if r["event"] == "generation"],
+                                 list(range(100, 1002, batch)))
+                self.assertTrue(all(r["size"] == "100" for r in trace if r["event"] == "generation"))
+                self.assertEqual(run["status"], "budget")
+            self.assertEqual(len(initial), 1)
+
     def test_prefix_and_invalid(self):
         with tempfile.TemporaryDirectory() as root:
             for n in (0, 1, 99, 100):
