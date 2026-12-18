@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "tasks.h"
+#include "../multi/zdt.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -20,6 +21,16 @@ int main(void)
   int i, j, k;
   real_task t;
   double x[20];
+  double z[ZDT_DIM] = {0.25};
+  CHECK(close_value(zdt_second(1, z), 0.5));
+  CHECK(close_value(zdt_second(2, z), 0.9375));
+  CHECK(close_value(zdt_second(3, z), 0.25));
+  z[0] = 0;
+  for (i = 1; i <= 3; ++i) CHECK(zdt_second(i, z) == 1);
+  for (i = 1; i < ZDT_DIM; ++i) z[i] = 1;
+  for (i = 1; i <= 3; ++i) CHECK(zdt_second(i, z) == 10);
+  z[0] = 0.25;
+  CHECK(close_value(zdt_second(3, z), 10*(1-sqrt(0.025))-0.25));
   CHECK(!real_init(&t, "unknown", 2));
   for (i = 0; i < 4; ++i) {
     CHECK(!real_init(&t, names[i], 3));

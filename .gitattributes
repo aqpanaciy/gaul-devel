@@ -3,3 +3,4 @@ tests/benchmark/** text eol=lf
 docs/benchmark/0.1852/** text eol=lf
 docs/benchmark/0.1852-0/** text eol=lf
 docs/benchmark/0.1853/** text eol=lf
+docs/benchmark/0.1853/**/*.gz binary

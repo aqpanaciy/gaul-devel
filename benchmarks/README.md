@@ -129,6 +129,23 @@ comparisons. The [original pilot](../docs/benchmark-real-0.1853.md)
 documents the legacy crossover and local solver costs. Rebuild the worker
 and library together when changing revisions.
 
+## Two-objective trials
+
+Use `--algorithm moga --dimension 30` with `zdt1`, `zdt2` or `zdt3`.
+Choose `--survival best_set` (default) or `--survival pareto_set`.
+Only the built-in generator and fixed budgets are supported. Example
+
+```sh
+python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
+  --task zdt3 --algorithm moga --dimension 30 --survival pareto_set \
+  --budget 10000 --seed 185300 --out build/trials/zdt3-pareto
+```
+
+The [ZDT pilot](../docs/benchmark-zdt-0.1853.md) explains the reference
+files, indicators and resource stops. A growing Pareto set can reach
+the live population cap before 100000 calls. Run both modes separately
+at 10000 for a matched comparison. A resource stop exits with code 1.
+
 ## Reading the result
 
 Choose a new output directory for each attempt, including retries.
@@ -150,10 +167,14 @@ analysis. An interrupted directory without the inventory is incomplete.
 - summary.csv and report.md describe one attempt. Invalid trials retain
   diagnostic evidence and contribute no performance estimates. Multiple
   seeds and statistical aggregation belong to the analysis stage.
+- For ZDT, front.csv retains unique points and multiplicities at checkpoints.
+  summary.csv reports both the archive and the last completed survivor
+  front. A partial batch changes only the archive. Scalar fields stay empty.
 - SHA256SUMS covers every other file. Preserve stderr.txt and events.tmp
-  when present. A multiobjective front file is outside these single-objective profiles.
+  when present. Linux reads worker VmHWM from procfs when available.
 
-For a replay choose a fresh directory and compare trace.csv byte for byte.
+For a replay choose a fresh directory and compare trace.csv byte for byte
+after excluding observed peak_bytes for ZDT. Also compare front.csv.
 Time and memory are observations. On seed 185310 with 64 bits and 100000
 calls the first hits were 2584 (builtin) and 2811 (mt19937) on GCC Linux,
 MinGW-w64 x64 and MSVC x86/x64. These are replay checks for one instance.

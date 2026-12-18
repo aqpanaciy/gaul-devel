@@ -124,6 +124,9 @@ on unique nondominated raw points without per-run rescaling.
   zero denominators. Test duplicates, shifted and incomplete sets, exact
   reference sets (GD=IGD=0) and overlapping rectangles.
 
+See the [ZDT pilot](benchmark-zdt-0.1853.md) for frozen v1 references,
+matched-budget results, resource stops and survivor growth.
+
 ## Run contract
 
 Use one process per sequential trial and a private output directory.

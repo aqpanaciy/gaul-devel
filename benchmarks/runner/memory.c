@@ -4,6 +4,9 @@
 #include <psapi.h>
 #else
 #include <sys/resource.h>
+#ifdef __linux__
+#include <stdio.h>
+#endif
 #endif
 
 double peak_bytes(void)
@@ -14,6 +17,22 @@ double peak_bytes(void)
   return (double)counters.PeakWorkingSetSize;
 #else
   struct rusage usage;
+#ifdef __linux__
+  /* ru_maxrss may include the Python launcher's footprint before exec.
+   * VmHWM describes the current process image. Fall back without procfs. */
+  FILE *status = fopen("/proc/self/status", "r");
+  if (status) {
+    char line[256];
+    unsigned long kb;
+    while (fgets(line, sizeof line, status)) {
+      if (sscanf(line, "VmHWM: %lu kB", &kb) == 1) {
+        fclose(status);
+        return kb * 1024.0;
+      }
+    }
+    fclose(status);
+  }
+#endif
   if (getrusage(RUSAGE_SELF, &usage)) return -1;
 #ifdef __APPLE__
   return (double)usage.ru_maxrss;

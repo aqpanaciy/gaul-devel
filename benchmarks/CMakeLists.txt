@@ -65,6 +65,8 @@ if(BUILD_TESTING)
     set_target_properties(benchmark_cost PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
   endif()
   add_test(NAME benchmark_real COMMAND benchmark_real)
+  add_test(NAME benchmark_zdt COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/multi/test_zdt.py" "$<TARGET_FILE:gaul_benchmark>")
   add_test(NAME benchmark_cost COMMAND benchmark_cost)
   set_tests_properties(benchmark_cost PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
   benchmark_worker(benchmark_audit)

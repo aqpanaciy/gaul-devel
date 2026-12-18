@@ -7,8 +7,9 @@
 #include <string.h>
 #include "real.h"
 #include "../continuous/tasks.h"
+#include "../multi/zdt.h"
 
-enum { COUNT = 100, DIM = 20 };
+enum { COUNT = 100, DIM = ZDT_DIM, LIVE_LIMIT = 10000 };
 typedef struct {
   real_task task;
   unsigned budget, calls, hit[3];
@@ -16,6 +17,9 @@ typedef struct {
   int early, peak, partial;
   const char *failure;
   double best, champion[DIM], positions[COUNT][DIM];
+  int zdt, last_size;
+  double (*last)[DIM];
+  ga_elitism_type survival;
 } run;
 
 static int done(const run *r)
@@ -66,6 +70,16 @@ static double measure(run *r, const double *x, int live, int swarm)
   if (swarm || r->calls < COUNT)
     memcpy(r->positions[r->calls % COUNT], x, r->task.n * sizeof(double));
   ++r->calls;
+  if (r->zdt) {
+    double second = zdt_second(r->zdt, x);
+    if (!isfinite(second)) {
+      r->failure = "nonfinite";
+      return NAN;
+    }
+    printf("point %.17g %.17g\n", x[0], second);
+    if (r->calls == COUNT) snapshot(r, "initial", NULL);
+    return second;
+  }
   value = real_value(&r->task, x, r->task.n);
   if (!isfinite(value)) {
     r->failure = "nonfinite";
@@ -135,6 +149,12 @@ static boolean score_real(population *pop, entity *item)
   }
   repairs = real_clip(&r->task, x);
   if (repairs > 0) r->repairs += repairs;
+  if (r->zdt) {
+    item->fitvector[0] = -x[0];
+    item->fitvector[1] = -measure(r, x, pop->size, 0);
+    item->fitness = item->fitvector[0] + item->fitvector[1];
+    return isfinite(item->fitness);
+  }
   item->fitness = -measure(r, x, pop->size, 0);
   return isfinite(item->fitness);
 }
@@ -143,8 +163,38 @@ static boolean generation_real(int g, population *pop)
 {
   run *r = ga_population_get_data(pop);
   if (r->partial || r->failure) return FALSE;
-  event(r, "generation", g);
+  if (r->zdt) {
+    int i;
+    /* Preserve the last completed population if the next batch is cut short. */
+    r->last_size = pop->size;
+    printf("survivors %d %u %.0f", g, r->calls, peak_bytes());
+    for (i = 0; i < pop->size; ++i) {
+      entity *e = pop->entity_iarray[i];
+      memcpy(r->last[i], e->chromosome[0], sizeof r->last[i]);
+      printf(" %.17g %.17g", -e->fitvector[0], -e->fitvector[1]);
+    }
+    putchar('\n');
+  } else event(r, "generation", g);
   return !done(r);
+}
+
+/* GAUL creates all offspring before evaluation. Limit allocation at selection. */
+static boolean limit(population *pop, int children)
+{
+  run *r = ga_population_get_data(pop);
+  if (pop->size + children > LIVE_LIMIT) r->failure = "resource";
+  if (pop->size > r->peak) r->peak = pop->size;
+  return r->failure != NULL;
+}
+
+static boolean one(population *pop, entity **a)
+{
+  return ga_select_one_bestof2(pop, a) || limit(pop, 1);
+}
+
+static boolean two(population *pop, entity **a, entity **b)
+{
+  return ga_select_two_bestof2(pop, a, b) || limit(pop, 2);
 }
 
 static void evolve(run *r, int de, unsigned seed, double weight, double cr)
@@ -157,14 +207,31 @@ static void evolve(run *r, int de, unsigned seed, double weight, double cr)
         score_real, seed_real, NULL, ga_select_one_bestof2, ga_select_two_bestof2,
         drift, blend, NULL, r);
     if (!pop) exit(EXIT_FAILURE);
-    ga_population_set_parameters(pop, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE, 0.9, 0.1, 0);
+    if (r->zdt) {
+      r->last = malloc(LIVE_LIMIT * sizeof *r->last);
+      if (!r->last) exit(EXIT_FAILURE);
+      ga_population_set_fitness_dimensions(pop, 2);
+      pop->select_one = one;
+      pop->select_two = two;
+    }
+    ga_population_set_parameters(pop, GA_SCHEME_DARWIN,
+        r->zdt ? r->survival : GA_ELITISM_PARENTS_DIE, 0.9, 0.1, 0);
     if (de) {
       ga_population_set_differentialevolution_parameters(pop, GA_DE_STRATEGY_RAND,
           GA_DE_CROSSOVER_BINOMIAL, 1, weight, weight, cr);
       ga_differentialevolution(pop, INT_MAX);
     } else ga_evolution(pop, INT_MAX);
     if (!done(r)) r->failure = "extinction";
-    snapshot(r, r->partial || r->failure ? "partial" : "final",
+    if (r->zdt) {
+      int i;
+      printf("population final %u", r->calls);
+      for (i = 0; i < r->last_size; ++i) {
+        putchar(' ');
+        vector(r, r->last[i]);
+      }
+      putchar('\n');
+      free(r->last);
+    } else snapshot(r, r->partial || r->failure ? "partial" : "final",
              r->calls < COUNT ? NULL : pop);
     ga_extinction(pop);
   }
@@ -217,11 +284,19 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
                unsigned seed, int early, double weight, double cr)
 {
   run r = {0};
-  if (!real_init(&r.task, name, n)) return EXIT_FAILURE;
+  if (n == ZDT_DIM && (!strcmp(name, "zdt1") || !strcmp(name, "zdt2") || !strcmp(name, "zdt3"))) {
+    if (early) return EXIT_FAILURE;
+    if (!strcmp(algorithm, "best_set")) r.survival = GA_ELITISM_BEST_SET_SURVIVE;
+    else if (!strcmp(algorithm, "pareto_set")) r.survival = GA_ELITISM_PARETO_SET_SURVIVE;
+    else return EXIT_FAILURE;
+    r.zdt = name[3] - '0';
+    r.task.n = n;
+    r.task.hi = 1;
+  } else if (!real_init(&r.task, name, n)) return EXIT_FAILURE;
   r.budget = budget;
   r.early = early;
   if (!strcmp(algorithm, "pso")) swarm(&r, seed);
-  else if (!strcmp(algorithm, "ga") || !strcmp(algorithm, "de"))
+  else if (r.zdt || !strcmp(algorithm, "ga") || !strcmp(algorithm, "de"))
     evolve(&r, !strcmp(algorithm, "de"), seed, weight, cr);
   else return EXIT_FAILURE;
   if (peak_bytes() > 1073741824.0) r.failure = "resource";

@@ -46,15 +46,25 @@ def arguments():
     parser.add_argument("--stop", choices=["fixed", "target"], default="fixed")
     parser.add_argument("--crossover", choices=["doublepoints", "singlepoints"], default="doublepoints")
     parser.add_argument("--mutation", choices=["singlepoint", "multipoint"], default="singlepoint")
-    parser.add_argument("--survival", choices=["parents_die", "one_parent_survives"], default="parents_die")
+    parser.add_argument("--survival", choices=["parents_die", "one_parent_survives",
+                                               "best_set", "pareto_set"])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     matrix = json.loads(MATRIX.read_bytes())
     task = matrix["tasks"].get(args.task, {})
     args.real = task.get("group") == "real"
+    args.zdt = task.get("group") == "zdt"
+    if args.survival is None:
+        args.survival = "best_set" if args.zdt else "parents_die"
     args.bounds = task.get("bounds")
     algorithms = ("ga", "de", "pso") if args.real else ("ga",)
-    if (task.get("group") not in ("binary", "real") or args.algorithm not in algorithms or
+    if args.zdt:
+        algorithms = ("moga",)
+        if args.survival not in ("best_set", "pareto_set") or args.stop != "fixed":
+            parser.error("ZDT requires set survival and fixed cost")
+    elif args.survival in ("best_set", "pareto_set"):
+        parser.error("set survival requires ZDT")
+    if (task.get("group") not in ("binary", "real", "zdt") or args.algorithm not in algorithms or
             args.prng not in (matrix["default_rng"], task.get("optional_rng"))):
         parser.error(f"unsupported combination: {args.task}/{args.algorithm}/{args.prng}")
     if args.algorithm != "de" and (args.de_f is not None or args.de_cr is not None):
@@ -65,8 +75,8 @@ def arguments():
         parser.error("expected finite DE parameters with 0 <= F <= 2 and 0 <= CR <= 1")
     if args.dimension not in task["sizes"]:
         parser.error(f"unsupported {args.task} dimension")
-    if args.task != "trap5" and (args.crossover, args.mutation, args.survival) != (
-            "doublepoints", "singlepoint", "parents_die"):
+    if args.task != "trap5" and ((args.crossover, args.mutation) != (
+            "doublepoints", "singlepoint") or (not args.zdt and args.survival != "parents_die")):
         parser.error("alternative operators require trap5")
     return args
 
@@ -185,7 +195,7 @@ def main():
     worker = args.worker.resolve(strict=True)
     revision, compiler, build, flags, library = Path(str(worker) + ".build").read_text(
         encoding="utf-8").splitlines()
-    if args.real:
+    if args.real or args.zdt:
         settings = {
             "ga": dict(selection="bestof2", crossover=["blend", 0.5, 0.9],
                        mutation=["gaussian_one_axis", 0.1, 0.1], survival="parents_die"),
@@ -194,9 +204,14 @@ def main():
             "pso": dict(profile="classic", inertia=0.7298, cognitive=1.49618,
                         social=1.49618, velocity_limit=0.2, restart="none"),
         }
+        if args.zdt:
+            from multi import indicators, collect as multi
+            sha, parts = indicators.reference(args.task)
+            settings["moga"] = dict(settings["ga"], survival=args.survival,
+                                    ranking="negative_sum", reference_version=1, reference_sha256=sha)
         config = dict(task=args.task, version=1, algorithm=args.algorithm,
                       dimension=args.dimension, population=100, representation="double",
-                      bounds=args.bounds, direction="minimize", targets=[1e-2, 1e-4, 1e-6],
+                      bounds=args.bounds, direction="minimize", targets=[] if args.zdt else [1e-2, 1e-4, 1e-6],
                       repair="clamp" if args.algorithm == "pso" else "clip",
                       prng=args.prng, stop=args.stop, budget=args.budget,
                       gradient=None, **settings[args.algorithm])
@@ -213,7 +228,9 @@ def main():
                seed=args.seed, replicate=0)
     command = [str(worker), str(args.dimension), str(args.budget), str(args.seed),
                args.prng, args.stop, args.task]
-    if args.real:
+    if args.zdt:
+        command.append(args.survival)
+    elif args.real:
         command.append(args.algorithm)
         if args.algorithm == "de":
             command.extend([str(args.de_f), str(args.de_cr)])
@@ -229,6 +246,9 @@ def main():
                     cli_sha256=file_hash(Path(__file__)), command=[sys.executable, *sys.argv], worker=command,
                     limits=dict(resident_bytes=2**30, individuals=10000),
                     timing="worker process including startup and event output")
+    if args.zdt:
+        manifest["analysis"] = {Path(m.__file__).name: file_hash(Path(m.__file__))
+                                for m in (indicators, multi)}
     out.mkdir(parents=True, exist_ok=False)
     write_json(out / "manifest.json", manifest)
     with (out / "events.tmp").open("wb") as events, (out / "stderr.txt").open("wb") as log:
@@ -238,7 +258,10 @@ def main():
         elapsed = time.perf_counter() - start
     if not (out / "stderr.txt").stat().st_size:
         (out / "stderr.txt").unlink()
-    valid = collect(args, key, elapsed, result.returncode)
+    if args.zdt:
+        valid = multi.collect(args, key, elapsed, result.returncode, sha, parts)
+    else:
+        valid = collect(args, key, elapsed, result.returncode)
     sums = "".join(f"{file_hash(p)}  {p.name}\n" for p in sorted(out.iterdir()))
     (out / "SHA256SUMS").write_bytes(sums.encode())
     return 0 if valid else 1
