@@ -207,6 +207,10 @@ alone do not establish pairing.
 
 ## Profiles for 0.1853
 
+The [CI and portability guide](benchmark-portability-0.1853.md)
+records profile triggers, control provenance, exact binary comparisons
+and task-specific tolerances for independent score checks.
+
 | Profile | Trigger and design | Time goal |
 | --- | --- | --- |
 | Smoke | Every push and PR. All eleven small fixtures, schema and budget checks, one seed 185300, B=1000 | 1 minute |

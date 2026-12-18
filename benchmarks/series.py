@@ -45,6 +45,14 @@ def name(key):
     return "-".join(map(str, key))
 
 
+def trial(worker, key, budget, folder):
+    task, n, method, seed = key
+    options = (["moga", "--survival", method] if task.startswith("zdt") else [method])
+    return subprocess.run([sys.executable, "-B", str(CLI), "--worker", str(worker),
+                           "--task", task, "--dimension", str(n), "--algorithm", *options,
+                           "--seed", str(seed), "--budget", str(budget), "--out", str(folder)])
+
+
 def execute(worker, out, profile):
     grid = plan(profile)
     out.mkdir(parents=True, exist_ok=False)
@@ -52,21 +60,16 @@ def execute(worker, out, profile):
     with (out/"elapsed.csv").open("x", encoding="ascii", newline="") as log:
         log.write("trial,seconds,exit\n")
         for index, key in enumerate(schedule(grid), 1):
-            task, n, method, seed = key
-            options = (["moga", "--survival", method] if task.startswith("zdt") else [method])
             folder = out/name(key)
             start = time.perf_counter()
-            result = subprocess.run([sys.executable, "-B", str(CLI), "--worker", str(worker),
-                                     "--task", task, "--dimension", str(n), "--algorithm", *options,
-                                     "--seed", str(seed), "--budget", str(grid["budget"]),
-                                     "--out", str(folder)])
+            result = trial(worker, key, grid["budget"], folder)
             elapsed = time.perf_counter() - start
             if result.returncode not in (0, 1) or not (folder/"SHA256SUMS").is_file():
                 raise RuntimeError(folder)
             log.write(f"{folder.name},{elapsed:.17g},{result.returncode}\n")
             log.flush()
             if index % len(grid["cells"]) == 0:
-                print(seed, index, flush=True)
+                print(key[-1], index, flush=True)
 
 
 if __name__ == "__main__":

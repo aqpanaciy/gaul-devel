@@ -39,8 +39,15 @@ the job's reports artifact and inspect `reports/benchmarks.xml` for the
 suite results. All required tests must run and pass. The CLI smoke
 cases cover the minimum sizes of all 11 tasks with seed 185300 and
 1000 evaluations. The suite also checks replay, numerical edge cases,
-selection and budget accounting. CI does not compare runner speeds or
-launch the full research matrices.
+selection and budget accounting. Check the smoke evidence in
+`build/reports/benchmark-smoke.json` inside the reports artifact.
+CI does not compare runner speeds.
+
+The [Benchmark Suite workflow](../.github/workflows/benchmarks.yml)
+accepts Smoke, Regression and Research on manual dispatch. Release
+candidates require Regression and an independent Windows binary replay.
+See the [portability guide](../docs/benchmark-portability-0.1853.md)
+for control data, failure rules and tolerance choices.
 
 ## Series and offline statistics
 
@@ -53,10 +60,11 @@ stage requires a fresh destination.
 python3 -B benchmarks/series.py build/bench/benchmarks/gaul_benchmark build/raw --profile smoke
 python3 -B benchmarks/compact.py build/raw build/input
 python3 -B benchmarks/report.py build/input build/report
+python3 -B benchmarks/portability.py check build/raw build/input build/portability.json
 ```
 
 Only the first command calls GAUL. To replay the archived pilot with
-Python alone, run the last command with
+Python alone, run the report.py command with
 `docs/benchmark/0.1853/statistics/input` as its input. Preserve the raw
 directory for trace audits. The compact records retain final indicators
 and trial checksums but omit individual genomes and front members.

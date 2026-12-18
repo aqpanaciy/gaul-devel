@@ -1,0 +1,91 @@
+name: Benchmark Suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Sequential benchmark profile
+        type: choice
+        options: [smoke, regression, research]
+        default: regression
+        required: true
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  series:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.profile == 'research' && 300 || 45 }}
+    env:
+      PROFILE: ${{ inputs.profile }}
+      CC: gcc
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build the Release worker
+        run: |
+          cmake -S . -B build/bench -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_BENCHMARKS=ON -DGAUL_BENCHMARK_REVISION="$GITHUB_SHA"
+          cmake --build build/bench --target gaul_benchmark benchmark_real --parallel 4
+          ctest --test-dir build/bench -R '^benchmark_real$' --no-tests=error --output-on-failure
+      - name: Execute the frozen matrix
+        run: python -B benchmarks/series.py build/bench/benchmarks/gaul_benchmark build/raw --profile "$PROFILE"
+      - name: Verify the series and generate statistics
+        run: |
+          python -B benchmarks/compact.py build/raw build/input
+          python -B benchmarks/report.py build/input build/output
+          python -B benchmarks/portability.py check build/raw build/input build/portability.json
+      - name: Preserve raw trials including partial evidence
+        if: always() && hashFiles('build/raw/plan.json') != ''
+        run: |
+          cd build
+          tar -czf trials.tar.gz raw
+          sha256sum trials.tar.gz > trials.tar.gz.sha256
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: benchmark-${{ inputs.profile }}-gcc
+          path: |
+            build/input/
+            build/output/
+            build/portability.json
+            build/trials.tar.gz
+            build/trials.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+  binary-replay:
+    if: inputs.profile == 'regression'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install verified MinGW-w64 toolchain
+        run: python ci/setup_mingw.py
+      - name: Build the Windows worker
+        run: |
+          cmake -S . -B build/bench -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAUL_BUILD_BENCHMARKS=ON
+          cmake --build build/bench --target gaul_benchmark --parallel 4
+      - name: Check integer traces against the Linux control
+        run: python -B benchmarks/portability.py binary build/bench/gaul_benchmark.exe build/replay
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: benchmark-regression-mingw
+          path: build/replay/
+          if-no-files-found: error

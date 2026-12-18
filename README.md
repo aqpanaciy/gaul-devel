@@ -71,6 +71,12 @@ GitHub Actions runs on branch pushes and pull requests.
 | Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
 | Linux x86_64 GCC | Autotools | Regeneration, build, regressions, OneMax and both PSO examples |
 
+The [Benchmark Suite](https://github.com/aqpanaciy/gaul-devel/actions/workflows/benchmarks.yml)
+runs Smoke in the CMake Release and sanitizer jobs. Release candidates
+also require Regression with a Windows replay of the Linux integer traces.
+Research is available on manual dispatch. See the
+[profile and portability guide](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-portability-0.1853.md).
+
 All 50 examples build. The default CMake configuration runs 41 on
 Windows and 45 on Linux. Four require MPI and forked island evolution
 is unfinished. Four more require POSIX threads or fork on Windows.

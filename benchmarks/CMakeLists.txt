@@ -86,5 +86,6 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/test_runner.py"
     "$<TARGET_FILE:gaul_benchmark>" "$<TARGET_FILE:benchmark_audit>")
   add_test(NAME benchmark_statistics COMMAND Python3::Interpreter -B
-    "${CMAKE_CURRENT_SOURCE_DIR}/test_statistics.py" "$<TARGET_FILE:gaul_benchmark>")
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_statistics.py" "$<TARGET_FILE:gaul_benchmark>"
+    "${PROJECT_BINARY_DIR}/reports/benchmark-smoke.json")
 endif()

@@ -8,7 +8,9 @@ import sys
 from unittest.mock import patch
 
 from compact import compact, inventory, load, validate
+from portability import audit, audit_real, check_status, exact, references
 from report import compare, distribution, paired, report, success, summarize
+from run import write_json
 from series import execute, plan, schedule
 
 WORKER = Path(sys.argv[1])
@@ -78,6 +80,38 @@ class Evidence(unittest.TestCase):
         compact(cls.raw, cls.saved)
         cls.meta, cls.data = load(cls.saved)
 
+    def test_portability(self):
+        result = audit(self.raw, self.meta, self.data)
+        self.assertEqual(len(result["exact_traces"]), 4)
+        self.assertEqual(len(result["checked_scores"]), 4)
+        self.assertFalse(result["resource_stops"])
+        if len(sys.argv) > 2:
+            dest = Path(sys.argv[2])
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            write_json(dest, result)
+
+    def test_gates(self):
+        label = "onemax-32-ga-185300"
+        ref = references(self.meta["plan"])[label]
+        with self.assertRaisesRegex(ValueError, "trace mismatch"):
+            exact(self.raw/label, ref, dict(ref, trace_sha256="0"*64))
+        bad = self.root/"incorrect.csv"
+        bad.write_bytes(b"genome,best,calls,event\n1 2,5.00001,1,improvement\n")
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            audit_real(bad, "sphere", 2)
+        key = ("zdt1", 30, "pareto_set", 185310)
+        stop = dict(status="resource", peak_size="10000", peak_bytes="5000000", worker_exit="0",
+                    calls="55746", survivor_calls="55746", budget="100000")
+        check_status(stop, key, "regression")
+        check_status(dict(stop, peak_size="9999"), key, "regression")
+        for r, k, profile in [(stop, key, "smoke"), (dict(stop, peak_size="9998"), key, "research"),
+                              (dict(stop, survivor_calls="100"), key, "regression"),
+                              (dict(stop, peak_bytes=str(2**30+1)), key, "regression"),
+                              (dict(stop, status="invalid"), key, "regression"),
+                              (stop, ("zdt1", 30, "nsga2", 185310), "regression")]:
+            with self.assertRaisesRegex(ValueError, "unexpected stop"):
+                check_status(r, k, profile)
+
     def test_replay(self):
         with patch("subprocess.run", side_effect=AssertionError("unexpected worker")):
             for dest in ("first", "second"):
@@ -122,6 +156,8 @@ class Evidence(unittest.TestCase):
         path.write_bytes(old+b" ")
         with self.assertRaisesRegex(ValueError, "checksum"):
             compact(self.raw, self.root/"corrupt")
+        with self.assertRaisesRegex(ValueError, "modified source"):
+            audit(self.raw, self.meta, self.data)
         for key in ("source", "schema", "seed_sha256", "configuration_sha256"):
             manifest = json.loads(old)
             manifest[key] = "wrong"
