@@ -8,7 +8,7 @@ runs one worker and writes [suite](../docs/benchmark-suite.md) artifacts.
 
 ```sh
 cmake -S . -B build/bench -DGAUL_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness benchmark_survival
+cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness benchmark_survival benchmark_front_cost
 ctest --test-dir build/bench -R benchmark_ --output-on-failure
 python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --task onemax --algorithm ga --dimension 64 --budget 100000 \
@@ -176,6 +176,11 @@ interval heap for Maximin truncation. Run timed.py alone, then run
 time_quality.py and time_report.py on its output. The private timing
 worker uses binary traces. Ordinary CLI trials keep their original
 selection algorithm, CSV schema and evaluation budgets.
+
+The [scaling study](../docs/benchmark-zdt-scaling-0.1853.md) varies
+population size, first-front size and evaluation cost. Run scaling.py
+and benchmark_front_cost serially before computing quality and summaries
+with scale_quality.py and scale_report.py.
 
 ## Reading the result
 

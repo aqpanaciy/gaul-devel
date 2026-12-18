@@ -16,9 +16,8 @@
 #endif
 
 enum { COUNT = 100, DIM = ZDT_DIM, LIVE_LIMIT = 10000 };
-/* Private same-host binary trace. Each complete batch has 100 new
- * objective pairs, 100 survivor pairs and two cumulative times. */
-enum { FRAME = 4*COUNT+2 };
+/* Private same-host trace: offspring and survivor pairs, cumulative
+ * times and, for scaling trials, first front size and mutant count. */
 typedef struct {
   real_task task;
   unsigned budget, calls, hit[3];
@@ -32,10 +31,12 @@ typedef struct {
   policy mode;
   int pairs, mutants;
   unsigned long long crossed, mutated;
-  candidate parents[COUNT];
-  int timing;
+  candidate parents[POOL_LIMIT/2];
+  int timing, target, stride, scale, phase, first_front;
+  unsigned extra_cost;
+  volatile double work;
   double start, selection, elapsed;
-  double (*frames)[FRAME];
+  double *frames;
 } run;
 
 static int done(const run *r)
@@ -88,12 +89,18 @@ static double measure(run *r, const double *x, int live, int swarm)
   ++r->calls;
   if (r->zdt) {
     double second = zdt_second(r->zdt, x);
+    if (r->extra_cost) {
+      unsigned j;
+      double work = x[0];
+      for (j = 0; j < r->extra_cost; ++j) work = sin(work+0.25);
+      r->work = work;
+    }
     if (!isfinite(second)) {
       r->failure = "nonfinite";
       return NAN;
     }
     if (r->timing) {
-      double *p = r->frames[(r->calls-1)/COUNT] + 2*((r->calls-1)%COUNT);
+      double *p = r->frames + (r->calls-1)/r->target*r->stride + 2*((r->calls-1)%r->target);
       p[0] = x[0];
       p[1] = second;
       return second;
@@ -187,10 +194,15 @@ static boolean score_real(population *pop, entity *item)
 static int truncate_pool(run *r, population *pop, int generation)
 {
   candidate pool[POOL_LIMIT];
-  int i, n = 0, expected = COUNT + 2*r->pairs + r->mutants;
-  if (r->crossed != (unsigned long long)generation * 2 * r->pairs ||
-      r->mutated != (unsigned long long)generation * r->mutants) return 0;
-  if (pop->size != (generation ? expected : COUNT)) return 0;
+  int i, n = 0, expected = r->target + 2*r->pairs + r->mutants;
+  if (r->scale) {
+    int total = generation*r->target;
+    int correction = r->target == 250 && generation%2 ? r->phase : 0;
+    if (r->mutated != (unsigned)(total/10+correction) ||
+        r->crossed+r->mutated != (unsigned)total) return 0;
+  } else if (r->crossed != (unsigned long long)generation * 2 * r->pairs ||
+             r->mutated != (unsigned long long)generation * r->mutants) return 0;
+  if (pop->size != (generation ? expected : r->target)) return 0;
   for (i = 0; i < pop->size; ++i) {
     entity *e = pop->entity_iarray[i];
     pool[i].x = -e->fitvector[0];
@@ -198,18 +210,21 @@ static int truncate_pool(run *r, population *pop, int generation)
   }
   if (r->timing) {
     double begin = monotonic_seconds();
-    int ok = r->timing == 2 ? interval_select(pool, pop->size, COUNT, r->mode)
-                            : bounded_select(pool, pop->size, COUNT, r->mode);
+    int ok = r->timing == 2 ? interval_select(pool, pop->size, r->target, r->mode)
+                            : bounded_select(pool, pop->size, r->target, r->mode);
     r->selection += monotonic_seconds() - begin;
     if (!ok) return 0;
   } else if (!bounded_select(pool, pop->size, COUNT, r->mode)) return 0;
   /* Deleting from the tail preserves the order of the retained parents. */
-  for (i = 0; i < pop->size; ++i)
+  r->first_front = 0;
+  for (i = 0; i < pop->size; ++i) {
+    if (!pool[i].rank) ++r->first_front;
     if (pool[i].keep) r->parents[n++] = pool[i];
+  }
   for (i = pop->size - 1; i >= 0; --i)
     if (!pool[i].keep) ga_entity_dereference_by_rank(pop, i);
   /* After initialization let GAUL rank the whole union before this hook. */
-  return n == COUNT && ga_population_set_stablesize(pop, expected);
+  return n == r->target && ga_population_set_stablesize(pop, expected);
 }
 
 static boolean generation_real(int g, population *pop)
@@ -221,14 +236,27 @@ static boolean generation_real(int g, population *pop)
     return FALSE;
   }
   if (r->timing) {
-    double *frame = r->frames[g];
+    double *frame = r->frames + g*r->stride;
     int i;
-    for (i = 0; i < COUNT; ++i) {
-      frame[2*COUNT+2*i] = r->parents[i].x;
-      frame[2*COUNT+2*i+1] = r->parents[i].y;
+    for (i = 0; i < r->target; ++i) {
+      frame[2*r->target+2*i] = r->parents[i].x;
+      frame[2*r->target+2*i+1] = r->parents[i].y;
     }
-    frame[FRAME-2] = r->elapsed = monotonic_seconds() - r->start;
-    frame[FRAME-1] = r->selection;
+    frame[4*r->target] = r->elapsed = monotonic_seconds() - r->start;
+    frame[4*r->target+1] = r->selection;
+    if (r->scale) {
+      frame[4*r->target+2] = r->first_front;
+      frame[4*r->target+3] = (double)r->mutated;
+      /* Pair crossover produces two children. Balance 24 and 26 mutants
+       * over consecutive batches, reversing the starting phase by seed. */
+      if (r->target == 250) {
+        r->mutants = 25 + (g%2 ? -r->phase : r->phase);
+        r->pairs = (250-r->mutants)/2;
+        pop->mutation_ratio = r->mutants/250.0;
+        pop->crossover_ratio = r->pairs/250.0;
+      }
+      return !done(r);
+    }
     return !done(r) && (r->elapsed <= 0.150 || r->calls < 100000);
   }
   if (r->zdt) {
@@ -293,7 +321,7 @@ static void evolve(run *r, int de, unsigned seed, double weight, double cr)
   if (r->timing) r->start = monotonic_seconds();
   else builtin_snapshot(0);
   if (r->budget) {
-    pop = ga_genesis_double(COUNT, 1, r->task.n, generation_real, NULL, NULL, NULL,
+    pop = ga_genesis_double(r->target, 1, r->task.n, generation_real, NULL, NULL, NULL,
         score_real, seed_real, NULL, ga_select_one_bestof2, ga_select_two_bestof2,
         drift, blend, NULL, r);
     if (!pop) exit(EXIT_FAILURE);
@@ -308,14 +336,15 @@ static void evolve(run *r, int de, unsigned seed, double weight, double cr)
     }
     ga_population_set_parameters(pop, GA_SCHEME_DARWIN,
         r->zdt ? r->survival : GA_ELITISM_PARENTS_DIE,
-        r->mode ? r->pairs/(double)COUNT : 0.9, r->mode ? r->mutants/(double)COUNT : 0.1, 0);
+        r->mode ? r->pairs/(double)r->target : 0.9, r->mode ? r->mutants/(double)r->target : 0.1, 0);
     if (de) {
       ga_population_set_differentialevolution_parameters(pop, GA_DE_STRATEGY_RAND,
           GA_DE_CROSSOVER_BINOMIAL, 1, weight, weight, cr);
       ga_differentialevolution(pop, INT_MAX);
     } else ga_evolution(pop, INT_MAX);
     if (r->timing) {
-      if (r->elapsed <= 0.150 || r->calls < 100000) r->failure = "timing_limit";
+      if (r->scale ? r->calls != r->budget : (r->elapsed <= 0.150 || r->calls < 100000))
+        r->failure = "timing_limit";
       ga_extinction(pop);
       return;
     }
@@ -379,7 +408,8 @@ static void swarm(run *r, unsigned seed)
 }
 
 int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
-               unsigned seed, int early, double weight, double cr, int timing)
+               unsigned seed, int early, double weight, double cr, int timing,
+               unsigned population_size, unsigned extra_cost)
 {
   run r = {0};
   if (n == ZDT_DIM && (!strcmp(name, "zdt1") || !strcmp(name, "zdt2") || !strcmp(name, "zdt3"))) {
@@ -412,11 +442,25 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
   } else if (!real_init(&r.task, name, n)) return EXIT_FAILURE;
   r.budget = budget;
   r.early = early;
+  r.target = COUNT;
   if (timing) {
-    if (!r.mode || 2*r.pairs+r.mutants != COUNT || budget != 500000 ||
+    if (!r.mode || 2*r.pairs+r.mutants != COUNT ||
         (timing == 2 && r.mode == NSGA2)) return EXIT_FAILURE;
+    if (population_size) {
+      if ((population_size != 100 && population_size != 250 &&
+           population_size != 500 && population_size != 1000) ||
+          (extra_cost != 0 && extra_cost != 256) || !budget ||
+          budget > 100000 || budget%population_size) return EXIT_FAILURE;
+      r.scale = 1;
+      r.target = (int)population_size;
+      r.phase = seed%2 ? 1 : -1;
+      r.mutants = r.target/10 + (r.target == 250 ? r.phase : 0);
+      r.pairs = (r.target-r.mutants)/2;
+      r.extra_cost = extra_cost;
+    } else if (budget != 500000) return EXIT_FAILURE;
     r.timing = timing;
-    r.frames = malloc((budget/COUNT) * sizeof *r.frames);
+    r.stride = 4*r.target + (r.scale ? 4 : 2);
+    r.frames = malloc((budget/r.target) * r.stride * sizeof *r.frames);
     if (!r.frames) return EXIT_FAILURE;
   }
   if (!strcmp(algorithm, "pso")) swarm(&r, seed);
@@ -426,12 +470,12 @@ int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
   if (peak_bytes() > 1073741824.0) r.failure = "resource";
   if (timing) {
     double rss = peak_bytes();
-    size_t frames = r.calls/COUNT;
+    size_t frames = r.calls/r.target;
 #ifdef _WIN32
     if (_setmode(_fileno(stdout), _O_BINARY) == -1) r.failure = "binary";
 #endif
     if (!r.failure && (fwrite(&rss, sizeof rss, 1, stdout) != 1 ||
-        fwrite(r.frames, sizeof *r.frames, frames, stdout) != frames || fflush(stdout)))
+        fwrite(r.frames, r.stride*sizeof *r.frames, frames, stdout) != frames || fflush(stdout)))
       r.failure = "output";
     free(r.frames);
     return r.failure ? EXIT_FAILURE : EXIT_SUCCESS;

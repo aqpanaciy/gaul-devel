@@ -103,7 +103,7 @@ int main(void)
   CHECK(p[0].keep && p[1].keep);
   p[0].x = NAN;
   CHECK(!bounded_select(p, 5, 2, FRONTS));
-  for (i = 1; i <= POOL_LIMIT; i += 17) {
+  for (i = 1; i <= 290; i += 17) {
     for (j = 0; j < i; ++j) {
       state = 1664525u*state + 1013904223u;
       p[j].x = (state >> 16) % 17;
@@ -125,5 +125,6 @@ int main(void)
   }
   for (i = 1; i <= 63; ++i) CHECK(same_selection(p, 63, i) == 0);
   CHECK(same_selection(p, POOL_LIMIT, 100) == 0);
+  CHECK(same_selection(p, POOL_LIMIT, 1000) == 0);
   return 0;
 }

@@ -132,6 +132,9 @@ The [hybrid study](benchmark-zdt-hybrid-0.1853.md) fixes the mutation
 share at 10% and uses an independent seed block for two batch sizes.
 See the [equal-time comparison](benchmark-zdt-time-0.1853.md) for
 20 and 150 ms deadlines and the cost of exact Maximin truncation.
+The [scaling study](benchmark-zdt-scaling-0.1853.md) compares 100 to
+1000 survivors at equal evaluation and generation counts and isolates
+the effects of first-front size and objective cost.
 
 ## Run contract
 

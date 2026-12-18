@@ -2,7 +2,7 @@
 #ifndef BENCHMARK_SURVIVAL_H
 #define BENCHMARK_SURVIVAL_H
 
-enum { POOL_LIMIT = 290 };
+enum { POOL_LIMIT = 2000 };
 typedef enum { NATIVE, MAXIMIN, FRONTS, NSGA2, HYBRID, HYBRID_RANK } policy;
 typedef struct {
   double x, y, crowding;

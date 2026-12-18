@@ -190,6 +190,13 @@ int main(int argc, char **argv)
   seed = number(argv[3]);
   mt = !strcmp(argv[4], "mt19937");
   t.stop_on_hit = !strcmp(argv[5], "target");
+  if (argc == 10 && !strcmp(argv[4], "builtin") &&
+      (!strcmp(argv[5], "scale_scan") || !strcmp(argv[5], "scale_heap"))) {
+    unsigned size = number(argv[8]), cost = number(argv[9]);
+    if (!size) return EXIT_FAILURE;
+    return real_trial(argv[6], argv[7], n, t.budget, seed, 0, 0, 0,
+                      !strcmp(argv[5], "scale_heap") ? 2 : 1, size, cost);
+  }
   if (argc == 8 || !strcmp(argv[7], "de")) {
     double weight = 0.8, cr = 0.9;
     if (argc == 10) {
@@ -200,7 +207,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[4], "builtin") || (!timing && !t.stop_on_hit && strcmp(argv[5], "fixed")) ||
         (timing && argc != 8))
       return EXIT_FAILURE;
-    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit, weight, cr, timing);
+    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit, weight, cr, timing, 0, 0);
   }
   t.task = binary_lookup(argv[6]);
   single = !strcmp(argv[7], "singlepoints");

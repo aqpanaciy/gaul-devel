@@ -24,6 +24,11 @@ $<TARGET_FILE:gaul>
 endfunction()
 
 benchmark_worker(gaul_benchmark)
+add_executable(benchmark_front_cost multi/front_cost.c multi/survival.c
+  continuous/rotation.c continuous/tasks.c)
+if(NOT WIN32)
+  target_link_libraries(benchmark_front_cost PRIVATE m)
+endif()
 foreach(worker adaptive robustness)
   gaul_program(benchmark_${worker} continuous/${worker}.c)
   target_sources(benchmark_${worker} PRIVATE continuous/tasks.c continuous/rotation.c
@@ -67,6 +72,8 @@ if(BUILD_TESTING)
   add_test(NAME benchmark_real COMMAND benchmark_real)
   add_executable(benchmark_survival multi/test_survival.c multi/survival.c)
   add_test(NAME benchmark_survival COMMAND benchmark_survival)
+  add_test(NAME benchmark_scaling COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/multi/test_scaling.py" "$<TARGET_FILE:gaul_benchmark>")
   add_test(NAME benchmark_timing COMMAND Python3::Interpreter -B
     "${CMAKE_CURRENT_SOURCE_DIR}/multi/test_timing.py" "$<TARGET_FILE:gaul_benchmark>")
   add_test(NAME benchmark_zdt COMMAND Python3::Interpreter -B
