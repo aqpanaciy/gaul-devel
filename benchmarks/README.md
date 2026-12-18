@@ -8,7 +8,7 @@ runs one worker and writes [suite](../docs/benchmark-suite.md) artifacts.
 
 ```sh
 cmake -S . -B build/bench -DGAUL_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost
+cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive
 ctest --test-dir build/bench -R benchmark_ --output-on-failure
 python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --task onemax --algorithm ga --dimension 64 --budget 100000 \
@@ -93,7 +93,10 @@ python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
 ```
 
 See the [F and CR study](../docs/de-parameters-0.1853.md) for the
-selection rule and independent validation.
+selection rule and independent validation. The separate
+[adaptive DE study](../docs/de-adaptive-0.1853.md) benchmarks jDE, JADE
+and SHADE using benchmark_adaptive and checks its fixed configurations
+against gaul_benchmark.
 
 All three minimize raw cost. The first call reaching absolute error at
 most 1e-6 defines first_hit and the optional target stop. runs.csv also

@@ -13,7 +13,8 @@ describes the binary and real profiles and their artifacts. See the
 [real pilot and local solver costs](benchmark-real-0.1853.md). Use the
 [corrected binomial DE baseline](de-binomial-0.1853.md) for current runs. The
 [DE parameter study](de-parameters-0.1853.md) uses separate tuning and
-validation seeds.
+validation seeds. The [adaptive DE study](de-adaptive-0.1853.md) compares
+three parameter controllers on fresh seeds and isolates donor effects.
 
 ## Four questions
 

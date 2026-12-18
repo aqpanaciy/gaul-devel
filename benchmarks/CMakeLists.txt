@@ -24,7 +24,17 @@ $<TARGET_FILE:gaul>
 endfunction()
 
 benchmark_worker(gaul_benchmark)
+gaul_program(benchmark_adaptive continuous/adaptive.c)
+target_sources(benchmark_adaptive PRIVATE continuous/tasks.c)
+if(WIN32)
+  set_target_properties(benchmark_adaptive PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+else()
+  target_link_libraries(benchmark_adaptive PRIVATE m)
+endif()
 if(BUILD_TESTING)
+  add_test(NAME benchmark_adaptive COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/continuous/adaptive.py"
+    "$<TARGET_FILE:benchmark_adaptive>" "$<TARGET_FILE:gaul_benchmark>" --smoke)
   add_executable(benchmark_binary binary/test_tasks.c binary/tasks.c)
   add_test(NAME benchmark_binary COMMAND benchmark_binary)
   add_executable(benchmark_real continuous/test_tasks.c continuous/tasks.c)
