@@ -8,7 +8,7 @@ runs one worker and writes [suite](../docs/benchmark-suite.md) artifacts.
 
 ```sh
 cmake -S . -B build/bench -DGAUL_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary
+cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost
 ctest --test-dir build/bench -R benchmark_ --output-on-failure
 python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --task onemax --algorithm ga --dimension 64 --budget 100000 \
@@ -66,6 +66,35 @@ is no population or score. Resource checks sample peak resident memory
 every 100 evaluations and at exit, and population size before scoring.
 These are in-process checks, without an OS memory reservation.
 
+## Continuous adapters
+
+Select `sphere`, `rosenbrock`, `rastrigin` or `ackley`, dimension 2, 5,
+10 or 20 and algorithm `ga`, `de` or `pso`. Use the built-in generator.
+Binary operator overrides are unavailable for these tasks.
+
+```sh
+python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
+  --task rosenbrock --algorithm pso --dimension 10 --seed 185310 \
+  --budget 100000 --out build/trials/rosenbrock-pso-10
+```
+
+All three minimize raw cost. The first call reaching absolute error at
+most 1e-6 defines first_hit and the optional target stop. runs.csv also
+reports hit_1e_2, hit_1e_4 and hit_1e_6. The summary describes the strict
+target. Repairs count clipped coordinates for GA and DE. The PSO API
+exposes neither its clamp count nor its private stream snapshot. Those
+measurements are unavailable. A missing value does not imply zero.
+
+Continuous genomes use space-separated coordinates. For the population
+digest each member uses comma-separated %.17g coordinates, with spaces
+between members. Initial points appear in evaluation order. The PSO
+adapter tracks positions in particle order. Diversity is the root mean
+square pairwise coordinate distance scaled by domain width. Compare
+complete populations at matched checkpoints when interpreting diversity.
+
+See the [real pilot](../docs/benchmark-real-0.1853.md) for operator
+settings, the legacy DE crossover limitation and local solver costs.
+
 ## Reading the result
 
 Choose a new output directory for each attempt, including retries.
@@ -76,18 +105,19 @@ analysis. An interrupted directory without the inventory is incomplete.
   build and hashes. The seed digest covers the decimal value and LF.
   The configuration digest covers sorted Python JSON with default spacing.
 - runs.csv contains the run key, objective calls, first hit, incumbent,
-  final population size, normalized mean pairwise Hamming distance, peak
+  final population size, diversity (normalized mean pairwise Hamming
+  distance for binary genomes), peak
   resources and exit status. Elapsed seconds include process startup and
   event output. The CLI forces one OpenMP thread.
 - trace.csv records improvements, checkpoints, completed generations and
-  termination. Population hashes cover rank-ordered ASCII bit strings
+  termination. Binary population hashes cover rank-ordered ASCII bit strings
   separated by one space. Stream hashes cover raw GAUL snapshots.
   The built-in format is native. Compare identical representations only.
 - summary.csv and report.md describe one attempt. Invalid trials retain
   diagnostic evidence and contribute no performance estimates. Multiple
   seeds and statistical aggregation belong to the analysis stage.
 - SHA256SUMS covers every other file. Preserve stderr.txt and events.tmp
-  when present. A multiobjective front file is outside the binary profiles.
+  when present. A multiobjective front file is outside these single-objective profiles.
 
 For a replay choose a fresh directory and compare trace.csv byte for byte.
 Time and memory are observations. On seed 185310 with 64 bits and 100000

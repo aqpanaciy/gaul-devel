@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -161,6 +162,61 @@ class Trial(unittest.TestCase):
                       ("--task", "royalroad8", "--mutation", "multipoint"),
                       ("--task", "trap5", "--dimension", "30", "--prng", "mt19937")]:
             self.assertFalse(self.invoke("bad", 10, *flags, fail=True).exists())
+
+    def test_real_profiles(self):
+        for task, lo, hi in [("sphere", -5.12, 5.12), ("rosenbrock", -5, 10),
+                             ("ackley", -32.768, 32.768), ("rastrigin", -5.12, 5.12)]:
+            initial = set()
+            for alg in ("ga", "de", "pso"):
+                args = ["--task", task, "--algorithm", alg, "--dimension", "5"]
+                out = self.invoke(task + alg, 1000, *args)
+                run, trace = self.check_run(out)
+                self.assertEqual(run["calls"], "1000")
+                self.assertEqual(run["objective"], task + "-v1")
+                initial.add(next(r["population_sha256"] for r in trace if r["event"] == "initial"))
+                self.assertTrue(run["repairs"] == "" if alg == "pso" else int(run["repairs"]) > 0)
+                previous = math.inf
+                for row in trace:
+                    if not row["genome"]:
+                        continue
+                    x = list(map(float, row["genome"].split()))
+                    self.assertEqual(len(x), 5)
+                    self.assertTrue(all(lo <= a <= hi for a in x))
+                    squared = sum(a*a for a in x)
+                    waves = sum(math.cos(2*math.pi*a) for a in x)
+                    value = {
+                        "sphere": squared,
+                        "rosenbrock": sum(100*(b-a*a)**2 + (1-a)**2 for a, b in zip(x, x[1:])),
+                        "ackley": 20 + math.e - 20*math.exp(-0.2*math.sqrt(squared/5))
+                                  - math.exp(waves/5),
+                        "rastrigin": 50 + squared - 10*waves,
+                    }[task]
+                    best = float(row["best"])
+                    self.assertTrue(math.isclose(best, value, abs_tol=1e-12, rel_tol=1e-12))
+                    self.assertLessEqual(best, previous)
+                    previous = best
+                self.assertEqual(previous, float(run["error"]))
+            self.assertEqual(len(initial), 1)
+            self.assertNotIn("", initial)
+
+    def test_real_budgets(self):
+        for alg in ("ga", "de", "pso"):
+            args = ["--task", "sphere", "--algorithm", alg, "--dimension", "2"]
+            for budget in (0, 7, 101):
+                run, trace = self.check_run(self.invoke(alg + str(budget), budget, *args))
+                self.assertEqual(int(run["calls"]), budget)
+                self.assertEqual(bool(run["best"]), budget > 0)
+                self.assertEqual(sum(r["event"] == "generation" for r in trace), int(budget >= 100))
+            run, trace = self.check_run(self.invoke(alg + "fixed", 20000, *args))
+            for limit, field in [(1e-2, "hit_1e_2"), (1e-4, "hit_1e_4"), (1e-6, "hit_1e_6")]:
+                first = next(r for r in trace if r["best"] and abs(float(r["best"])) <= limit)
+                self.assertEqual(first["calls"], run[field])
+            early, _ = self.check_run(self.invoke(alg + "early", 20000, *args, "--stop", "target"))
+            self.assertEqual(early["calls"], run["hit_1e_6"])
+            self.assertEqual(early["status"], "target")
+            self.assertEqual(run["calls"], "20000")
+        for flags in [("--dimension", "3"), ("--algorithm", "sa"), ("--prng", "mt19937")]:
+            self.assertFalse(self.invoke("bad", 10, *args, *flags, fail=True).exists())
 
     def test_invalid_and_overwrite(self):
         for flag, value in [("--dimension", "33"), ("--budget", "-1"),

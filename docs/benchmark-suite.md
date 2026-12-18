@@ -8,8 +8,9 @@ belongs to 0.1853. The pilot measures historical examples under their own rules.
 
 See the [0.1853 handoff](benchmark-handoff-0.1853.md) for the frozen pilot
 matrices, replay results and exclusions. The [runner guide](../benchmarks/README.md)
-describes the four binary profiles and their artifacts. See the
-[binary replay and Trap-5 pilot](benchmark-binary-0.1853.md).
+describes the binary and real profiles and their artifacts. See the
+[binary replay and Trap-5 pilot](benchmark-binary-0.1853.md) and the
+[real pilot and local solver costs](benchmark-real-0.1853.md).
 
 ## Four questions
 

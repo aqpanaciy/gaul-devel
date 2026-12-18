@@ -3,6 +3,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -48,7 +49,10 @@ def arguments():
     args = parser.parse_args()
     matrix = json.loads(MATRIX.read_bytes())
     task = matrix["tasks"].get(args.task, {})
-    if (task.get("group") != "binary" or args.algorithm != "ga" or
+    args.real = task.get("group") == "real"
+    args.bounds = task.get("bounds")
+    algorithms = ("ga", "de", "pso") if args.real else ("ga",)
+    if (task.get("group") not in ("binary", "real") or args.algorithm not in algorithms or
             args.prng not in (matrix["default_rng"], task.get("optional_rng"))):
         parser.error(f"unsupported combination: {args.task}/{args.algorithm}/{args.prng}")
     if args.dimension not in task["sizes"]:
@@ -75,6 +79,7 @@ def collect(args, key, elapsed, code):
     out = args.out
     calls = hit = 0
     best = genome = generation = peak = rss = size = diversity = None
+    loose = medium = repairs = None
     status = "worker"
     streams = []
     with (out / "events.tmp").open(encoding="ascii") as events, (
@@ -94,7 +99,9 @@ def collect(args, key, elapsed, code):
                                  None, streams[-1]])
             elif fields[0] == "event":
                 _, event, count, batch, value, genome = fields
-                calls, best = int(count), int(value)
+                calls = int(count)
+                best = float(value) if args.real else int(value)
+                genome = genome.replace(",", " ")
                 if event == "generation":
                     generation = int(batch)
                 writer.writerow([*key.values(), event, calls, generation, best, genome,
@@ -104,18 +111,29 @@ def collect(args, key, elapsed, code):
                 members = fields[3:]
                 size = len(members)
                 diversity = None
-                if size > 1:
+                if args.real and size > 1:
+                    width = args.bounds[1] - args.bounds[0]
+                    axes = zip(*(map(float, member.split(",")) for member in members))
+                    # Pairwise squared distances from the centered sum of squares.
+                    squared = 0.0
+                    for axis in axes:
+                        mean = math.fsum(axis) / size
+                        squared += math.fsum(((x - mean) / width)**2 for x in axis)
+                    diversity = math.sqrt(2 * squared / ((size - 1) * args.dimension))
+                elif size > 1:
                     ones = [column.count("1") for column in zip(*members)]
                     diversity = (2 * sum(k * (size - k) for k in ones)
                                  / (size * (size - 1) * args.dimension))
                 writer.writerow([*key.values(), fields[1], calls, generation, best, genome,
                                  digest(" ".join(members).encode()), None])
+            elif fields[0] == "targets":
+                loose, medium, repairs = map(int, fields[1:])
             elif fields[0] == "end":
                 calls, hit, peak, rss = map(int, fields[1:5])
                 status = fields[5]
             else:
                 raise ValueError("unexpected worker output")
-        if code or len(streams) != 2:
+        if code or len(streams) != (0 if args.algorithm == "pso" else 2):
             status = "worker"
         if (calls > args.budget or hit > calls or
                 (status == "budget" and calls != args.budget) or
@@ -123,22 +141,26 @@ def collect(args, key, elapsed, code):
             status = "invalid"
         writer.writerow([*key.values(), status, calls, generation, best, genome, None, None])
     valid = status in ("budget", "target")
-    error = args.dimension - best if best is not None else None
+    error = None if best is None else abs(best) if args.real else args.dimension - best
+    extra = {}
+    if args.real:
+        extra = dict(hit_1e_2=loose or None, hit_1e_4=medium or None, hit_1e_6=hit or None,
+                     repairs=repairs if args.algorithm != "pso" else None)
     write_row(out / "runs.csv", dict(key, objective=f"{args.task}-v1", budget=args.budget,
               calls=calls, gradients=0, status=status, first_hit=hit or None,
               best=best, error=error, seconds=elapsed, size=size, diversity=diversity,
-              peak_size=peak, peak_bytes=rss, failure=None if valid else status, worker_exit=code))
+              peak_size=peak, peak_bytes=rss, failure=None if valid else status, worker_exit=code, **extra))
     # A one-trial Wilson interval has one endpoint at zero or one.
     bound = 1 / (1 + 1.959964 ** 2)
     write_row(out / "summary.csv", dict(key, total=1, valid=int(valid), invalid=int(not valid),
-              target=args.dimension, hits=int(valid and bool(hit)),
+              target=1e-6 if args.real else args.dimension, hits=int(valid and bool(hit)),
               rate=int(bool(hit)) if valid else None,
               low95=(bound if hit else 0) if valid else None,
               high95=(1 if hit else 1 - bound) if valid else None,
               ert=hit if valid and hit else None, calls_median=calls if valid else None,
               error_median=error if valid else None, seconds_median=elapsed if valid else None,
               diversity_median=diversity if valid else None))
-    report = (f"# {key['configuration']}\n\nSeed {args.seed}, {args.dimension} bits. "
+    report = (f"# {key['configuration']}\n\nSeed {args.seed}, dimension {args.dimension}. "
               f"Stopped with {status} after {calls} of {args.budget} calls. "
               f"First hit {hit or 'unavailable'}. Worker elapsed time {elapsed:.6f} s.\n\n"
               "One trial. Compare matching instances and stopping policies only. "
@@ -155,18 +177,39 @@ def main():
     worker = args.worker.resolve(strict=True)
     revision, compiler, build, flags, library = Path(str(worker) + ".build").read_text(
         encoding="utf-8").splitlines()
-    config = dict(task=args.task, version=1, algorithm=args.algorithm, dimension=args.dimension,
-                  population=100, representation="bitstring", selection="bestof2",
-                  crossover=[args.crossover, 0.9], mutation=[args.mutation, 0.1],
-                  survival=args.survival, prng=args.prng, stop=args.stop,
-                  repair=None, gradient=None, budget=args.budget)
-    if args.mutation == "multipoint":
-        config["allele_mutation_probability"] = 1 / args.dimension
+    if args.real:
+        settings = {
+            "ga": dict(selection="bestof2", crossover=["blend", 0.5, 0.9],
+                       mutation=["gaussian_one_axis", 0.1, 0.1], survival="parents_die"),
+            "de": dict(strategy="gaul-0.1852-rand/1/bin", weight=0.8,
+                       requested_crossover_probability=0.9,
+                       crossover_rule="forced start, coin flips from start through n-2"),
+            "pso": dict(profile="classic", inertia=0.7298, cognitive=1.49618,
+                        social=1.49618, velocity_limit=0.2, restart="none"),
+        }
+        config = dict(task=args.task, version=1, algorithm=args.algorithm,
+                      dimension=args.dimension, population=100, representation="double",
+                      bounds=args.bounds, direction="minimize", targets=[1e-2, 1e-4, 1e-6],
+                      repair="clamp" if args.algorithm == "pso" else "clip",
+                      prng=args.prng, stop=args.stop, budget=args.budget,
+                      gradient=None, **settings[args.algorithm])
+    else:
+        config = dict(task=args.task, version=1, algorithm=args.algorithm, dimension=args.dimension,
+                      population=100, representation="bitstring", selection="bestof2",
+                      crossover=[args.crossover, 0.9], mutation=[args.mutation, 0.1],
+                      survival=args.survival, prng=args.prng, stop=args.stop,
+                      repair=None, gradient=None, budget=args.budget)
+        if args.mutation == "multipoint":
+            config["allele_mutation_probability"] = 1 / args.dimension
     config_hash = digest(json.dumps(config, sort_keys=True).encode())
-    key = dict(configuration=f"{args.task}-ga-v1-" + config_hash, instance=args.dimension,
+    key = dict(configuration=f"{args.task}-{args.algorithm}-v1-" + config_hash, instance=args.dimension,
                seed=args.seed, replicate=0)
     command = [str(worker), str(args.dimension), str(args.budget), str(args.seed),
-               args.prng, args.stop, args.task, args.crossover, args.mutation, args.survival]
+               args.prng, args.stop, args.task]
+    if args.real:
+        command.append(args.algorithm)
+    else:
+        command.extend([args.crossover, args.mutation, args.survival])
     manifest = dict(schema="gaul-trial-v1", source=revision or None, configuration=config,
                     configuration_sha256=config_hash, matrix_sha256=file_hash(MATRIX),
                     seed=args.seed, seed_sha256=digest(f"{args.seed}\n".encode()),

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Private binary worker. The public CLI validates the matrix and owns the files. */
+/* Private trial worker. The public CLI validates the matrix and owns the files. */
 #include <gaul.h>
 #include "../binary/tasks.h"
 #include <limits.h>
@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-double peak_bytes(void);
+#include "real.h"
 
 enum { SIZE = 100, MAX_BITS = 256 };
 typedef struct {
@@ -150,6 +150,13 @@ static void stream(trial *t)
   if (t->rng) free(data);
 }
 
+void builtin_snapshot(unsigned calls)
+{
+  trial t = {0};
+  t.calls = calls;
+  stream(&t);
+}
+
 static unsigned number(const char *arg)
 {
   char *end;
@@ -168,12 +175,17 @@ int main(int argc, char **argv)
 #ifdef GAUL_BENCH_TEST
   random_state before, after;
 #endif
-  if (argc != 10) return EXIT_FAILURE;
+  if (argc != 10 && argc != 8) return EXIT_FAILURE;
   n = (int)number(argv[1]);
   t.budget = number(argv[2]);
   seed = number(argv[3]);
   mt = !strcmp(argv[4], "mt19937");
   t.stop_on_hit = !strcmp(argv[5], "target");
+  if (argc == 8) {
+    if (strcmp(argv[4], "builtin") || (!t.stop_on_hit && strcmp(argv[5], "fixed")))
+      return EXIT_FAILURE;
+    return real_trial(argv[6], argv[7], n, t.budget, seed, t.stop_on_hit);
+  }
   t.task = binary_lookup(argv[6]);
   single = !strcmp(argv[7], "singlepoints");
   multi = !strcmp(argv[8], "multipoint");

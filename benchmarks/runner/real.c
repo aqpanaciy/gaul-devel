@@ -1,0 +1,232 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+#include <gaul.h>
+#include <limits.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "real.h"
+#include "../continuous/tasks.h"
+
+enum { COUNT = 100, DIM = 20 };
+typedef struct {
+  real_task task;
+  unsigned budget, calls, hit[3];
+  unsigned long long repairs;
+  int early, peak, partial;
+  const char *failure;
+  double best, champion[DIM], positions[COUNT][DIM];
+} run;
+
+static int done(const run *r)
+{
+  return r->failure || r->calls >= r->budget || (r->early && r->hit[2]);
+}
+
+static void vector(const run *r, const double *x)
+{
+  int i;
+  for (i = 0; i < r->task.n; ++i) printf(i ? ",%.17g" : "%.17g", x[i]);
+}
+
+static void event(const run *r, const char *label, int g)
+{
+  printf("event %s %u %d %.17g ", label, r->calls, g, r->best);
+  vector(r, r->champion);
+  putchar('\n');
+}
+
+static void snapshot(const run *r, const char *label, population *pop)
+{
+  int i, size = pop ? pop->size : r->calls < COUNT ? (int)r->calls : COUNT;
+  printf("population %s %u", label, r->calls);
+  for (i = 0; i < size; ++i) {
+    putchar(' ');
+    vector(r, pop ? (double *)pop->entity_iarray[i]->chromosome[0] : r->positions[i]);
+  }
+  putchar('\n');
+}
+
+/* Store the initial points in call order before GAUL can rank them.
+ * For PSO the same buffer tracks the latest position of each particle. */
+static double measure(run *r, const double *x, int live, int swarm)
+{
+  static const double target[] = {1e-2, 1e-4, 1e-6};
+  double value;
+  int i;
+  if (done(r)) {
+    r->partial = 1;
+    return NAN;
+  }
+  if (live > r->peak) r->peak = live;
+  if (live > 10000 || (r->calls % COUNT == 0 && peak_bytes() > 1073741824.0)) {
+    r->failure = "resource";
+    return NAN;
+  }
+  if (swarm || r->calls < COUNT)
+    memcpy(r->positions[r->calls % COUNT], x, r->task.n * sizeof(double));
+  ++r->calls;
+  value = real_value(&r->task, x, r->task.n);
+  if (!isfinite(value)) {
+    r->failure = "nonfinite";
+    return NAN;
+  }
+  for (i = 0; i < 3; ++i)
+    if (!r->hit[i] && fabs(value) <= target[i]) r->hit[i] = r->calls;
+  if (r->calls == 1 || value < r->best) {
+    r->best = value;
+    memcpy(r->champion, x, r->task.n * sizeof(double));
+    event(r, "improvement", 0);
+  }
+  if (r->calls == 1 || r->calls == 100 || r->calls == 1000 ||
+      r->calls == 10000 || r->calls == r->budget)
+    event(r, "checkpoint", 0);
+  if (r->calls == COUNT) snapshot(r, "initial", NULL);
+  return value;
+}
+
+static double uniform(void)
+{
+  return random_rand() / 4294967296.0;
+}
+
+static boolean seed_real(population *pop, entity *item)
+{
+  run *r = ga_population_get_data(pop);
+  double lo = r->task.lo, hi = r->task.hi;
+  double *x = item->chromosome[0];
+  int i;
+  for (i = 0; i < r->task.n; ++i) {
+    double u = uniform();
+    x[i] = lo == -hi ? hi*(2*u-1) : lo+(hi-lo)*u;
+  }
+  return TRUE;
+}
+
+static void blend(population *pop, entity *a, entity *b, entity *c, entity *d)
+{
+  int i;
+  double *x = a->chromosome[0], *y = b->chromosome[0];
+  double *p = c->chromosome[0], *q = d->chromosome[0];
+  for (i = 0; i < pop->len_chromosomes; ++i) {
+    double u = 2*uniform()-0.5;
+    p[i] = x[i] + u*(y[i]-x[i]);
+    q[i] = y[i] + u*(x[i]-y[i]);
+  }
+}
+
+static void drift(population *pop, entity *parent, entity *child)
+{
+  run *r = ga_population_get_data(pop);
+  double *x = child->chromosome[0];
+  int i = random_int(r->task.n);
+  memcpy(x, parent->chromosome[0], r->task.n*sizeof(double));
+  x[i] += 0.1*(r->task.hi-r->task.lo)*random_unit_gaussian();
+}
+
+static boolean score_real(population *pop, entity *item)
+{
+  run *r = ga_population_get_data(pop);
+  double *x = item->chromosome[0];
+  int repairs;
+  if (done(r)) {
+    r->partial = 1;
+    return FALSE;
+  }
+  repairs = real_clip(&r->task, x);
+  if (repairs > 0) r->repairs += repairs;
+  item->fitness = -measure(r, x, pop->size, 0);
+  return isfinite(item->fitness);
+}
+
+static boolean generation_real(int g, population *pop)
+{
+  run *r = ga_population_get_data(pop);
+  if (r->partial || r->failure) return FALSE;
+  event(r, "generation", g);
+  return !done(r);
+}
+
+static void evolve(run *r, int de, unsigned seed)
+{
+  population *pop;
+  random_seed(seed);
+  builtin_snapshot(0);
+  if (r->budget) {
+    pop = ga_genesis_double(COUNT, 1, r->task.n, generation_real, NULL, NULL, NULL,
+        score_real, seed_real, NULL, ga_select_one_bestof2, ga_select_two_bestof2,
+        drift, blend, NULL, r);
+    if (!pop) exit(EXIT_FAILURE);
+    ga_population_set_parameters(pop, GA_SCHEME_DARWIN, GA_ELITISM_PARENTS_DIE, 0.9, 0.1, 0);
+    if (de) {
+      ga_population_set_differentialevolution_parameters(pop, GA_DE_STRATEGY_RAND,
+          GA_DE_CROSSOVER_BINOMIAL, 1, 0.8, 0.8, 0.9);
+      ga_differentialevolution(pop, INT_MAX);
+    } else ga_evolution(pop, INT_MAX);
+    if (!done(r)) r->failure = "extinction";
+    snapshot(r, r->partial || r->failure ? "partial" : "final",
+             r->calls < COUNT ? NULL : pop);
+    ga_extinction(pop);
+  }
+  builtin_snapshot(r->calls);
+}
+
+static double particle(const double *x, size_t n, void *data)
+{
+  run *r = data;
+  double value;
+  if (n != (size_t)r->task.n) return NAN;
+  value = measure(r, x, COUNT, 1);
+  if (!r->failure && r->calls % COUNT == 0)
+    event(r, "generation", (int)(r->calls / COUNT - 1));
+  return value;
+}
+
+static void swarm(run *r, unsigned seed)
+{
+  double lo[DIM], hi[DIM], best[DIM];
+  ga_pso_options opt;
+  ga_pso_context *ctx = NULL;
+  ga_pso_result result;
+  ga_pso_status status;
+  int i;
+  if (!r->budget) return;
+  for (i = 0; i < r->task.n; ++i) {
+    lo[i] = r->task.lo;
+    hi[i] = r->task.hi;
+  }
+  ga_pso_defaults(&opt, GA_PSO_CLASSIC);
+  opt.particles = COUNT;
+  opt.seed = seed;
+  opt.use_target = r->early;
+  opt.target = 1e-6;
+  if (ga_pso_create(&ctx, r->task.n, lo, hi, particle, r, &opt) != GA_PSO_OK) {
+    r->failure = "pso_create";
+    return;
+  }
+  status = ga_pso_run(ctx, r->budget);
+  if (!r->failure && ((status != GA_PSO_OK && status != GA_PSO_TARGET) ||
+      ga_pso_get_result(ctx, &result, best, DIM) != GA_PSO_OK ||
+      result.evaluations != r->calls || result.best_value != r->best ||
+      memcmp(best, r->champion, r->task.n*sizeof(double)))) r->failure = "pso_result";
+  snapshot(r, r->calls % COUNT ? "partial" : "final", NULL);
+  ga_pso_destroy(ctx);
+}
+
+int real_trial(const char *name, const char *algorithm, int n, unsigned budget,
+               unsigned seed, int early)
+{
+  run r = {0};
+  if (!real_init(&r.task, name, n)) return EXIT_FAILURE;
+  r.budget = budget;
+  r.early = early;
+  if (!strcmp(algorithm, "pso")) swarm(&r, seed);
+  else if (!strcmp(algorithm, "ga") || !strcmp(algorithm, "de"))
+    evolve(&r, !strcmp(algorithm, "de"), seed);
+  else return EXIT_FAILURE;
+  if (peak_bytes() > 1073741824.0) r.failure = "resource";
+  printf("targets %u %u %llu\n", r.hit[0], r.hit[1], r.repairs);
+  printf("end %u %u %d %.0f %s\n", r.calls, r.hit[2], r.peak, peak_bytes(),
+         r.failure ? r.failure : early && r.hit[2] ? "target" : "budget");
+  return fflush(stdout) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
