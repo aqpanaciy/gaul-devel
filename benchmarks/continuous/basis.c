@@ -7,7 +7,7 @@
 int covariance_frame(frame *axes, const double **points, int count, int n)
 {
   double mean[ROT_DIM] = {0}, a[ROT_DIM][ROT_DIM] = {{0}}, trace = 0;
-  int i, j, k, sweep;
+  int i, j, k;
   for (k = 0; k < count; ++k)
     for (i = 0; i < n; ++i) mean[i] += points[k][i];
   for (i = 0; i < n; ++i) mean[i] /= count;
@@ -25,6 +25,12 @@ int covariance_frame(frame *axes, const double **points, int count, int n)
       a[i][j] /= trace;
       a[j][i] = a[i][j];
     }
+  return diagonalize(axes, a, n);
+}
+
+int diagonalize(frame *axes, double a[][ROT_DIM], int n)
+{
+  int i, j, k, sweep;
   for (sweep = 0; sweep < 50; ++sweep) {
     int changed = 0;
     for (i = 0; i < n; ++i)

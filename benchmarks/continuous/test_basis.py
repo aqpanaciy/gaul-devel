@@ -4,11 +4,25 @@ import unittest
 
 from basis import METHODS, measure
 from rotation import matrix
+from recovery import measure as recover
 
 WORKER = sys.argv.pop(1)
 
 
 class BasisTest(unittest.TestCase):
+    def test_recovery(self):
+        for n in (10, 20):
+            starts = set()
+            for frame in ("directional", "hessian", "multi", "steps"):
+                with self.subTest(n=n, frame=frame):
+                    args = WORKER, ("rastrigin", n, 1, 185390, "jade", frame), matrix(n, 1)
+                    result = recover(*args)
+                    starts.add(result["initial"])
+                    self.assertEqual(result, recover(*args))
+                    if frame != "steps":
+                        self.assertGreater(result["score"], .95)
+            self.assertEqual(len(starts), 1)
+
     def test_replay(self):
         for method in METHODS:
             for frame, reset in (("axes", "none"), ("eigen", "box"), ("switch", "local"),

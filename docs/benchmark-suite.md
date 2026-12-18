@@ -19,6 +19,8 @@ See the [rotation study](de-rotation-0.1853.md) for paired JADE and
 SHADE measurements with wall-clock deadlines.
 The [basis study](de-basis-0.1853.md) tests covariance crossover,
 adaptive switching and restarts on coupled functions.
+The [recovery study](de-recovery-0.1853.md) measures axis alignment
+and charges all curvature probes to the optimizer's evaluation budget.
 
 ## Four questions
 

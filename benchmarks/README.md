@@ -102,6 +102,8 @@ for equal-time and equal-evaluation comparisons of JADE and SHADE.
 The [basis study](../docs/de-basis-0.1853.md) evaluates covariance
 crossover, adaptive frame selection and partial restarts at equal cost
 in objective calls.
+The [hidden basis study](../docs/de-recovery-0.1853.md) compares local
+curvature probes with accumulated successful steps at the same budget.
 
 All three minimize raw cost. The first call reaching absolute error at
 most 1e-6 defines first_hit and the optional target stop. runs.csv also

@@ -2,6 +2,40 @@
 #include <math.h>
 #include "basis.h"
 
+static double saddle(const double *x, void *count)
+{
+  ++*(int *)count;
+  return x[0]*x[0] + x[1]*x[1] - 4*x[0]*x[1];
+}
+
+static int recovery_test(void)
+{
+  const double anchor[] = {2, -3}, endpoint[] = {3, -2};
+  rotation reference = {0};
+  frame history = {0}, axes;
+  int mode;
+  reference.q[0][0] = reference.q[1][0] = sqrt(.5);
+  reference.q[0][1] = -sqrt(.5);
+  reference.q[1][1] = sqrt(.5);
+  for (mode = 0; mode <= 1; ++mode) {
+    frame matrix = {0};
+    int calls = 0;
+    curvature(&matrix, anchor, 2, .5, mode, saddle, &calls);
+    if (calls != (mode ? 7 : 9) || matrix.row[0][0] != .5 ||
+        matrix.row[1][1] != .5 || matrix.row[0][1] != -1 ||
+        matrix.row[1][0] != -1) return 7;
+    if (!estimate_frame(&axes, &matrix, 2) ||
+        !(fabs(alignment(&axes, &reference, 2)-1) < 1e-12)) return 8;
+  }
+  successful_step(&history, anchor, anchor, 2);
+  if (!estimate_frame(&axes, &history, 2) ||
+      !(fabs(alignment(&axes, &reference, 2)-.5) < 1e-12)) return 9;
+  successful_step(&history, anchor, endpoint, 2);
+  if (!estimate_frame(&axes, &history, 2) ||
+      !(fabs(alignment(&axes, &reference, 2)-1) < 1e-12)) return 10;
+  return 0;
+}
+
 int main(void)
 {
   /* Translated cloud with principal direction (1,1) and a null axis. */
@@ -34,5 +68,5 @@ int main(void)
   for (i = 0; i < 3; ++i)
     for (j = 0; j < 3; ++j)
       if (axes.row[i][j] != (i == j)) return 7;
-  return 0;
+  return recovery_test();
 }
