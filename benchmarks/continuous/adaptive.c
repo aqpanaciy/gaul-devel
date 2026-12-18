@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "tasks.h"
+#include "rotation.h"
 
 enum { N = 100, D = 20, H = 100, GENERATIONS = 999 };
 enum control { FIXED, JDE, JADE, SHADE };
@@ -121,9 +122,18 @@ static void mutate(member *child, const member *pop, int i, int n,
   }
 }
 
-static void trial(const profile *cfg, const real_task *task, unsigned seed)
+typedef struct {
+  int calls, hit;
+  double best, elapsed;
+} checkpoint;
+
+static void trial(const profile *cfg, const real_task *task, unsigned seed,
+                  const rotation *rot)
 {
   member pop[N] = {0}, next[N], archive[2*N];
+  member initial[N];
+  checkpoint results[3] = {0};
+  double start = rot ? monotonic_seconds() : 0;
   pair memory[H];
   int perm[N], order[N], slot = 0, size = 0, repairs = 0;
   int i, j, g, calls = 0, hit[3] = {0};
@@ -139,11 +149,12 @@ static void trial(const profile *cfg, const real_task *task, unsigned seed)
       double u = random_rand() / 4294967296.0;
       pop[i].x[j] = task->lo == -task->hi ? task->hi*(2*u-1) :
                    task->lo + (task->hi-task->lo)*u;
-      printf(j ? ",%.17g" : "%.17g", pop[i].x[j]);
+      if (!rot) printf(j ? ",%.17g" : "%.17g", pop[i].x[j]);
     }
-    putchar(i == N-1 ? '\n' : ' ');
+    if (!rot) putchar(i == N-1 ? '\n' : ' ');
   }
-  for (g = 0; g <= GENERATIONS; ++g) {
+  if (rot) memcpy(initial, pop, sizeof(pop));
+  for (g = 0; ; ++g) {
     int available = size, wins = 0;
     successes s = {0};
     double f = 0, cr = 0;
@@ -166,7 +177,8 @@ static void trial(const profile *cfg, const real_task *task, unsigned seed)
         if (count < 0) exit(EXIT_FAILURE);
         repairs += count;
       }
-      child.value = real_value(task, child.x, task->n);
+      child.value = rot ? rotated_value(rot, task, child.x) :
+                          real_value(task, child.x, task->n);
       if (!isfinite(child.value)) exit(EXIT_FAILURE);
       ++calls;
       if (child.value < best) best = child.value;
@@ -186,7 +198,33 @@ static void trial(const profile *cfg, const real_task *task, unsigned seed)
     }
     update(cfg->mode, memory, &slot, s);
     memcpy(pop, next, sizeof(pop));
-    if (g) printf("%d %.17g %.17g %.17g %d\n", calls, best, f/N, cr/N, wins);
+    if (rot) {
+      checkpoint point;
+      point.calls = calls;
+      point.hit = hit[2];
+      point.best = best;
+      point.elapsed = monotonic_seconds() - start;
+      if (point.elapsed <= .05) results[0] = point;
+      if (point.elapsed <= .10) results[1] = point;
+      if (g == GENERATIONS) results[2] = point;
+      if (g >= GENERATIONS && point.elapsed > .10) break;
+    } else {
+      if (g) printf("%d %.17g %.17g %.17g %d\n", calls, best, f/N, cr/N, wins);
+      if (g == GENERATIONS) break;
+    }
+  }
+  if (rot) {
+    for (i = 0; i < N; ++i) {
+      for (j = 0; j < task->n; ++j)
+        printf(j ? ",%.17g" : "%.17g", initial[i].x[j]);
+      putchar(i == N-1 ? '\n' : ' ');
+    }
+    for (i = 0; i < 3; ++i) {
+      if (!results[i].calls) exit(EXIT_FAILURE);
+      printf("%d %.17g %d %.17g\n", results[i].calls, results[i].best,
+             results[i].hit, results[i].elapsed);
+    }
+    return;
   }
   printf("%d %.17g %d %d %d %d\n", calls, best, hit[0], hit[1], hit[2], repairs);
 }
@@ -197,12 +235,17 @@ int main(int argc, char **argv)
   size_t i;
   unsigned seed;
   char *end;
-  if (argc != 5 || !real_init(&task, argv[1], atoi(argv[2]))) return EXIT_FAILURE;
+  rotation rot;
+  int timed = argc == 6 && !strcmp(argv[5], "rotated");
+  int ellipsoid = timed && !strcmp(argv[1], "ellipsoid");
+  if ((!timed && argc != 5) ||
+      !real_init(&task, ellipsoid ? "sphere" : argv[1], atoi(argv[2]))) return EXIT_FAILURE;
+  if (timed && !read_rotation(&rot, &task, ellipsoid)) return EXIT_FAILURE;
   seed = (unsigned)strtoul(argv[3], &end, 10);
   if (!*argv[3] || *end) return EXIT_FAILURE;
   for (i = 0; i < sizeof(profiles)/sizeof(*profiles); ++i)
     if (!strcmp(argv[4], profiles[i].name)) {
-      trial(&profiles[i], &task, seed);
+      trial(&profiles[i], &task, seed, timed ? &rot : NULL);
       return fflush(stdout) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
   return EXIT_FAILURE;

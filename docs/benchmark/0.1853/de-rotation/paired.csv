@@ -1,0 +1,7 @@
+orientation,budget,both,jade_only,shade_only,neither,median_jade_to_shade_throughput
+identity,50ms,48,8,0,24,1.0485474052196975
+identity,100ms,65,6,1,8,1.0527553831653735
+identity,100k,79,0,1,0,1.05036812128255
+rotated,50ms,120,0,0,120,1.0463958762886598
+rotated,100ms,144,7,0,89,1.0475929172510519
+rotated,100k,154,27,0,59,1.0435814802821157

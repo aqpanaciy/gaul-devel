@@ -15,6 +15,8 @@ describes the binary and real profiles and their artifacts. See the
 [DE parameter study](de-parameters-0.1853.md) uses separate tuning and
 validation seeds. The [adaptive DE study](de-adaptive-0.1853.md) compares
 three parameter controllers on fresh seeds and isolates donor effects.
+See the [rotation study](de-rotation-0.1853.md) for paired JADE and
+SHADE measurements with wall-clock deadlines.
 
 ## Four questions
 

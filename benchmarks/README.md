@@ -97,6 +97,8 @@ selection rule and independent validation. The separate
 [adaptive DE study](../docs/de-adaptive-0.1853.md) benchmarks jDE, JADE
 and SHADE using benchmark_adaptive and checks its fixed configurations
 against gaul_benchmark.
+The [rotation study](../docs/de-rotation-0.1853.md) uses the same worker
+for equal-time and equal-evaluation comparisons of JADE and SHADE.
 
 All three minimize raw cost. The first call reaching absolute error at
 most 1e-6 defines first_hit and the optional target stop. runs.csv also
