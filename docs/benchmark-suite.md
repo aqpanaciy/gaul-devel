@@ -7,7 +7,8 @@ Implementation of the eleven task adapters, a common runner and front metrics
 belongs to 0.1853. The pilot measures historical examples under their own rules.
 
 See the [0.1853 handoff](benchmark-handoff-0.1853.md) for the frozen pilot
-matrices, replay results and exclusions.
+matrices, replay results and exclusions. The [runner guide](../benchmarks/README.md)
+describes the first executable OneMax profile and its artifacts.
 
 ## Four questions
 

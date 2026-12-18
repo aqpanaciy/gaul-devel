@@ -1,0 +1,32 @@
+find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+find_package(Git QUIET)
+if(NOT GAUL_BENCHMARK_REVISION AND GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+  execute_process(COMMAND "${GIT_EXECUTABLE}" describe --always --dirty --abbrev=40
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE GAUL_BENCHMARK_REVISION
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+endif()
+
+function(benchmark_worker name)
+  gaul_program(${name} runner/trial.c)
+  target_sources(${name} PRIVATE runner/memory.c)
+  if(WIN32)
+    target_link_libraries(${name} PRIVATE psapi)
+    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+  endif()
+  file(GENERATE OUTPUT "$<TARGET_FILE:${name}>.build" CONTENT
+"${GAUL_BENCHMARK_REVISION}
+${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}
+$<CONFIG>
+${CMAKE_C_FLAGS} $<$<CONFIG:Release>:${CMAKE_C_FLAGS_RELEASE}>$<$<CONFIG:Debug>:${CMAKE_C_FLAGS_DEBUG}>$<$<CONFIG:RelWithDebInfo>:${CMAKE_C_FLAGS_RELWITHDEBINFO}>$<$<CONFIG:MinSizeRel>:${CMAKE_C_FLAGS_MINSIZEREL}>
+$<TARGET_FILE:gaul>
+")
+endfunction()
+
+benchmark_worker(gaul_benchmark)
+if(BUILD_TESTING)
+  benchmark_worker(benchmark_audit)
+  target_compile_definitions(benchmark_audit PRIVATE GAUL_BENCH_TEST)
+  add_test(NAME benchmark_runner COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_runner.py"
+    "$<TARGET_FILE:gaul_benchmark>" "$<TARGET_FILE:benchmark_audit>")
+endif()

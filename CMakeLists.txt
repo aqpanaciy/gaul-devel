@@ -116,6 +116,11 @@ function(gaul_program name source)
   target_link_libraries(${name} PRIVATE GAUL::gaul)
 endfunction()
 
+option(GAUL_BUILD_BENCHMARKS "Build the sequential benchmark worker" OFF)
+if(GAUL_BUILD_BENCHMARKS)
+  add_subdirectory(benchmarks)
+endif()
+
 gaul_program(gaul_diagnostics tests/diagnostics.c)
 if(GAUL_BUILD_EXAMPLES)
   enable_language(CXX)
