@@ -1,0 +1,7 @@
+{
+  "bootstrap_seed": 185301,
+  "input_sha256": "6f60e01fa117565c44ad5cf0384f22fd75e5cc20e83c17c836882aaac6037eae",
+  "profile": "pilot",
+  "resamples": 10000,
+  "schema": "gaul-statistics-v1"
+}

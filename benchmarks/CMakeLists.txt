@@ -85,4 +85,6 @@ if(BUILD_TESTING)
   add_test(NAME benchmark_runner COMMAND Python3::Interpreter -B
     "${CMAKE_CURRENT_SOURCE_DIR}/test_runner.py"
     "$<TARGET_FILE:gaul_benchmark>" "$<TARGET_FILE:benchmark_audit>")
+  add_test(NAME benchmark_statistics COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_statistics.py" "$<TARGET_FILE:gaul_benchmark>")
 endif()

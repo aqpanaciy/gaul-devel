@@ -170,6 +170,10 @@ front quality at matched budgets without an implicit scalar success rule.
 
 ## Data interchange
 
+The [statistics pilot](benchmark-statistics-0.1853.md) implements
+fixed-budget series validation, offline replay, target and distribution
+summaries, paired effects and serial cost projections.
+
 Use UTF-8, LF, CSV headers, decimal point, 17 significant digits for
 binary64 round trips, empty cells for unavailable fields and integer
 counts. Arrays in a CSV cell use space-separated values or a bit string.

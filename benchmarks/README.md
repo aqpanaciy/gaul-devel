@@ -42,6 +42,25 @@ cases cover the minimum sizes of all 11 tasks with seed 185300 and
 selection and budget accounting. CI does not compare runner speeds or
 launch the full research matrices.
 
+## Series and offline statistics
+
+Use the [statistics guide](../docs/benchmark-statistics-0.1853.md)
+for the pilot design, exclusion rules and cost estimates. The default
+smoke profile runs 25 fixed-budget cases covering all 11 tasks. Each
+stage requires a fresh destination.
+
+```sh
+python3 -B benchmarks/series.py build/bench/benchmarks/gaul_benchmark build/raw --profile smoke
+python3 -B benchmarks/compact.py build/raw build/input
+python3 -B benchmarks/report.py build/input build/report
+```
+
+Only the first command calls GAUL. To replay the archived pilot with
+Python alone, run the last command with
+`docs/benchmark/0.1853/statistics/input` as its input. Preserve the raw
+directory for trace audits. The compact records retain final indicators
+and trial checksums but omit individual genomes and front members.
+
 ## Binary adapters
 
 Choose `--algorithm ga` with a v1 task and an exact registered length.

@@ -240,7 +240,7 @@ if args.benchmarks:
         "benchmark_adaptive", "benchmark_basis", "benchmark_basis_replay",
         "benchmark_binary", "benchmark_cost", "benchmark_real", "benchmark_robustness",
         "benchmark_rotation", "benchmark_runner", "benchmark_scaling",
-        "benchmark_survival", "benchmark_timing", "benchmark_zdt",
+        "benchmark_statistics", "benchmark_survival", "benchmark_timing", "benchmark_zdt",
     })
 if args.sanitize:
     # Exercise allocation failure and concurrent calls in the isolated

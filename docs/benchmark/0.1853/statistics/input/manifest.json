@@ -1,0 +1,2554 @@
+{
+  "analysis": {
+    "collect.py": "045ee54f320630b1615b8562ac4550215e77203c3e267ecc5e7b0a1f4ab2d338",
+    "indicators.py": "295312b3eb499970ef9a85d5374fdf70a5ae1c7188894e7935b194ae5fb8e149"
+  },
+  "configurations": {
+    "ackley-de-v1-40cc32a3fcb0de586af3b59450a18e11145bf7b52b59bfe3bc24b96527f395c8": {
+      "algorithm": "de",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1,
+      "weight": 0.8
+    },
+    "ackley-de-v1-4d9a50087e03b7da0a09639ecec9cfcf94c98cd2dcdce14b0aadc8eef756d115": {
+      "algorithm": "de",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1,
+      "weight": 0.8
+    },
+    "ackley-de-v1-848cd6c403758793032b372af799ca36d54f5a4c15848be8df6f90617dd27d61": {
+      "algorithm": "de",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1,
+      "weight": 0.8
+    },
+    "ackley-de-v1-91513320d1f593a2db4a4714b51906ec35ed30b78ece257cdec00ecd9d928230": {
+      "algorithm": "de",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1,
+      "weight": 0.8
+    },
+    "ackley-ga-v1-290daf3b9e242371946fa4590e49bf63fe12d502cef0260601ae4688ed674535": {
+      "algorithm": "ga",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1
+    },
+    "ackley-ga-v1-31e356e209181ab5d42c08f36b1a2b455934704dad9c23887438bb531868e49e": {
+      "algorithm": "ga",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1
+    },
+    "ackley-ga-v1-4bbb2ab7924de9c1607e36bc21e0634b2e1227f167aa9613e7937ed6c7f95892": {
+      "algorithm": "ga",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1
+    },
+    "ackley-ga-v1-f7d01a812b277e7bf67f2521c1660349de9cf4034649e1564e6daa18123f7eb9": {
+      "algorithm": "ga",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "version": 1
+    },
+    "ackley-pso-v1-16b77923c8b97409c0b44011681bbd5b43ab287d37bac6a019051a8b6a093b87": {
+      "algorithm": "pso",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "ackley-pso-v1-949636d24434b54b959291c8b79b2abbe70073cc482dabf080f1478325541781": {
+      "algorithm": "pso",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "ackley-pso-v1-b7edcd20399235154a60e3a2a8254713443976b6160aa2af1e88a89696725eb5": {
+      "algorithm": "pso",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "ackley-pso-v1-bf1501def8bdd298e7d4beafd49cf8a81a718acc10bb26781eaac1b06fd055b8": {
+      "algorithm": "pso",
+      "bounds": [
+        -32.768,
+        32.768
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "ackley",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "leadingones-ga-v1-0e2c6f0aade30afbb4f9dd63cf59d63111f3acf36564fdb42ea30d082f148168": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 64,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "leadingones",
+      "version": 1
+    },
+    "leadingones-ga-v1-5b6ff2878fdb868805b7cadb79b52ce1c4778816c94cff590805307f28240521": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 256,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "leadingones",
+      "version": 1
+    },
+    "leadingones-ga-v1-b788d5b4957531ca5c9b650fae4c1cc55f0209f92221c0375ea9f3da37c861b1": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 32,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "leadingones",
+      "version": 1
+    },
+    "leadingones-ga-v1-e43b1c109ce47bedca0c27884fb187550f8f98c85c01678b095afebac92cbc99": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 128,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "leadingones",
+      "version": 1
+    },
+    "onemax-ga-v1-69f0e5fec01f1795a794e342bfcc3c2dd93c7e2596a0efefbee9d2b339d17183": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 32,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "onemax",
+      "version": 1
+    },
+    "onemax-ga-v1-83d490898a749bf97b5eb104ea10879983548d9b05138ac4c4ee9772b4d49493": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 128,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "onemax",
+      "version": 1
+    },
+    "onemax-ga-v1-bff7ac6b7498952d7ecc3de3b06f21c3ab5ab8880321dd496490f2e25c86e0a0": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 64,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "onemax",
+      "version": 1
+    },
+    "onemax-ga-v1-d7f0eae4d8a44603d2ae97d6b8ca1c28abaf8538817e861f5253993ed6caeba3": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 256,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "onemax",
+      "version": 1
+    },
+    "rastrigin-de-v1-3fd6fe5f4ddf39af120ecbab3bd1ce54a043b0a69e639fe716fd4c39f75ec708": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rastrigin-de-v1-c9aca71239883d5c1608bafc0c0fc88c28537c7e133f9ca7f2cf16829bf2cc18": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rastrigin-de-v1-ed358641eef6a2109863d834045d8196863b733b329a46f59e954cddc0b2774e": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rastrigin-de-v1-f14ff18a3c263f5d357540003b3025c8b2b8b4c49bf5567041f8d1179929303f": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rastrigin-ga-v1-05becbe60109d73630c606abcceae6ece437a11336c46d4713dc1a3f904d8880": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1
+    },
+    "rastrigin-ga-v1-4c0ebd03cbe14858c7d7812da6c17861b881bdcc1ff4b432a99e45fbc1881c88": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1
+    },
+    "rastrigin-ga-v1-a1697f4dffdf573be3748e3d8ce5d5e4502f5a6770ccfa6e8091d3b0316266ad": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1
+    },
+    "rastrigin-ga-v1-e18b9e946456716c9dddf7fec4825fafcd185fdbe2d54e13068c050efa504334": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "version": 1
+    },
+    "rastrigin-pso-v1-29a9c2eb7cf8cf35c132a6cd99dc35cfb6e47e6cf9148864c353097b6a5ca94a": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rastrigin-pso-v1-8d3314178b5e0c598e311bd783ac260d8aea9860c13c11ba91430bdf8eabfd7d": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rastrigin-pso-v1-a26749a59df4a3337c0eeade3cbca1ac75694a915b40b90270ac948b2a6da536": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rastrigin-pso-v1-af1e1ba80dff9d65bafaaa894812d4090df8a74559ce6a4e6e8073611f47173b": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rastrigin",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rosenbrock-de-v1-754439ba950bc94a0fe454fc4eae1b3aeb0b4cea6a2e4eafa6ef43183b360dfc": {
+      "algorithm": "de",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rosenbrock-de-v1-92351efc3566006de351e416b56035ad3ea2f9a3bd890afa5ef427abb16e2def": {
+      "algorithm": "de",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rosenbrock-de-v1-93734ad96d0c609b07f20ae17b8f7387bb969356d01da1cb553082ab478711b9": {
+      "algorithm": "de",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rosenbrock-de-v1-c68d08c80c16d51be8be01f5be249ce7ce3e6d387f123fe4ddb7e927f3e6122d": {
+      "algorithm": "de",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1,
+      "weight": 0.8
+    },
+    "rosenbrock-ga-v1-4e86c91286a6dcaf53af6a41f977fad9ce43afba60de0b3893e1b84aebebc6e8": {
+      "algorithm": "ga",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1
+    },
+    "rosenbrock-ga-v1-56e96b91d41650f4b45d50631ac49dc444f67d9484c995e9d966b825680b6fc0": {
+      "algorithm": "ga",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1
+    },
+    "rosenbrock-ga-v1-9523632258ee786203bf84a004beb8860539cc04d1b1a6d9f94e209c805b8740": {
+      "algorithm": "ga",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1
+    },
+    "rosenbrock-ga-v1-9a05bc051dd24c809489c1866a2b2b73a3653d8de06044559c24d04ddfec9677": {
+      "algorithm": "ga",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "version": 1
+    },
+    "rosenbrock-pso-v1-179765e45cfec82527ec7dfb9dbd83a96d31a5876294261a5273813486f002a2": {
+      "algorithm": "pso",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rosenbrock-pso-v1-55c3301f937632a46aa1e02bfb81af34d73da9f69cc840fdacf5250b783efc08": {
+      "algorithm": "pso",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rosenbrock-pso-v1-5776806c68d273de819e7fc182fd7d73cb6fdbec8a8dc05f671ab2e50e39d4f1": {
+      "algorithm": "pso",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "rosenbrock-pso-v1-598a415dc4bc9318f559c135443bec9b7212e98b347cce7fdaae043358eddc97": {
+      "algorithm": "pso",
+      "bounds": [
+        -5,
+        10
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "rosenbrock",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "royalroad8-ga-v1-3a4026ee37ff35eda26f95bc500d403ea0e3b4c39b58236f60ebc3287c2b636b": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 128,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "royalroad8",
+      "version": 1
+    },
+    "royalroad8-ga-v1-609b816698327002aa655a3fec355f01c371ec90e6c84d59866a942b1994bb6c": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 256,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "royalroad8",
+      "version": 1
+    },
+    "royalroad8-ga-v1-71e91ca5511069485ec6e8916e48b8da31fcc030e8a3d82320c2467e85ac8732": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 64,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "royalroad8",
+      "version": 1
+    },
+    "royalroad8-ga-v1-fe5ba47964fd2047d74ede92572d456258151594264c85cf419d4ad2e042c90e": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 32,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "royalroad8",
+      "version": 1
+    },
+    "sphere-de-v1-3c4b8413465019337b2c72ec55034c12cc07182017accc7a57195f488ef54b00": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1,
+      "weight": 0.8
+    },
+    "sphere-de-v1-a1c387188dbc180fd18078416e0516302aeb42c3281a464a5f3d9d0853c07ce3": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1,
+      "weight": 0.8
+    },
+    "sphere-de-v1-b45ab3a599a4218124782d562021979c46727df86c6a689736e3fee6f1e3380a": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1,
+      "weight": 0.8
+    },
+    "sphere-de-v1-edb42d532bb2452f5ae94ba0b5b2bc62977d39649612174997d13c0cd7956fb0": {
+      "algorithm": "de",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover_probability": 0.9,
+      "crossover_rule": "one forced coordinate, independent draws on all others",
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "stop": "fixed",
+      "strategy": "rand/1/bin-v2",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1,
+      "weight": 0.8
+    },
+    "sphere-ga-v1-79d60d2928924abe159e8922444e5703d2e87aac55449745943c63f39331b207": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1
+    },
+    "sphere-ga-v1-94f7419831b5863659e12480f2287fb5288f07ebec7ad0cc96257513679953a7": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1
+    },
+    "sphere-ga-v1-9a9265e69b3a09be877949121574ba528c7d7ba586e475f416c84e3d2ddfaa38": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1
+    },
+    "sphere-ga-v1-ed9393c2d1c473fb675d1d6075420e59d80f957e903e0bbfd1af9b2498f50a9b": {
+      "algorithm": "ga",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "version": 1
+    },
+    "sphere-pso-v1-0c8377a93761b85fcb8d550d3b800f2615bbc7c9ccecff47cd0e2172bf60fc64": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 10,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "sphere-pso-v1-6a6b4f374665ba8b9b467974a163e96305637f3c9ffde53fc6bdb68fb7a5e6a3": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 5,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "sphere-pso-v1-d9ebef6a25599015777ac234003df3845b43c4b61bab877ef5479ea7c0b419f8": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 2,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "sphere-pso-v1-e99157d4d1858e04cbb70b3c8d2c88518340146412d84d5e4d931222e40fbbee": {
+      "algorithm": "pso",
+      "bounds": [
+        -5.12,
+        5.12
+      ],
+      "budget": 100000,
+      "cognitive": 1.49618,
+      "dimension": 20,
+      "direction": "minimize",
+      "gradient": null,
+      "inertia": 0.7298,
+      "population": 100,
+      "prng": "builtin",
+      "profile": "classic",
+      "repair": "clamp",
+      "representation": "double",
+      "restart": "none",
+      "social": 1.49618,
+      "stop": "fixed",
+      "targets": [
+        0.01,
+        0.0001,
+        1e-06
+      ],
+      "task": "sphere",
+      "velocity_limit": 0.2,
+      "version": 1
+    },
+    "trap5-ga-v1-278f4df285217e796c30de6658778cc575c206fd708a0271b219c5faefc2d373": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 65,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "trap5",
+      "version": 1
+    },
+    "trap5-ga-v1-a3f8ff4c8c11460702eb5af721967f9e80c6fefd633147a12df6203509b030f7": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 130,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "trap5",
+      "version": 1
+    },
+    "trap5-ga-v1-bbae0a27495cb0a38051cb8f1025989755a5a40c653e52494a459ee0bf6a51c3": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 255,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "trap5",
+      "version": 1
+    },
+    "trap5-ga-v1-e956a180c7bdf3d3623c1d0e3b8712d61e670eeb5bd13a85b101e9340b807432": {
+      "algorithm": "ga",
+      "budget": 100000,
+      "crossover": [
+        "doublepoints",
+        0.9
+      ],
+      "dimension": 30,
+      "gradient": null,
+      "mutation": [
+        "singlepoint",
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "repair": null,
+      "representation": "bitstring",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "parents_die",
+      "task": "trap5",
+      "version": 1
+    },
+    "zdt1-moga-v1-46d01eba61a2c261d5ba4dad8fe0bf6462d3f6f3da6bc63f02d67bcb6529a6c7": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.45
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "experimental": true,
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "offspring": 100,
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "3777ec96cabb37d8e328017f22cdd941bc08a2d56816827a4014b8f0a3472b3c",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "rank_crowding_tournament",
+      "stop": "fixed",
+      "survival": "nsga2",
+      "survivor_limit": 100,
+      "targets": [],
+      "task": "zdt1",
+      "version": 1
+    },
+    "zdt1-moga-v1-7092da63370605cdddc2f16c1b75fb7ea2cd6475c933b4e9bd74e53fb235d9a1": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "3777ec96cabb37d8e328017f22cdd941bc08a2d56816827a4014b8f0a3472b3c",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "pareto_set",
+      "targets": [],
+      "task": "zdt1",
+      "version": 1
+    },
+    "zdt1-moga-v1-e531ce6dcd18034fa3f09c038fa58c8a598aff94fb43de251ee38818e85ebcfd": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "3777ec96cabb37d8e328017f22cdd941bc08a2d56816827a4014b8f0a3472b3c",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "best_set",
+      "targets": [],
+      "task": "zdt1",
+      "version": 1
+    },
+    "zdt2-moga-v1-3d93aebc337ee1e2f72d85e6bf6e7993bd96f32ae303be1aad209ed8e034b577": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.45
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "experimental": true,
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "offspring": 100,
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "91e752b7218a348222bf69dbfc857713bcec871e6352b6fad3e280b67d878f27",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "rank_crowding_tournament",
+      "stop": "fixed",
+      "survival": "nsga2",
+      "survivor_limit": 100,
+      "targets": [],
+      "task": "zdt2",
+      "version": 1
+    },
+    "zdt2-moga-v1-91265d7ec143ae2b04d6e0abf0913ba3dc46c18a1e458252e7d42e3cb653a4ab": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "91e752b7218a348222bf69dbfc857713bcec871e6352b6fad3e280b67d878f27",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "best_set",
+      "targets": [],
+      "task": "zdt2",
+      "version": 1
+    },
+    "zdt2-moga-v1-d95c8058602ffcda28d0c0e0f2dd6365383624c1b6eebb35367fb91fd56d4449": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "91e752b7218a348222bf69dbfc857713bcec871e6352b6fad3e280b67d878f27",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "pareto_set",
+      "targets": [],
+      "task": "zdt2",
+      "version": 1
+    },
+    "zdt3-moga-v1-81e77fdbbfff798ea1cf037f923dc9a47ed339cc5030f018a83219b5f0490349": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.45
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "experimental": true,
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "offspring": 100,
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "4643e2872b122947a5171d130ecd16ae232a23985aff88dc32f4d5e6e1387331",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "rank_crowding_tournament",
+      "stop": "fixed",
+      "survival": "nsga2",
+      "survivor_limit": 100,
+      "targets": [],
+      "task": "zdt3",
+      "version": 1
+    },
+    "zdt3-moga-v1-9fdd60af29d0006a4a2bdb715770004c7af03b594f3dfb2e0a39efcfd49ea6ee": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "4643e2872b122947a5171d130ecd16ae232a23985aff88dc32f4d5e6e1387331",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "best_set",
+      "targets": [],
+      "task": "zdt3",
+      "version": 1
+    },
+    "zdt3-moga-v1-bdda73aebe415a0426ba6497405201ab1e1c6d2d8baf060fa411450af40ba631": {
+      "algorithm": "moga",
+      "bounds": [
+        0,
+        1
+      ],
+      "budget": 100000,
+      "crossover": [
+        "blend",
+        0.5,
+        0.9
+      ],
+      "dimension": 30,
+      "direction": "minimize",
+      "gradient": null,
+      "mutation": [
+        "gaussian_one_axis",
+        0.1,
+        0.1
+      ],
+      "population": 100,
+      "prng": "builtin",
+      "ranking": "negative_sum",
+      "reference_sha256": "4643e2872b122947a5171d130ecd16ae232a23985aff88dc32f4d5e6e1387331",
+      "reference_version": 1,
+      "repair": "clip",
+      "representation": "double",
+      "selection": "bestof2",
+      "stop": "fixed",
+      "survival": "pareto_set",
+      "targets": [],
+      "task": "zdt3",
+      "version": 1
+    }
+  },
+  "environment": {
+    "build": "Release",
+    "cli_sha256": "b1ccf11b6f96f07095f61899e613b540125466ad1fcdd177ba42e959ea566edd",
+    "compiler": "GNU 15.2.0",
+    "cpu": "x86_64",
+    "flags": "-O3 -DNDEBUG",
+    "library_sha256": "3f064c4271d906e42b5e524f99a4fe90adb8b5d3555abb16c2f2e2200cce4be1",
+    "limits": {
+      "individuals": 10000,
+      "resident_bytes": 1073741824
+    },
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "repeats": 1,
+    "source": "f75a886f9cc1ba1449f918cc01581123f2e0bfbc",
+    "threads": 1,
+    "timing": "worker process including startup and event output",
+    "warmups": 0,
+    "worker_sha256": "42c7cc7376910ce8d3240e4e4bfe4982563c6127ad6f76f33dbc513005e39cec"
+  },
+  "plan": {
+    "budget": 100000,
+    "cells": [
+      [
+        "onemax",
+        32,
+        "ga"
+      ],
+      [
+        "onemax",
+        64,
+        "ga"
+      ],
+      [
+        "onemax",
+        128,
+        "ga"
+      ],
+      [
+        "onemax",
+        256,
+        "ga"
+      ],
+      [
+        "leadingones",
+        32,
+        "ga"
+      ],
+      [
+        "leadingones",
+        64,
+        "ga"
+      ],
+      [
+        "leadingones",
+        128,
+        "ga"
+      ],
+      [
+        "leadingones",
+        256,
+        "ga"
+      ],
+      [
+        "royalroad8",
+        32,
+        "ga"
+      ],
+      [
+        "royalroad8",
+        64,
+        "ga"
+      ],
+      [
+        "royalroad8",
+        128,
+        "ga"
+      ],
+      [
+        "royalroad8",
+        256,
+        "ga"
+      ],
+      [
+        "trap5",
+        30,
+        "ga"
+      ],
+      [
+        "trap5",
+        65,
+        "ga"
+      ],
+      [
+        "trap5",
+        130,
+        "ga"
+      ],
+      [
+        "trap5",
+        255,
+        "ga"
+      ],
+      [
+        "sphere",
+        2,
+        "ga"
+      ],
+      [
+        "sphere",
+        2,
+        "de"
+      ],
+      [
+        "sphere",
+        2,
+        "pso"
+      ],
+      [
+        "sphere",
+        5,
+        "ga"
+      ],
+      [
+        "sphere",
+        5,
+        "de"
+      ],
+      [
+        "sphere",
+        5,
+        "pso"
+      ],
+      [
+        "sphere",
+        10,
+        "ga"
+      ],
+      [
+        "sphere",
+        10,
+        "de"
+      ],
+      [
+        "sphere",
+        10,
+        "pso"
+      ],
+      [
+        "sphere",
+        20,
+        "ga"
+      ],
+      [
+        "sphere",
+        20,
+        "de"
+      ],
+      [
+        "sphere",
+        20,
+        "pso"
+      ],
+      [
+        "rosenbrock",
+        2,
+        "ga"
+      ],
+      [
+        "rosenbrock",
+        2,
+        "de"
+      ],
+      [
+        "rosenbrock",
+        2,
+        "pso"
+      ],
+      [
+        "rosenbrock",
+        5,
+        "ga"
+      ],
+      [
+        "rosenbrock",
+        5,
+        "de"
+      ],
+      [
+        "rosenbrock",
+        5,
+        "pso"
+      ],
+      [
+        "rosenbrock",
+        10,
+        "ga"
+      ],
+      [
+        "rosenbrock",
+        10,
+        "de"
+      ],
+      [
+        "rosenbrock",
+        10,
+        "pso"
+      ],
+      [
+        "rosenbrock",
+        20,
+        "ga"
+      ],
+      [
+        "rosenbrock",
+        20,
+        "de"
+      ],
+      [
+        "rosenbrock",
+        20,
+        "pso"
+      ],
+      [
+        "rastrigin",
+        2,
+        "ga"
+      ],
+      [
+        "rastrigin",
+        2,
+        "de"
+      ],
+      [
+        "rastrigin",
+        2,
+        "pso"
+      ],
+      [
+        "rastrigin",
+        5,
+        "ga"
+      ],
+      [
+        "rastrigin",
+        5,
+        "de"
+      ],
+      [
+        "rastrigin",
+        5,
+        "pso"
+      ],
+      [
+        "rastrigin",
+        10,
+        "ga"
+      ],
+      [
+        "rastrigin",
+        10,
+        "de"
+      ],
+      [
+        "rastrigin",
+        10,
+        "pso"
+      ],
+      [
+        "rastrigin",
+        20,
+        "ga"
+      ],
+      [
+        "rastrigin",
+        20,
+        "de"
+      ],
+      [
+        "rastrigin",
+        20,
+        "pso"
+      ],
+      [
+        "ackley",
+        2,
+        "ga"
+      ],
+      [
+        "ackley",
+        2,
+        "de"
+      ],
+      [
+        "ackley",
+        2,
+        "pso"
+      ],
+      [
+        "ackley",
+        5,
+        "ga"
+      ],
+      [
+        "ackley",
+        5,
+        "de"
+      ],
+      [
+        "ackley",
+        5,
+        "pso"
+      ],
+      [
+        "ackley",
+        10,
+        "ga"
+      ],
+      [
+        "ackley",
+        10,
+        "de"
+      ],
+      [
+        "ackley",
+        10,
+        "pso"
+      ],
+      [
+        "ackley",
+        20,
+        "ga"
+      ],
+      [
+        "ackley",
+        20,
+        "de"
+      ],
+      [
+        "ackley",
+        20,
+        "pso"
+      ],
+      [
+        "zdt1",
+        30,
+        "best_set"
+      ],
+      [
+        "zdt1",
+        30,
+        "pareto_set"
+      ],
+      [
+        "zdt1",
+        30,
+        "nsga2"
+      ],
+      [
+        "zdt2",
+        30,
+        "best_set"
+      ],
+      [
+        "zdt2",
+        30,
+        "pareto_set"
+      ],
+      [
+        "zdt2",
+        30,
+        "nsga2"
+      ],
+      [
+        "zdt3",
+        30,
+        "best_set"
+      ],
+      [
+        "zdt3",
+        30,
+        "pareto_set"
+      ],
+      [
+        "zdt3",
+        30,
+        "nsga2"
+      ]
+    ],
+    "matrix_sha256": "1fa7db7cc8d64329670bea1c5d61085d65f93649e8a5ae43baf79786cef6fbc6",
+    "order_seed": 185301,
+    "profile": "pilot",
+    "schema": "gaul-series-v1",
+    "seed_sha256": "79b7840acc49b11a135f9fbf6f381ed7a27fe0db955e4365f20b70e095c45b15",
+    "seeds": [
+      185200,
+      185201,
+      185202,
+      185203,
+      185204,
+      185205,
+      185206,
+      185207,
+      185208,
+      185209
+    ]
+  }
+}
