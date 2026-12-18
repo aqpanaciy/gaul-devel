@@ -24,6 +24,24 @@ build per revision. For exported sources pass
 `-DGAUL_BENCHMARK_REVISION=<source-sha>` at configure time. A missing
 revision is recorded as null. Use clean, identified sources for baselines.
 
+## Continuous integration
+
+GitHub Actions runs the Benchmark Suite in the Release jobs for GCC,
+Clang, MSVC x86 and x64 and MinGW-w64 x64, plus the Clang Debug job
+with ASan and UBSan. These checks also run before release packaging.
+To repeat a job locally, choose a fresh output directory and run
+`python ci/verify.py Release --benchmarks --out build/bench-ci` with
+Ninja, or `ci\windows.cmd x64 Release --benchmarks --out build/bench-ci`
+for MSVC.
+
+The driver checks the core and benchmark tests separately. Download
+the job's reports artifact and inspect `reports/benchmarks.xml` for the
+suite results. All required tests must run and pass. The CLI smoke
+cases cover the minimum sizes of all 11 tasks with seed 185300 and
+1000 evaluations. The suite also checks replay, numerical edge cases,
+selection and budget accounting. CI does not compare runner speeds or
+launch the full research matrices.
+
 ## Binary adapters
 
 Choose `--algorithm ga` with a v1 task and an exact registered length.

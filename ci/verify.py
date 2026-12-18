@@ -196,6 +196,7 @@ parser.add_argument("--source", type=Path, default=Path.cwd())
 parser.add_argument("--out", type=Path, default=Path("build/ci"))
 parser.add_argument("--package", choices=["win32", "win64", "win64-mingw", "linux-x86_64"])
 parser.add_argument("--sanitize", action="store_true")
+parser.add_argument("--benchmarks", action="store_true", help="build and test the GAUL Benchmark Suite")
 parser.add_argument("--backend", choices=backends, default="default")
 parser.add_argument("--mpi-prefix", type=Path, help="use mpicc and mpiexec from PREFIX/bin with --backend mpi")
 args = parser.parse_args()
@@ -223,11 +224,24 @@ if args.backend in mpi_backends:
 if args.sanitize:
     flags = "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
     options += [f"-DCMAKE_{lang}_FLAGS={flags}" for lang in ("C", "CXX")]
-run("cmake", "-S", src, "-B", build, *options, *backends[args.backend], f"-DPython3_EXECUTABLE={sys.executable}")
+run("cmake", "-S", src, "-B", build, *options, *backends[args.backend],
+    f"-DGAUL_BUILD_BENCHMARKS={'ON' if args.benchmarks else 'OFF'}",
+    f"-DPython3_EXECUTABLE={sys.executable}")
 run("cmake", "--build", build, "--parallel", "4")
+exclude = ["-E", "^benchmark_"] if args.benchmarks else []
 run("ctest", "--test-dir", build, "-j2", "--output-on-failure", "--no-tests=error",
-    "--output-junit", reports / "ctest.xml")
+    *exclude, "--output-junit", reports / "ctest.xml")
 check_tests()
+if args.benchmarks:
+    report = reports / "benchmarks.xml"
+    run("ctest", "--test-dir", build, "-R", "^benchmark_", "-j2", "--no-tests=error",
+        "--output-on-failure", "--output-junit", report)
+    require_tests(report, {
+        "benchmark_adaptive", "benchmark_basis", "benchmark_basis_replay",
+        "benchmark_binary", "benchmark_cost", "benchmark_real", "benchmark_robustness",
+        "benchmark_rotation", "benchmark_runner", "benchmark_scaling",
+        "benchmark_survival", "benchmark_timing", "benchmark_zdt",
+    })
 if args.sanitize:
     # Exercise allocation failure and concurrent calls in the isolated
     # instrumented build, without adding test hooks to the installed ABI.

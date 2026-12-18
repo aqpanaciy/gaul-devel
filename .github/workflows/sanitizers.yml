@@ -27,7 +27,7 @@ jobs:
           CXX: clang++
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: python ci/verify.py Debug --sanitize
+        run: python ci/verify.py Debug --sanitize --benchmarks
       - uses: actions/upload-artifact@v6
         if: always()
         with:

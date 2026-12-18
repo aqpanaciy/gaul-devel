@@ -106,6 +106,17 @@ class Trial(unittest.TestCase):
                 self.assertEqual([r["event"] for r in trace if r["population_sha256"]],
                                  ["initial", "partial"])
 
+    def test_minimum_sizes(self):
+        # Complete the 1000-call smoke cases alongside the binary and ZDT tests.
+        for task in ("onemax", "sphere", "rosenbrock", "rastrigin", "ackley"):
+            with self.subTest(task=task):
+                size = 32 if task == "onemax" else 2
+                path = self.invoke(task, 1000, "--task", task, "--dimension", str(size))
+                run, trace = self.check_run(path)
+                self.assertEqual((run["calls"], run["status"]), ("1000", "budget"))
+                self.assertEqual([r["calls"] for r in trace if r["event"] == "checkpoint"],
+                                 ["1", "100", "1000"])
+
     def test_binary_profiles(self):
         for task in ("leadingones", "royalroad8", "trap5"):
             sizes = (30, 65, 130, 255) if task == "trap5" else (32, 64, 128, 256)

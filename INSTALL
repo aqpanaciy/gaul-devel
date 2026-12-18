@@ -247,7 +247,11 @@ On Linux use a shell with GCC, G++, Clang, Clang++ and Ninja available.
 
     CC=gcc CXX=g++ python3 ci/verify.py Release --out build/gcc-rc --package linux-x86_64
     CC=clang CXX=clang++ python3 ci/verify.py Debug --out build/clang-debug
-    CC=clang CXX=clang++ python3 ci/verify.py Debug --out build/san --sanitize
+    CC=clang CXX=clang++ python3 ci/verify.py Debug --out build/san --sanitize --benchmarks
+
+Pass --benchmarks to include the GAUL Benchmark Suite tests as in the
+Release matrix and sanitizer workflow. See benchmarks/README.md for
+standalone commands and coverage.
 
 The driver builds and installs the library, tests C and C++ consumers
 against that prefix and builds saveload as a separate user program.
@@ -261,7 +265,8 @@ Reading failures
 ----------------
 
 1. Download the reports artifact for the failed job. Check reports/commands.log
-   for compiler errors and reports/ctest.xml and consumer.xml for test names,
+   for compiler errors and reports/ctest.xml, benchmarks.xml (when enabled)
+   and consumer.xml for test names,
    output and skip reasons. Locally these paths are relative to --out.
 2. Inspect build/Testing/Temporary/LastTest.log and
    build/reports/<config>/run-*/results.json. Compare .stdout, .stderr and

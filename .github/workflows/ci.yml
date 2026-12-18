@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   cmake:
+    env:
+      BENCHMARK_ARGS: ${{ matrix.config == 'Release' && '--benchmarks' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,17 +40,17 @@ jobs:
         run: python ci/setup_mingw.py
       - name: MinGW-w64 build, tests and installed clients
         if: matrix.platform == 'mingw'
-        run: python ci/verify.py ${{ matrix.config }}
+        run: python ci/verify.py ${{ matrix.config }} ${{ env.BENCHMARK_ARGS }}
       - name: MSVC build, tests and installed clients
         if: startsWith(matrix.platform, 'x')
         shell: cmd
-        run: ci\windows.cmd ${{ matrix.platform }} ${{ matrix.config }}
+        run: ci\windows.cmd ${{ matrix.platform }} ${{ matrix.config }} ${{ env.BENCHMARK_ARGS }}
       - name: Linux build, tests and installed clients
         if: runner.os == 'Linux'
         env:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
-        run: python ci/verify.py ${{ matrix.config }}
+        run: python ci/verify.py ${{ matrix.config }} ${{ env.BENCHMARK_ARGS }}
       - name: Replay 240 archived PSO trajectories with the installed library
         if: matrix.platform == 'gcc' && matrix.config == 'Release'
         run: |
