@@ -1,0 +1,37 @@
+{
+  "schema": "gaul-core-k3-v1",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpu": "Xeon-X5675",
+  "revision": "2882e716abe87e9b2a5846e303ea7c929fc32be4",
+  "threads": 1,
+  "rng": "builtin",
+  "objective": "OneMax64",
+  "crossover": 0.9,
+  "mutation": 0.1,
+  "elitism": "parents_die",
+  "warmup": false,
+  "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG",
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "sizes": [
+    100,
+    1000,
+    2000,
+    5000,
+    10000
+  ],
+  "generations": 3,
+  "faults": [
+    "create",
+    "grow-id",
+    "grow-rank",
+    "merge-fallback"
+  ],
+  "worker_sha256": {
+    "clean": "b7d36b62e8f65ca061cd2f2b12b010a77584e53b2cbd65806ac4bd397d361673",
+    "counts": "35c649a9c55ad30c38d9e9dd51040e41448890b2a7b089fb8ec8b62c770577ea"
+  }
+}

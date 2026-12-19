@@ -3,7 +3,9 @@
 For sequential evolution at fixed population size and generation count,
 see the separate [core scaling study](core/README.md). The
 [sorting and survival study](core/sort/README.md) includes paired
-measurements, the policy checks and an offline dashboard.
+measurements, the policy checks and an offline dashboard. The
+[entity lifecycle study](core/memory/README.md) measures lookup costs,
+allocation, deletion, reuse and logging.
 
 Enable the optional target with CMake 3.20 or newer. Use Python 3.9+
 with its standard library. The C worker owns one sequential population

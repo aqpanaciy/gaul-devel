@@ -1,0 +1,37 @@
+{
+  "schema": "gaul-core-k3-v1",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "cpu": "Xeon-X5675",
+  "revision": "2882e716abe87e9b2a5846e303ea7c929fc32be4",
+  "threads": 1,
+  "rng": "builtin",
+  "objective": "OneMax64",
+  "crossover": 0.9,
+  "mutation": 0.1,
+  "elitism": "parents_die",
+  "warmup": false,
+  "compiler": "MSVC 19.52.37032.0 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "sizes": [
+    100,
+    1000,
+    2000,
+    5000,
+    10000
+  ],
+  "generations": 3,
+  "faults": [
+    "create",
+    "grow-id",
+    "grow-rank",
+    "merge-fallback"
+  ],
+  "worker_sha256": {
+    "clean": "5531fccae31754cedf9b85781582cc720c9102258e6799b0efd4c726f1190622",
+    "counts": "7baabb92b0d4512894a16f6c76b5e67f6f1952698c34f0a1206b21c12722c4de"
+  }
+}

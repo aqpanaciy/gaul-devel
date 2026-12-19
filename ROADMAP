@@ -69,9 +69,15 @@ These milestone requirements are subject to change ;)
             |  Prioritise partial sorting for default ranking.
             |  Preserve the exact order of the entire tail.
             |  Keep shuffle sort for custom rank callbacks.
-            |  Avoid redundant lookups and disabled logging costs.
-            |  Resolve entity IDs in constant time during removal.
-            |  Batch removals where destructor semantics allow it.
+            |  Guard logging before evaluating ID and rank arguments.
+            |  On MSVC, filter and format messages before callbacks.
+            |  Remove duplicate ID scans, then resolve IDs in O(1)
+            |  during removal while preserving ID reuse order.
+            |  Benchmark tail culling separately from compaction.
+            |  Batch removals only where destructor order and
+            |  observable population state are preserved.
+            |  Evaluate optional capacity trimming against refill
+            |  cost, retained memory and allocation failure behaviour.
             |  Evaluate stable counting, reversed runs,
             |  insertion blocks and buffer reuse.
             |  Profile bit operations, allocation and synchronisation.
