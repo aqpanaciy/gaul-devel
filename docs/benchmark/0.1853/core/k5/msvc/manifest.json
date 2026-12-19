@@ -1,0 +1,39 @@
+{
+  "schema": "gaul-core-k5-v1",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "generations": 3,
+  "threads": 1,
+  "control": {
+    "revision": "b68a5c1065dc68ff21dd475968bf5fa39677c2ec",
+    "compiler": "MSVC 19.52.37032.0 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+    "library": "dc68d473eea7c69999677d902807a338f29c3fe90ede992adb5cdc807fe918cd",
+    "worker": "f8722d96bac1631254ebbabc21928b85c7130586156da96aa1f22c8fc4d8d2cd"
+  },
+  "candidate": {
+    "revision": "b68a5c1065dc68ff21dd475968bf5fa39677c2ec",
+    "compiler": "MSVC 19.52.37032.0 Debug /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1",
+    "library": "4b63f211d35f43576177d2e8d589bec2070e1e380ea78e5878d5caaec58d9319",
+    "worker": "73ba99af8194ee2295663104d7fb1428877b464cc08af8bca0281cceac8bf5ed"
+  },
+  "fields": [
+    "generation",
+    "event",
+    "id",
+    "rank",
+    "mother",
+    "father",
+    "size",
+    "free_index",
+    "calls",
+    "genome",
+    "fitness",
+    "vector",
+    "rng"
+  ],
+  "k4": "msvc"
+}

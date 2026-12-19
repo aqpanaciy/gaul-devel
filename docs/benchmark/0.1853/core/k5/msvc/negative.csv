@@ -1,0 +1,4 @@
+case,n,seed,record,generation,event,id,rank,field,expected,actual
+onemax,100,12345678,977,1,member,272,2,id,272,203
+onemax,100,12450407,977,1,member,297,2,id,297,274
+onemax,100,12555136,976,1,member,271,1,id,271,208

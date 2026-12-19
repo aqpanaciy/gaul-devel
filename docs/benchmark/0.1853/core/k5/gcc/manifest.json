@@ -1,0 +1,39 @@
+{
+  "schema": "gaul-core-k5-v1",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "generations": 3,
+  "threads": 1,
+  "control": {
+    "revision": "b68a5c1065dc68ff21dd475968bf5fa39677c2ec",
+    "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG",
+    "library": "c438b08a48aed2351703fa698dfc96a4153f2323debd7ea6f0aad7f939ecf3fa",
+    "worker": "fcf91f0fade6b977df2bc737caa05a0b7b9a973d9e82456734c7808a4a3e0f71"
+  },
+  "candidate": {
+    "revision": "b68a5c1065dc68ff21dd475968bf5fa39677c2ec",
+    "compiler": "GNU 15.2.0 Debug  -g",
+    "library": "cef39292a3e2daee8be9bd0f3e08bc29f52d8d0e42442b6fdf0abb7f1b41c16f",
+    "worker": "f36c0c75ce05648a085598c4390403544b7a2ff2bf687e17bfcbaa438b3a83d9"
+  },
+  "fields": [
+    "generation",
+    "event",
+    "id",
+    "rank",
+    "mother",
+    "father",
+    "size",
+    "free_index",
+    "calls",
+    "genome",
+    "fitness",
+    "vector",
+    "rng"
+  ],
+  "k4": "gcc"
+}

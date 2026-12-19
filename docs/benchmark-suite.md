@@ -217,6 +217,9 @@ ID and rank scans, pointer shifts, memory retention and logging costs.
 The [K4 fitness cost study](benchmark-core-k4-0.1853.md) separates
 initial scoring, accepted and rejected offspring, parent rescoring
 and local search at fixed work.
+The [K5 trajectory study](benchmark-core-k5-0.1853.md) compares
+individual events, ranked populations and generator state across
+builds, including save and resume for selected binary workloads.
 
 The [CI and portability guide](benchmark-portability-0.1853.md)
 records profile triggers, control provenance, exact binary comparisons

@@ -85,7 +85,12 @@ These milestone requirements are subject to change ;)
             |  Preserve ABI, entity IDs, tie and callback order,
             |  saved data and evolution trajectories.
             |  Tidy and rationalise S-Lang interface, and provide examples.
-            |  Checkpoint files.
+            |  Implement a general checkpoint and resume API in GAUL.
+            |  Restore population order, IDs, fitness vectors, RNG
+            |  streams and optimiser state in a new process.
+            |  Provide hooks for application data and callbacks.
+            |  Version and validate checkpoints, preserve legacy
+            |  population files and verify replay against K5 traces.
             |  Further support for alternative language bindings/wrappers.
 ------------+--------------------------------------------------------
  0.1856     |  Offer Windows DLLs with installer.

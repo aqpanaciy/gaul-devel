@@ -7,7 +7,9 @@ measurements, the policy checks and an offline dashboard. The
 [entity lifecycle study](core/memory/README.md) measures lookup costs,
 allocation, deletion, reuse and logging. The
 [fitness cost study](core/fitness/README.md) pairs native and expensive
-evaluations and checks their full generation traces.
+evaluations and checks their full generation traces. The
+[trajectory study](core/trajectory/README.md) locates the first
+event mismatch and verifies split runs in fresh processes.
 
 Enable the optional target with CMake 3.20 or newer. Use Python 3.9+
 with its standard library. The C worker owns one sequential population
