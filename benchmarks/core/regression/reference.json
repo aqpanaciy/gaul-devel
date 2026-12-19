@@ -1,0 +1,45 @@
+{
+  "version": "gaul-core-reference-v1",
+  "threads": 1,
+  "pointer_bytes": 8,
+  "features": {
+    "gcc": {"PTHREADS": "ON", "FORK": "ON", "OPENMP": "OFF", "MPI": "OFF", "SLANG": "OFF"},
+    "msvc": {"PTHREADS": "OFF", "FORK": "OFF", "OPENMP": "OFF", "MPI": "OFF", "SLANG": "OFF"}
+  },
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "n": 100,
+  "generations": 3,
+  "timing": {
+    "n": 500,
+    "rounds": 4,
+    "review": 1.05,
+    "slow": 1.1,
+    "votes": 9
+  },
+  "files": {
+    "k1/gcc/manifest.json": "61951d0718aac5fec26a0930108d12491bf619189bc9923e8ac1dd705378ce7c",
+    "k1/gcc/runs.csv": "ad5d4b176dda86e6af5c2724e4b999adf5ca94699cbdbad97904ba793957f76b",
+    "k1/msvc/manifest.json": "726e5cc7578daeb1820ae843b0c5c0ca5e0ba8d9048ff5a172546fff614d0cb2",
+    "k1/msvc/runs.csv": "e66560afb4b2e9b0249db4a95c4365d78918596cc7d26729e2cefd6b668a8149",
+    "k2/manifest.json": "a17e1500d85f872b2fa58d0cdb30221f9706dfb5a9c01470a2f8d83fad699521",
+    "k2/summary.csv": "00f2a2a3adfa909dd8126c4888530dd705ffbe8006d9bee6e3e81df218471968",
+    "k3/gcc/counters.csv": "aaa8083bae7cec7a9d4f694a8c04286c17805a1c6ddff89e991516a6ae8da8e3",
+    "k3/gcc/manifest.json": "33a35d746debe856860865b0a51df2b35288ec29f9eb7604aa1bf3ddd3fb3a6d",
+    "k3/gcc/trace.csv": "154493019e5c8fc412d2896168cb93cbdc5a99908fa8c13b1c9e86dbec2921d3",
+    "k3/msvc/counters.csv": "675ae6c7851c2d32817b40fcdd570582be9fdbc8289fa16fad7d0c8cef370bd8",
+    "k3/msvc/manifest.json": "42dd5b2e8927ff1b702206a416b5f0e82162860057ec43a3233897481dc290b6",
+    "k3/msvc/trace.csv": "c53f13a6d33ded62ce1ab44c58dd6d8bd7eb5a0e1b83bb74af130d8c4331c1f5",
+    "k4/gcc/manifest.json": "6cc8f35c0b8f313c5971a081b3d8a2aee43e0dd873ac10e98f5e698749d2d418",
+    "k4/gcc/runs.csv": "bb9155022d4198bff5e738f28269facaf4cac402a9f3e49d215f53aacda20964",
+    "k4/msvc/manifest.json": "0d44f0dee36d12882f07f1deaa56fc9fb56c3008fa87fe3a52850243fde26dc1",
+    "k4/msvc/runs.csv": "466d5c23c985ea372facb5b4f3f499f58af1880a4e85b58611c6329bdec94928",
+    "k5/gcc/manifest.json": "3148a134d6b48d132b954b999e5f36cf1ca00c6a46132b23a35a957544e76b18",
+    "k5/gcc/runs.csv": "4b6c8f0879493fe502b083e81622935e3bc0bea8eb714fa2b0f64b9cffc0a9b6",
+    "k5/msvc/manifest.json": "9c7855dac8c48155da8593e9ff244f805583177b85f61011eb8844eeb77216c7",
+    "k5/msvc/runs.csv": "3b74e44aa6628e5be70f38f2c2d3acf235c14c8ed58d6849e22690182078dad0"
+  }
+}

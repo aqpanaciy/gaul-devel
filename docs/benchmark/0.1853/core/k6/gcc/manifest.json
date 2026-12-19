@@ -1,0 +1,70 @@
+{
+  "schema": "gaul-core-k6-v1",
+  "host": "gcc",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpu": "Xeon-X5675",
+  "revision": "a94294d8415dcc02be593b7d67971f15d7691f15",
+  "candidate_revision": "a94294d8415dcc02be593b7d67971f15d7691f15",
+  "reference": "gaul-core-reference-v1",
+  "reference_sha256": "e5d3dc30fe84510a1040f615ad273cf3b9f345a2a82788193fd09dea6205e09c",
+  "policy": {
+    "n": 500,
+    "rounds": 4,
+    "review": 1.05,
+    "slow": 1.1,
+    "votes": 9
+  },
+  "control": {
+    "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG",
+    "pointer_bytes": 8,
+    "features": {
+      "FORK": "ON",
+      "MPI": "OFF",
+      "OPENMP": "OFF",
+      "PTHREADS": "ON",
+      "SLANG": "OFF"
+    },
+    "hashes": {
+      "OFF": "5b454976bc22503e62734598b37898a485c55f94a7174244ec4bcc50684219c5",
+      "fitness": "2b9b74b2658b358025bc86c13a32eb494067cd4784b41cebd5e0a514f9bd6b8d",
+      "trajectory": "32d00060b5a44e820889f76bfcbff2352dc18d157281ec3b75c85e4d12149f43",
+      "ON": "ef133d88df0882ee85305737bf559e611515e6a5313407b1c9cb2c20bfc132e7",
+      "entities": "b22c3b8c45ce830f9528194adc42bbd139978f9ca54b18b9ecfacd87a3e93e56"
+    }
+  },
+  "candidate": {
+    "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG",
+    "pointer_bytes": 8,
+    "features": {
+      "FORK": "ON",
+      "MPI": "OFF",
+      "OPENMP": "OFF",
+      "PTHREADS": "ON",
+      "SLANG": "OFF"
+    },
+    "hashes": {
+      "OFF": "5b454976bc22503e62734598b37898a485c55f94a7174244ec4bcc50684219c5",
+      "fitness": "ca42b173f0e9e7eade3acae10eaf1a133c509e79583ccccc6c43e206db8278ca",
+      "trajectory": "85c9db7f016e8b13dd0d1508532d6252f25e3def9c4c1061adb89f641b3b5368",
+      "ON": "72c02727cf7f9db91e1ca9890071597c1be459c47a6ee84dd199e85f4adab972",
+      "entities": "00e940569a047bdcb28af1ddc0a523d0217df80bd1eeccb4d60f5cc16ad6065e"
+    }
+  },
+  "reproduce": [
+    "python",
+    "-B",
+    "benchmarks/core/regression/detect.py",
+    "CONTROL",
+    "CANDIDATE",
+    "NEW_OUTPUT",
+    "--host",
+    "gcc",
+    "--revision",
+    "a94294d8415dcc02be593b7d67971f15d7691f15",
+    "--candidate-revision",
+    "a94294d8415dcc02be593b7d67971f15d7691f15",
+    "--prove",
+    "--cpu",
+    "Xeon-X5675"
+  ]
+}

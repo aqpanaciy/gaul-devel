@@ -220,6 +220,9 @@ and local search at fixed work.
 The [K5 trajectory study](benchmark-core-k5-0.1853.md) compares
 individual events, ranked populations and generator state across
 builds, including save and resume for selected binary workloads.
+The [K6 regression study](benchmark-core-k6-0.1853.md) checks
+compatible counters, event streams and paired timings against
+versioned controls. Its timing policy is local to the pilot.
 
 The [CI and portability guide](benchmark-portability-0.1853.md)
 records profile triggers, control provenance, exact binary comparisons

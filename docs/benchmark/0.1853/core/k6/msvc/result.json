@@ -1,0 +1,195 @@
+{
+  "status": "pass",
+  "timing": "paired",
+  "scope": "fault injection",
+  "results": {
+    "clean": {
+      "status": "pass",
+      "findings": [],
+      "series": [
+        {
+          "state": "pass",
+          "median_ratio": 1.0015689534459606,
+          "votes": 0
+        }
+      ]
+    },
+    "lookup": {
+      "status": "regression",
+      "findings": [
+        {
+          "seed": 12345678,
+          "phase": "rank",
+          "field": "id_calls",
+          "expected": "100",
+          "actual": "101"
+        },
+        {
+          "seed": 12450407,
+          "phase": "rank",
+          "field": "id_calls",
+          "expected": "100",
+          "actual": "101"
+        },
+        {
+          "seed": 12555136,
+          "phase": "rank",
+          "field": "id_calls",
+          "expected": "100",
+          "actual": "101"
+        }
+      ],
+      "detected": true
+    },
+    "shift": {
+      "status": "regression",
+      "findings": [
+        {
+          "seed": 12345678,
+          "phase": "rank",
+          "field": "shifts",
+          "expected": "2475",
+          "actual": "2549"
+        },
+        {
+          "seed": 12450407,
+          "phase": "rank",
+          "field": "shifts",
+          "expected": "2475",
+          "actual": "2549"
+        },
+        {
+          "seed": 12555136,
+          "phase": "rank",
+          "field": "shifts",
+          "expected": "2475",
+          "actual": "2549"
+        }
+      ],
+      "detected": true
+    },
+    "evaluation": {
+      "status": "regression",
+      "findings": [
+        {
+          "seed": 12345678,
+          "case": "onemax",
+          "expected_calls": 670,
+          "actual_calls": 671,
+          "record": 101,
+          "generation": "0",
+          "event": "evaluate",
+          "id": "403",
+          "rank": "0",
+          "field": "calls",
+          "expected": "1",
+          "actual": "2"
+        },
+        {
+          "seed": 12450407,
+          "case": "onemax",
+          "expected_calls": 670,
+          "actual_calls": 671,
+          "record": 101,
+          "generation": "0",
+          "event": "evaluate",
+          "id": "403",
+          "rank": "0",
+          "field": "calls",
+          "expected": "1",
+          "actual": "2"
+        },
+        {
+          "seed": 12555136,
+          "case": "onemax",
+          "expected_calls": 670,
+          "actual_calls": 671,
+          "record": 101,
+          "generation": "0",
+          "event": "evaluate",
+          "id": "403",
+          "rank": "0",
+          "field": "calls",
+          "expected": "1",
+          "actual": "2"
+        }
+      ],
+      "detected": true
+    },
+    "stability": {
+      "status": "regression",
+      "findings": [
+        {
+          "seed": 12345678,
+          "case": "onemax",
+          "expected_calls": 670,
+          "actual_calls": 670,
+          "record": 977,
+          "generation": "1",
+          "event": "member",
+          "id": "272",
+          "rank": "2",
+          "field": "id",
+          "expected": "272",
+          "actual": "203"
+        },
+        {
+          "seed": 12450407,
+          "case": "onemax",
+          "expected_calls": 670,
+          "actual_calls": 670,
+          "record": 977,
+          "generation": "1",
+          "event": "member",
+          "id": "297",
+          "rank": "2",
+          "field": "id",
+          "expected": "297",
+          "actual": "274"
+        },
+        {
+          "seed": 12555136,
+          "case": "onemax",
+          "expected_calls": 670,
+          "actual_calls": 670,
+          "record": 976,
+          "generation": "1",
+          "event": "member",
+          "id": "271",
+          "rank": "1",
+          "field": "id",
+          "expected": "271",
+          "actual": "208"
+        }
+      ],
+      "detected": true
+    },
+    "slow": {
+      "status": "regression",
+      "findings": [],
+      "series": [
+        {
+          "state": "slow",
+          "median_ratio": 3.2973884151299053,
+          "votes": 12
+        },
+        {
+          "state": "slow",
+          "median_ratio": 3.3074413953538464,
+          "votes": 12
+        }
+      ]
+    },
+    "replay": {
+      "status": "pass",
+      "findings": [],
+      "series": [
+        {
+          "state": "pass",
+          "median_ratio": 1.0001889799031258,
+          "votes": 0
+        }
+      ]
+    }
+  }
+}

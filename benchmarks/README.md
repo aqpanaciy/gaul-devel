@@ -9,7 +9,9 @@ allocation, deletion, reuse and logging. The
 [fitness cost study](core/fitness/README.md) pairs native and expensive
 evaluations and checks their full generation traces. The
 [trajectory study](core/trajectory/README.md) locates the first
-event mismatch and verifies split runs in fresh processes.
+event mismatch and verifies split runs in fresh processes. The
+[regression detector](core/regression/README.md) compares a candidate
+with pinned core controls and can demonstrate five injected faults.
 
 Enable the optional target with CMake 3.20 or newer. Use Python 3.9+
 with its standard library. The C worker owns one sequential population
