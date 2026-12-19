@@ -10,6 +10,7 @@ from unittest.mock import patch
 from compact import compact, inventory, load, validate
 from portability import audit, audit_real, check_status, exact, references
 from report import compare, distribution, paired, report, success, summarize
+from research import execute as research
 from run import write_json
 from series import execute, plan, schedule
 
@@ -58,6 +59,8 @@ class Statistics(unittest.TestCase):
         groups["sphere", 2, "de"].reverse()
         effects = list(compare("sphere", 2, "ga", "de", groups))
         self.assertEqual([r["signal"] for r in effects], ["gain", "gain", "insufficient"])
+        quality = list(compare("sphere", 2, "ga", "de", groups, include_time=False))
+        self.assertEqual(quality, effects[1:])
         groups["sphere", 2, "de"][0]["initial"] = "different"
         with self.assertRaisesRegex(ValueError, "unpaired"):
             list(compare("sphere", 2, "ga", "de", groups))
@@ -119,6 +122,26 @@ class Evidence(unittest.TestCase):
         self.assertEqual(inventory(self.root/"first"), inventory(self.root/"second"))
         self.assertEqual(len(self.data), 25)
         self.assertTrue(all(r["status"] == "budget" for r in self.data))
+
+    def test_concurrent_research(self):
+        grid = plan("research")
+        grid.update(cells=[["sphere", 2, "ga"], ["sphere", 2, "de"]],
+                    seeds=grid["seeds"][:2], budget=1000)
+        raw, saved, out = (self.root/name for name in ("concurrent", "inputs", "report"))
+        with patch("research.plan", return_value=grid), patch("compact.plan", return_value=grid):
+            research(WORKER, raw, 2)
+            compact(raw, saved)
+            meta, rows = load(saved)
+            self.assertEqual(len(rows), 4)
+            self.assertEqual(meta["concurrency"]["jobs"], 2)
+            report(saved, out)
+            self.assertIn("Concurrent quality trials", (out/"report.md").read_text())
+            effects = (out/"effects.csv").read_text()
+            self.assertIn(",error,", effects)
+            self.assertNotIn(",seconds,", effects)
+            for jobs in (0, True, 1.5):
+                with self.assertRaisesRegex(ValueError, "concurrency"):
+                    validate(dict(meta, concurrency=dict(jobs=jobs)), rows)
 
     def test_exclusion(self):
         data = deepcopy(self.data)

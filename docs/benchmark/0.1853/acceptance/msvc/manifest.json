@@ -1,0 +1,70 @@
+{
+  "schema": "gaul-core-k6-v1",
+  "host": "msvc",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "cpu": "Xeon-X5675",
+  "revision": "0009630e4e49c4bc4c9d8e85d54db41b151484b9",
+  "candidate_revision": "0009630e4e49c4bc4c9d8e85d54db41b151484b9",
+  "reference": "gaul-core-reference-v1",
+  "reference_sha256": "e5d3dc30fe84510a1040f615ad273cf3b9f345a2a82788193fd09dea6205e09c",
+  "policy": {
+    "n": 500,
+    "rounds": 4,
+    "review": 1.05,
+    "slow": 1.1,
+    "votes": 9
+  },
+  "control": {
+    "compiler": "MSVC 19.52.37032.0 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+    "pointer_bytes": 8,
+    "features": {
+      "FORK": "OFF",
+      "MPI": "OFF",
+      "OPENMP": "OFF",
+      "PTHREADS": "OFF",
+      "SLANG": "OFF"
+    },
+    "hashes": {
+      "OFF": "947d83d8523c6ee877727ab695c35de0bcec2691c9d081a9bbbc55201040aa97",
+      "fitness": "f7b6df88c460844c00167e24286918728a162a6f752830b5320ec29ca2970517",
+      "trajectory": "0aea9f950f500dee90cb262f7b0da282c9ebbcf9e311d5b8170ac5118ebcdcf8",
+      "ON": "608d7d9b3cca8212747352135ae9c5554d258af5bfe303b5e616d21001745e07",
+      "entities": "f879403f44e2fcb56b999623479df6dcdef6152763e4c7302c3461cf15324bd7"
+    }
+  },
+  "candidate": {
+    "compiler": "MSVC 19.52.37032.0 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+    "pointer_bytes": 8,
+    "features": {
+      "FORK": "OFF",
+      "MPI": "OFF",
+      "OPENMP": "OFF",
+      "PTHREADS": "OFF",
+      "SLANG": "OFF"
+    },
+    "hashes": {
+      "OFF": "8d673ea5d9d74730acd81720d92d6783cb7f362e21de80989a17ef0bbd763759",
+      "fitness": "c31428bbbbddfc21370021c395fd88c125325cf69587e7d27cc63034bf4a0efd",
+      "trajectory": "71769a140d29e6f5f6f713f7dee4506173ccaf46a1a00e01f73bfb7b036c9049",
+      "ON": "34f9e587e4df67c1ae826fc1de096fb4cc4165b5a09cf967a2ccf6155ade651d",
+      "entities": "d1353d216a08dc809d99daaeeee21161158df0016bc16d9a57dd321d53579a00"
+    }
+  },
+  "reproduce": [
+    "python",
+    "-B",
+    "benchmarks/core/regression/detect.py",
+    "CONTROL",
+    "CANDIDATE",
+    "NEW_OUTPUT",
+    "--host",
+    "msvc",
+    "--revision",
+    "0009630e4e49c4bc4c9d8e85d54db41b151484b9",
+    "--candidate-revision",
+    "0009630e4e49c4bc4c9d8e85d54db41b151484b9",
+    "--prove",
+    "--cpu",
+    "Xeon-X5675"
+  ]
+}

@@ -250,8 +250,18 @@ On Linux use a shell with GCC, G++, Clang, Clang++ and Ninja available.
     CC=clang CXX=clang++ python3 ci/verify.py Debug --out build/san --sanitize --benchmarks
 
 Pass --benchmarks to include the GAUL Benchmark Suite tests as in the
-Release matrix and sanitizer workflow. See benchmarks/README.md for
-standalone commands and coverage.
+Release matrix and sanitizer workflow. From a source checkout with Ninja
+and a configured compiler, compare the two modes in fresh directories.
+
+    python ci/verify.py Release --out build/core-only
+    python ci/verify.py Release --benchmarks --out build/with-suite
+
+For standalone CMake builds set -DGAUL_BUILD_BENCHMARKS=ON (default OFF).
+Use the worker from the build tree with its .build file. The suite uses
+Python 3.9+ and the standard library. The installed library does not
+require the runner. See benchmarks/README.md for the OneMax example and
+tests/README for profiles. The full Research series needs substantial
+disk space and runs separately from CTest.
 
 The driver builds and installs the library, tests C and C++ consumers
 against that prefix and builds saveload as a separate user program.

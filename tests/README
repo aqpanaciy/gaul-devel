@@ -1,6 +1,33 @@
 GAUL regression tests
 =====================
 
+GAUL Benchmark Suite
+--------------------
+
+From a source checkout, enable GAUL_BUILD_BENCHMARKS and build all
+targets as described in benchmarks/README.md. Run
+
+    ctest --test-dir build/bench -R "^benchmark_" --no-tests=error --output-on-failure
+
+Add -C Release for multi-configuration builds. All 14 tests must run.
+Smoke exercises all 11 tasks. For a separate serial Regression series
+on Linux run the following commands with unused output paths.
+
+    python3 -B benchmarks/series.py build/bench/benchmarks/gaul_benchmark build/raw --profile regression
+    python3 -B benchmarks/compact.py build/raw build/input
+    python3 -B benchmarks/report.py build/input build/output
+    python3 -B benchmarks/portability.py check build/raw build/input build/audit.json
+
+Use the Windows executable path in benchmarks/README.md on Windows.
+Regression checks 410 trials. Research uses 7300 and has separate
+seeds. Preserve resource stops in the audit and exclude them from
+fixed-budget estimates. Never use concurrent trials to compare speed.
+See docs/benchmark-acceptance-0.1853.md for control data and separate
+core regression checks. Timing on shared CI runners is diagnostic.
+
+Library checks
+--------------
+
 For the 0.1852 compatibility checks against 0.1851-0, including native
 layout probes and saved population replay, see docs/baseline-0.1851.md.
 For installed header tests, the API inventory and running old client

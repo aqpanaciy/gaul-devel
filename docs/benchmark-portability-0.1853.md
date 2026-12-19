@@ -143,5 +143,6 @@ The local control archive contains the raw Smoke and Regression data,
 compact input and statistical output. All 437 internal checksum lists
 were verified. SHA-256 of `control.tar.gz` is
 `06ba3d645e60ef45cd322e1e5a7df800c82c81ca997a948351e4f240bbd4b106`.
-Only the two CSV controls are tracked in Git. The full Research schedule
-was checked for coverage without launching the 7300 trials.
+Only the two CSV controls from this portability run are tracked in Git.
+Stage 6.7 checked Research coverage. The separate
+[acceptance run](benchmark-acceptance-0.1853.md) executes all 7300 trials.

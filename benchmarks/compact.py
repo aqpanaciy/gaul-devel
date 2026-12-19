@@ -169,6 +169,11 @@ def trial(folder, key, elapsed, meta):
 def validate(meta, data):
     grid = meta["plan"]
     require(grid == plan(grid["profile"]), "incompatible plan or seeds")
+    if "concurrency" in meta:
+        require(isinstance(meta["concurrency"], dict), "invalid Research concurrency")
+        jobs = meta["concurrency"].get("jobs")
+        require(grid["profile"] == "research" and type(jobs) is int and jobs > 0,
+                "invalid Research concurrency")
     env = meta["environment"]
     require(all(k in env for k in ENV) and env["threads"] == env["repeats"] == 1
             and all(checksum(env[k]) for k in ENV if k.endswith("_sha256")), "build metadata")
@@ -230,6 +235,8 @@ def compact(folder, out):
     grid = json.loads((folder/"plan.json").read_bytes())
     require(grid == plan(grid["profile"]), "incompatible plan")
     meta = dict(plan=grid, configurations={})
+    if (folder/"concurrency.json").exists():
+        meta["concurrency"] = json.loads((folder/"concurrency.json").read_bytes())
     expected = [name(key) for key in schedule(grid)]
     require(set(expected) == {p.name for p in folder.iterdir() if p.is_dir()}, "unexpected trial set")
     times = list(rows(folder/"elapsed.csv", ("trial", "seconds", "exit")))

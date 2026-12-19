@@ -56,7 +56,7 @@ def paired(delta):
                 gain=median(delta) if delta else None, low95=low, high95=high)
 
 
-def compare(task, size, a, b, groups):
+def compare(task, size, a, b, groups, include_time=True):
     first, second = (groups[task, size, m] for m in (a, b))
     right = {r["seed"]: r for r in second}
     pairs = []
@@ -66,7 +66,7 @@ def compare(task, size, a, b, groups):
             require(x["initial"] and x["initial"] == y["initial"],
                     f"unpaired initial populations for {task} {size} {a} {b} {x['seed']}")
             pairs.append((x, y))
-    metrics = ["seconds"]
+    metrics = ["seconds"] if include_time else []
     if task.startswith("zdt"):
         metrics.extend(f"{kind}_{metric}" for kind in SETS for metric in ("igd", "hv"))
     else:
@@ -126,7 +126,7 @@ def summarize(meta, data):
                             **distribution([float(r["elapsed"]) for r in runs])))
     for (task, size), variants in methods.items():
         for a, b in combinations(variants, 2):
-            effects.extend(compare(task, size, a, b, groups))
+            effects.extend(compare(task, size, a, b, groups, "concurrency" not in meta))
     return summaries, metrics, effects
 
 
@@ -161,12 +161,18 @@ def markdown(meta, data, summaries, metrics, effects, costs):
              f"Of {len(data)} trials, {len(data)-sum(invalid.values())} completed. "
              "Excluded outcomes " + (", ".join(f"{k} ({v})" for k,v in sorted(invalid.items())) or "none") + ".",
              "Run IDs and failure reasons remain in the compact input. "
-             "Only completed fixed-budget runs enter quality and worker timing estimates.",
-             "", "## Serial cost", "",
-             f"Worker time including startup and event output sums to "
-             f"{sum(float(r['seconds']) for r in data):.2f} s. "
-             f"Total CLI time including analysis and failed attempts is "
-             f"{sum(float(r['elapsed']) for r in data):.2f} s."]
+             "Only completed fixed-budget runs enter quality and worker timing estimates.", ""]
+    if "concurrency" in meta:
+        lines.extend(["## Concurrent quality trials", "",
+                      f"Up to {meta['concurrency']['jobs']} separate single-threaded workers ran at once. "
+                      "Timing samples are retained for diagnosis only. "
+                      "Elapsed times are excluded from paired comparisons."])
+    else:
+        lines.extend(["## Serial cost", "",
+                      f"Worker time including startup and event output sums to "
+                      f"{sum(float(r['seconds']) for r in data):.2f} s. "
+                      f"Total CLI time including analysis and failed attempts is "
+                      f"{sum(float(r['elapsed']) for r in data):.2f} s."])
     if costs:
         lines.extend(["", "Projected seconds use per-cell CLI means on this machine. "
                       "Extremes sum the observed cell minima and maxima and give scenarios only. "

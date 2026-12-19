@@ -35,9 +35,14 @@ The [binary packages](INSTALL) include two OneMax and two PSO examples.
 Build them directly from the extracted package. MinGW-w64 x64 has a
 separate archive from MSVC x86 and x64.
 
-The source tree contains the [Benchmark Suite specification](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-suite.md)
-and [historical pilot](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-baseline-0.1852.md). The pilot
-predates the Polynomial bounds fix. The full suite is planned for 0.1853.
+The optional [GAUL Benchmark Suite](https://github.com/aqpanaciy/gaul-devel/blob/master/benchmarks/README.md)
+covers 11 binary, continuous and multiobjective tasks. Run
+`python ci/verify.py Release --benchmarks --out build/suite` with Ninja
+from a source checkout in a configured compiler environment. Choose a
+fresh output directory. See the [specification](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-suite.md)
+and [0.1853 results and limitations](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-acceptance-0.1853.md).
+The [historical pilot](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/benchmark-baseline-0.1852.md)
+predates the Polynomial bounds fix.
 
 ## Quick start from source
 

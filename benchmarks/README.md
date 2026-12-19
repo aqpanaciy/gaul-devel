@@ -37,6 +37,26 @@ build per revision. For exported sources pass
 `-DGAUL_BENCHMARK_REVISION=<source-sha>` at configure time. A missing
 revision is recorded as null. Use clean, identified sources for baselines.
 
+## Research quality run
+
+For the [0.1853 acceptance matrix](../docs/benchmark-acceptance-0.1853.md),
+use a fresh directory on local storage. Choose the number of simultaneous
+workers to fit your CPU and memory. Each process runs one sequential trial.
+
+```sh
+worker=build/bench/benchmarks/gaul_benchmark
+python3 -B benchmarks/research.py "$worker" build/research --jobs 10
+python3 -B benchmarks/compact.py build/research build/research-input
+python3 -B benchmarks/report.py build/research-input build/research-report
+python3 -B benchmarks/portability.py check build/research build/research-input build/audit.json
+```
+
+Keep the complete directory including `concurrency.json`. The log follows
+the seeded schedule regardless of completion order. Paired effects omit
+timings in this mode. For serial measurements use
+`python3 -B benchmarks/series.py "$worker" build/serial --profile research`
+on an idle host and substitute that directory in the analysis commands.
+
 ## Continuous integration
 
 GitHub Actions runs the Benchmark Suite in the Release jobs for GCC,

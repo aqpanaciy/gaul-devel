@@ -3,12 +3,13 @@
 Use the [0.1852-0 candidate baseline](benchmark-release-0.1852.md) for
 comparisons with 0.1853. The [historical pilot](benchmark-baseline-0.1852.md)
 preserves results before the Polynomial bounds fix.
-Implementation of the eleven task adapters, a common runner and front metrics
-belongs to 0.1853. The pilot measures historical examples under their own rules.
+The [0.1853 acceptance report](benchmark-acceptance-0.1853.md) covers the
+eleven task adapters, common runner, front metrics and core controls.
+The pilot measures historical examples under their own rules.
 
 See the [0.1853 handoff](benchmark-handoff-0.1853.md) for the frozen pilot
 matrices, replay results and exclusions. The [runner guide](../benchmarks/README.md)
-describes the binary and real profiles and their artifacts. See the
+describes the binary, real and ZDT profiles and their artifacts. See the
 [binary replay and Trap-5 pilot](benchmark-binary-0.1853.md) and the
 [real pilot and local solver costs](benchmark-real-0.1853.md). Use the
 [corrected binomial DE baseline](de-binomial-0.1853.md) for current runs. The

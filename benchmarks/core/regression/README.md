@@ -54,6 +54,21 @@ interpret a skipped timing test as evidence of unchanged speed.
 
 ## Reading the result
 
+For the [0.1853 acceptance replay](../../../docs/benchmark-acceptance-0.1853.md),
+use the K1 build root, the verified K5 results directory and the K6
+control build on the corresponding host. For example, on Linux run
+
+```sh
+python3 -B benchmarks/core/regression/replay.py build/k6/control --host gcc --k1 build/k1 --k5 results/gcc
+```
+
+This checks K1 counters and traces, K3 allocation cases, states and
+counters, K4 evaluation counts and final populations and the K5 CSV
+files against that compiler's controls. Run it outside timed comparisons.
+The K2 drivers have separate CTest checks.
+
+### Detector exit codes and files
+
 - Exit 0 means the selected checks passed. In proof mode the four
   deterministic regressions must be identified correctly on each seed
   and the slow worker must be detected if timing is enabled. Clean
