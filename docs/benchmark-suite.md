@@ -214,6 +214,9 @@ The [K2 sorting and survival study](benchmark-core-k2-0.1853.md)
 separates sort costs, survival costs and three-generation OneMax time.
 The [K3 entity lifecycle study](benchmark-core-k3-0.1853.md) measures
 ID and rank scans, pointer shifts, memory retention and logging costs.
+The [K4 fitness cost study](benchmark-core-k4-0.1853.md) separates
+initial scoring, accepted and rejected offspring, parent rescoring
+and local search at fixed work.
 
 The [CI and portability guide](benchmark-portability-0.1853.md)
 records profile triggers, control provenance, exact binary comparisons

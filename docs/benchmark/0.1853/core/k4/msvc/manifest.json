@@ -1,0 +1,63 @@
+{
+  "schema": "gaul-core-k4-v1",
+  "revision": "9621c2df03d4445bfab028b972cfeaa048f9d901",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "cpu": "Xeon-X5675",
+  "compiler": "MSVC 19.52.37032.0 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+  "workers": {
+    "clean": "99d0a1d3617753702cca2efb0786483ed9610aac38aa8e8d6e6bab2574b7e54d",
+    "counts": "2eeadce08214af62215cafbd09ac61e101978e3990d8a708a77fc8dbd3506671",
+    "phases": "f2f4ff92575e6659377f10ff653d2359149cc16b4ef3e97a702d389c8e5826b4",
+    "trace": "b3914ed56c85ae545682f41e1eba901e5620e5a597c1e7ccb3436074a57e081d"
+  },
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "threads": 1,
+  "rng": "builtin",
+  "generations": 3,
+  "crossover": 0.9,
+  "mutation": 0.1,
+  "warmup": false,
+  "sizes": {
+    "onemax": [
+      100,
+      500,
+      1000,
+      2000,
+      5000
+    ],
+    "rescore": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "reject": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "climb": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "rosenbrock": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "zdt3": [
+      100,
+      500,
+      1000,
+      2000
+    ]
+  }
+}

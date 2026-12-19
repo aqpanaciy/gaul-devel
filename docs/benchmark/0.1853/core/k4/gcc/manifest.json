@@ -1,0 +1,63 @@
+{
+  "schema": "gaul-core-k4-v1",
+  "revision": "9621c2df03d4445bfab028b972cfeaa048f9d901",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpu": "Xeon-X5675",
+  "compiler": "GNU 15.2.0 Release  -O3 -DNDEBUG",
+  "workers": {
+    "clean": "381c3ba0fc6ca6e795c08a7d79db54a71183abb7b21e9fd50fa0b193390eda30",
+    "counts": "3e36a96bd17d67b819f7ffc5f1e8718d36f895bdb79460c31db603065b97465a",
+    "phases": "1661dc49f81126ed697e263a26ce970c31975ce143d4afaf9bcecdbc43af0ce6",
+    "trace": "2b90db4678b61ffda3f86d76fafbdf679ce83ca1dba47d5f5d76add407c1cf23"
+  },
+  "seeds": [
+    12345678,
+    12450407,
+    12555136
+  ],
+  "threads": 1,
+  "rng": "builtin",
+  "generations": 3,
+  "crossover": 0.9,
+  "mutation": 0.1,
+  "warmup": false,
+  "sizes": {
+    "onemax": [
+      100,
+      500,
+      1000,
+      2000,
+      5000
+    ],
+    "rescore": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "reject": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "climb": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "rosenbrock": [
+      100,
+      500,
+      1000,
+      2000
+    ],
+    "zdt3": [
+      100,
+      500,
+      1000,
+      2000
+    ]
+  }
+}
