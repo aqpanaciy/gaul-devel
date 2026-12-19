@@ -1,7 +1,9 @@
 # Running a GAUL trial
 
 For sequential evolution at fixed population size and generation count,
-see the separate [core scaling study](core/README.md).
+see the separate [core scaling study](core/README.md). The
+[sorting and survival study](core/sort/README.md) includes paired
+measurements, the policy checks and an offline dashboard.
 
 Enable the optional target with CMake 3.20 or newer. Use Python 3.9+
 with its standard library. The C worker owns one sequential population

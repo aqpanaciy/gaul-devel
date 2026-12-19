@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GAUL K2 · Sorting and survival</title>
+<style>
+*{box-sizing:border-box} body{background:#f4f6f7;color:#182b38;margin:0;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1150px,96%);margin:32px auto} h1{font-size:clamp(28px,4vw,42px);line-height:1.2;margin:8px 0}
+h2{font-size:21px;margin:0 0 12px} p{margin:8px 0 18px;color:#425867}
+small,label,th{font-size:12px;letter-spacing:.04em;font-weight:650}small{color:#087367}
+section,nav{background:white;border:1px solid #d5dfe2;border-radius:12px;margin:16px 0;padding:22px}
+nav{display:flex;flex-wrap:wrap;gap:14px;align-items:end}label{flex:1;min-width:120px;color:#304858}
+select{display:block;width:100%;padding:10px 6px;border:1px solid #aebfc6;border-radius:6px;color:#112c3b;background:white;font-size:14px;margin-top:5px}
+button{color:white;background:#165b65;border:0;border-radius:7px;padding:12px;cursor:pointer}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:10px 8px;border-bottom:1px solid #e8edef}
+th{color:#4d6270;background:#f6f8f9} td:first-child,th:first-child{text-align:left}
+tbody tr:hover{background:#f2f8f9}.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
+.grid section{margin:0} .line{display:grid;grid-template-columns:98px 1fr 68px;gap:10px;align-items:center;margin:10px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.line b{text-align:right}.bar{height:16px;background:#edf2f3;border-radius:3px;overflow:hidden}
+i{display:block;height:100%;background:#167f73}.axis{background:linear-gradient(to right,#f0f3f5 49.6%,#91a6b0 49.6% 50.4%,#f0f3f5 50.4%)}
+.neg{color:#ab4120}.pos{color:#087366}.note{font-size:13px;margin:12px 0 0}
+code{font-size:13px} @media(max-width:600px){section,nav{padding:14px}main{margin:18px auto}}
+</style>
+<main>
+<small>GAUL &nbsp; / &nbsp; BENCHMARK SUITE &nbsp; / &nbsp; K2</small>
+<h1>Sorting and survivor selection</h1>
+<p>Library <code>26854d3</code> · Xeon X5675 · Five seeds · Six measured rounds per seed · Positive gains mean less time.</p>
+<div class="grid">
+<section><h2>Counting vs. Merge Sort</h2><p>10,000 individuals, 65 integer scores</p><div id="headline"></div></section>
+<section><h2>Counting in full OneMax</h2><p>10,000 individuals, three generations</p><div id="endtoend"></div>
+<p class="note">Both charts show the sequential repeat. The two axes use different scales. Small changes in cycle time are sensitive to host load.</p></section>
+</div>
+<nav id="filters"></nav>
+<section>
+<h2 id="subtitle"></h2>
+<div class="scroll"><table>
+<thead><tr><th>Variant</th><th>Path</th><th>Median</th><th>Seed range</th><th>Paired gain</th><th>Seeds faster</th><th>Sort share</th></tr></thead>
+<tbody id="results"></tbody></table></div>
+<p class="note" id="detail"></p>
+</section>
+<div class="grid">
+<section><h2>Cost of ranking inside survival</h2><p id="buildname"></p><div id="shares"></div>
+<p class="note">Fraction of the complete survival call. Four policies keep a pool of 2.9N through ranking, triggering shuffle sort.</p></section>
+<section><h2>Counting cutoffs</h2><p>512 individuals · Paired gains</p><div id="cliff"></div>
+<p class="note">The hash table accepts 96 distinct fractional keys. Direct counting accepts integer keys 0 through 255. A failed probe adds work before merging.</p></section>
+</div>
+<p class="note">Times are medians of five seed medians. Paired gains first compare each round with the GAUL reference, then take medians within and across seeds. The initial series had concurrent load. The repeat ran one benchmark at a time. Both use the same seeds. Partial timing includes only the common shuffle path.</p>
+</main>
+<script>
+const data=__K2_ROWS__;
+const el=id=>document.getElementById(id);
+const builds={gcc:'GCC',clang:'Clang',x86:'MSVC x86',x64:'MSVC x64',mingw:'MinGW-w64'};
+const names={full:'Full sort',blocks:'Insertion blocks',keys:'Key count',survival:'Survival',cycle1000:'OneMax 1,000',large:'OneMax 10,000',cycle100:'OneMax 100',partial:'Partial sort'};
+const pct=v=>(v>0?'+':'')+Number(v).toFixed(2)+'%';
+const time=t=>t>=1e9?(t/1e9).toFixed(3)+' s':t>=1e6?(t/1e6).toFixed(3)+' ms':(t/1000).toFixed(3)+' µs';
+function bar(id,label,x,scale=100,share=false){
+  const line=document.createElement('div'), tag=document.createElement('span'), track=document.createElement('div');
+  const fill=document.createElement('i'), num=document.createElement('b');
+  line.className='line';track.className=share?'bar':'bar axis';tag.textContent=label;
+  num.textContent=share?Number(x).toFixed(1)+'%':pct(x);
+  const width=Math.min(1,Math.abs(x)/scale)*(share?100:50);
+  fill.style.width=width+'%';
+  fill.style.marginLeft=(share?0:50-(x<0?width:0))+'%';
+  if(x<0)fill.style.background='#bd5228';
+  track.append(fill);line.append(tag,track,num);el(id).append(line);
+}
+const subset=(group,mode,build,n)=>data.filter(x=>x.series==='repeat'&&x.group===group&&x.mode===mode&&(!build||x.build===build)&&(!n||x.n===String(n)));
+for(const x of subset('full','count',null,10000).filter(x=>x.case==='ties65'))bar('headline',builds[x.build],x.paired_gain_pct);
+for(const x of subset('large','count'))bar('endtoend',builds[x.build],x.paired_gain_pct,5);
+const labels={series:'Series',group:'Experiment',build:'Build',n:'Size',case:'Input',keys:'Keys'};
+const defaults={series:'repeat',group:'full',build:'gcc',n:'10000',case:'ties65',keys:'96'};
+for(const [key,text] of Object.entries(labels)){
+  const label=document.createElement('label'), s=document.createElement('select');
+  label.textContent=text;s.id=key;s.onchange=draw;label.append(s);el('filters').append(label);
+}
+function draw(){
+  let rows=data;
+  for(const key of Object.keys(labels)){
+    const s=el(key), values=[...new Set(rows.map(r=>r[key]))];
+    const value=[s.value,defaults[key],values[0]].find(v=>values.includes(v));
+    s.replaceChildren(...values.map(v=>new Option((key==='group'?names[v]:key==='build'?builds[v]:v),v)));
+    s.value=value;s.parentNode.hidden=key==='keys'&&value==='0';rows=rows.filter(r=>r[key]===value);
+  }
+  const b=el('build').value, g=el('group').value;
+  el('subtitle').textContent=names[g]+' · '+builds[b]+' · '+el('case').value;
+  el('results').replaceChildren();
+  for(const r of rows){
+    const tr=document.createElement('tr');
+    const cells=[r.mode,r.path,time(r.ns),time(r.min_seed_ns)+' – '+time(r.max_seed_ns),
+      r.mode==='gaul'?'Reference':pct(r.paired_gain_pct),r.mode==='gaul'?'—':r.wins+' / 5',
+      r.sort_pct?Number(r.sort_pct).toFixed(2)+'%':'—'];
+    cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;
+      if(i===4&&r.mode!=='gaul')td.className=r.paired_gain_pct<0?'neg':'pos';tr.append(td)});
+    el('results').append(tr);
+  }
+  el('detail').textContent=g==='survival'?'Time includes parent processing, ranking and trimming.':
+    g==='large'||g.startsWith('cycle')?'Time includes creation, three generations and destruction.':
+    'Time includes restoration of the input pointer array. The seed range spans the five per-seed medians.';
+  el('buildname').textContent=builds[b]+' · N = 1,000 · GAUL reference · Repeat';
+  el('shares').replaceChildren();el('cliff').replaceChildren();
+  for(const x of subset('survival','gaul',b,1000))bar('shares',x.case,x.sort_pct,100,true);
+  for(const x of subset('keys','count',b,512))
+    if((x.case==='fraction'?['96','97']:['256','257']).includes(x.keys))
+      bar('cliff',x.case+' '+x.keys,x.paired_gain_pct);
+}
+draw();
+</script></html>

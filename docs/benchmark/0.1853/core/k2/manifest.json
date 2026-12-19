@@ -1,0 +1,48 @@
+{
+  "schema": "gaul-core-k2-v1",
+  "library": "26854d34586c3892f362d157755cd5fc982766cf",
+  "seeds": [
+    12345678,
+    12450407,
+    12555136,
+    12659865,
+    12764594
+  ],
+  "rounds": 6,
+  "warmup": 1,
+  "hosts": {
+    "gcc": {
+      "cpu": "Intel(R) Xeon(R) CPU X5675 @ 3.07GHz",
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "threads": 1
+    },
+    "clang": {
+      "cpu": "Intel(R) Xeon(R) CPU X5675 @ 3.07GHz",
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "threads": 1
+    },
+    "x86": {
+      "cpu": "Intel(R) Xeon(R) CPU X5675 @ 3.07GHz",
+      "os": "Windows-10-10.0.19045-SP0",
+      "threads": 1
+    },
+    "x64": {
+      "cpu": "Intel(R) Xeon(R) CPU X5675 @ 3.07GHz",
+      "os": "Windows-10-10.0.19045-SP0",
+      "threads": 1
+    },
+    "mingw": {
+      "cpu": "Intel(R) Xeon(R) CPU X5675 @ 3.07GHz",
+      "os": "Windows-10-10.0.19045-SP0",
+      "threads": 1
+    }
+  },
+  "measurements": 161340,
+  "compilers": {
+    "gcc": "GNU 15.2.0 8 Release  -O3 -DNDEBUG",
+    "clang": "Clang 21.1.8 8 Release  -O3 -DNDEBUG",
+    "x86": "MSVC 19.52.37032.0 4 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+    "x64": "MSVC 19.52.37032.0 8 Release /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG",
+    "mingw": "GNU 16.2.0 8 Release  -O3 -DNDEBUG"
+  }
+}

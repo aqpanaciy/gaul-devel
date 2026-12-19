@@ -210,6 +210,8 @@ alone do not establish pairing.
 The [K1 evolution study](benchmark-core-k1-0.1853.md) measures fixed
 generations in separate processes. Its resource limits, build modes and
 timing data are independent of the quality profiles below.
+The [K2 sorting and survival study](benchmark-core-k2-0.1853.md)
+separates sort costs, survival costs and three-generation OneMax time.
 
 The [CI and portability guide](benchmark-portability-0.1853.md)
 records profile triggers, control provenance, exact binary comparisons
