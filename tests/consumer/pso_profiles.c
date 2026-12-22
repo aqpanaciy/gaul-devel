@@ -87,7 +87,7 @@ static int parameters(void)
   BAD(generator, (ga_pso_generator)2);
   BAD(direction, (ga_pso_direction)2);
   BAD(boundary, (ga_pso_boundary)2);
-  BAD(restart, (ga_pso_restart)2);
+  BAD(restart, (ga_pso_restart)4);
   BAD(use_target, 2);
   BAD(use_target, -1);
   BAD(velocity_limit, 0);

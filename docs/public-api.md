@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 610 rows cover functions declared by GAUL's installed headers, including
+The 612 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 528 | Common API available in all five reference installations |
+| public | 530 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,11 +53,11 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 559 names and MinGW-w64 exports 556. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 560
+MSVC exports 561 names and MinGW-w64 exports 558. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 562
 names by default, with seven additional MPI and thirteen additional S-Lang
 functions when enabled. The three default Autotools libraries export
-320, 191 and 49 names respectively.
+322, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
@@ -72,9 +72,10 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the 0.1853 development headers, add `--local-search` to the
-`check.py --reference` comparison below. It requires the five additional
-exports and the exact declarations and offsets in `tests/baseline/local-*.txt`.
+For the 0.1853 development headers, add `--full-restarts` to the
+`check.py --reference` comparison below. It requires the seven additional
+exports and the exact declarations and offsets in `tests/baseline/local-*.txt` and `restart-declarations.txt`, including
+the two new restart enum values. Use `--local-search` alone for step 8.2.
 The commands as printed check the historical 0.1852 candidate.
 
 For the binary comparison, follow the [baseline setup](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/baseline-0.1851.md).

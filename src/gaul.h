@@ -1200,7 +1200,7 @@ typedef enum { GA_PSO_CLASSIC, GA_PSO_SELECTED } ga_pso_profile;
 typedef enum { GA_PSO_MINIMIZE, GA_PSO_MAXIMIZE } ga_pso_direction;
 typedef enum { GA_PSO_BUILTIN, GA_PSO_MT19937 } ga_pso_generator;
 typedef enum { GA_PSO_CLAMP, GA_PSO_REFLECT } ga_pso_boundary;
-typedef enum { GA_PSO_NO_RESTART, GA_PSO_PARTIAL } ga_pso_restart;
+typedef enum { GA_PSO_NO_RESTART, GA_PSO_PARTIAL, GA_PSO_ELITE, GA_PSO_JUMP } ga_pso_restart;
 
 typedef struct {
     double best_value;
@@ -1243,6 +1243,13 @@ GAULFUNC ga_pso_status ga_pso_step(ga_pso_context *ctx);
 GAULFUNC ga_pso_status ga_pso_get_result(const ga_pso_context *ctx,
                                          ga_pso_result *result,
                                          double *position, size_t capacity);
+/* Configure Elite or Jump before the first evaluation. See docs/pso-api.md. */
+GAULFUNC ga_pso_status ga_pso_set_restart_limits(ga_pso_context *ctx,
+                                                 uint64_t stagnation,
+                                                 double relative_gain,
+                                                 uint64_t probes);
+GAULFUNC ga_pso_status ga_pso_get_jump_counts(const ga_pso_context *ctx,
+                                              uint64_t *probes, uint64_t *accepted);
 GAULFUNC void ga_pso_destroy(ga_pso_context *ctx);
 
 /* Resumable local search. See docs/pso-api.md. A positive step is in

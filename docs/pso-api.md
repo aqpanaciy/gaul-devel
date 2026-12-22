@@ -182,7 +182,7 @@ typedef enum { GA_PSO_CLASSIC, GA_PSO_SELECTED } ga_pso_profile;
 typedef enum { GA_PSO_MINIMIZE, GA_PSO_MAXIMIZE } ga_pso_direction;
 typedef enum { GA_PSO_BUILTIN, GA_PSO_MT19937 } ga_pso_generator;
 typedef enum { GA_PSO_CLAMP, GA_PSO_REFLECT } ga_pso_boundary;
-typedef enum { GA_PSO_NO_RESTART, GA_PSO_PARTIAL } ga_pso_restart;
+typedef enum { GA_PSO_NO_RESTART, GA_PSO_PARTIAL, GA_PSO_ELITE, GA_PSO_JUMP } ga_pso_restart;
 
 typedef struct {
     double best_value;
@@ -242,7 +242,7 @@ initialise values once. They do not override subsequent changes.
 | velocity_limit | 0.2 | 0.5 |
 
 Both profiles minimise, use the built-in generator with seed 0, clamp
-overshoots, disable partial restarts and target stopping, set target to
+overshoots, disable restarts and target stopping, set target to
 zero and progress to NULL. Passing NULL options to create selects Classic.
 Use explicit MT19937 to compare with the research runs.
 
@@ -274,7 +274,8 @@ Use explicit MT19937 to compare with the research runs.
 
 Initialisation evaluates each starting point once in particle order.
 It is a separate pass and counts as zero completed movement sweeps.
-Thereafter a sweep evaluates one candidate per particle. A successful
+A movement sweep evaluates one candidate per particle. Elite and Jump
+can substitute a full restart pass as described below. A successful
 step finishes the current pass, starting a new pass only when already
 at a boundary. The first step on a fresh context thus costs N evaluations.
 
@@ -332,6 +333,61 @@ return continues. Never invoke progress after a failed score.
    change their results. Require exact replay on the same build with
    identical inputs and deterministic callbacks. Cross-platform floating
    point identity is outside this guarantee.
+
+## Elite and Jump (0.1853 development)
+
+Select GA_PSO_ELITE or GA_PSO_JUMP in options.restart before creation.
+Both require at least two particles. Classic and Selected still default
+to GA_PSO_NO_RESTART. Existing option and result layouts are unchanged.
+
+```c
+ga_pso_status ga_pso_set_restart_limits(ga_pso_context *ctx,
+                                                 uint64_t stagnation,
+                                                 double relative_gain,
+                                                 uint64_t probes);
+ga_pso_status ga_pso_get_jump_counts(const ga_pso_context *ctx,
+                                              uint64_t *probes, uint64_t *accepted);
+```
+
+For example, after setting `options.restart = GA_PSO_JUMP` and creating
+the swarm, call `ga_pso_set_restart_limits(ctx, 10000, 1e-6, 2000)`.
+These are the Jump defaults. Elite uses zero probes. Configuration is
+optional and only valid before the first evaluation of these modes.
+Supply a positive stagnation window in evaluations, a finite relative
+gain in [0,1), and a positive probe count for Jump or zero for Elite.
+Invalid settings return GA_PSO_INVALID without changing the limits.
+
+After initialisation or a full refresh, record the current best and the
+evaluation count. Before the next movement pass, compare the all-time
+best with this reference. A strict gain greater than relative_gain times
+the absolute reference value moves the reference to the current best
+and the clock to best_evaluation. This works for either direction,
+including negative scores and zero. Local evaluations count as well.
+If at least stagnation calls have elapsed since the clock, the next
+pass is a full restart. No spread test is applied.
+
+1. Clear the cached local search and count one restart on the first
+   evaluation. Jump first probes a copy of the all-time best, replacing
+   one coordinate uniformly over its bounds. Cycle from axis zero,
+   accepting strict improvements immediately. Complete the configured
+   series even after a successful probe unless a stopping rule applies.
+2. Evaluate the resulting elite in slot zero, then N-1 fresh uniform
+   points. All N particles get new velocities and personal records.
+   Retain the global best and continue the existing random stream.
+   Count only fresh slots as replacements. Refreshing does not increment
+   movement sweeps. The next movement pass uses the updated guide.
+3. Each probe and each refresh slot costs one call, including the elite.
+   A step completes the pending pass, including any remaining probes.
+   A new restart step can therefore cost probes + N calls. For a strict
+   budget, pass the available remainder to ga_pso_run. It can stop after
+   any call and resume without replaying it. Refinement is invalid during
+   a restart, including between its last probe and the elite evaluation.
+
+Query cumulative attempted and accepted probes using two distinct
+non-null output pointers. Both are zero for other modes. A bad score
+counts as an attempt but cannot be accepted. Normal target, cancellation,
+error and overflow rules apply. See the [paired comparison](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-full-restarts.md)
+for the cost of probes on separable and coupled objectives.
 
 ## Optional partial restart
 

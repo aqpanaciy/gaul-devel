@@ -44,7 +44,7 @@ def fingerprints(folder):
     return result
 
 
-def compare_headers(target, reference, candidate, expected, actual, local=False):
+def compare_headers(target, reference, candidate, expected, actual, local=False, restarts=False):
     """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
     windows = target.startswith(("msvc-", "mingw-"))
     exports = "gaul.dll.txt" if windows else "libgaul.so.txt"
@@ -63,7 +63,12 @@ def compare_headers(target, reference, candidate, expected, actual, local=False)
             if local:
                 lines.extend(name + suffix for name in ("ga_local_create", "ga_local_run",
                              "ga_local_get_result", "ga_local_destroy", "ga_pso_refine"))
+            if restarts:
+                lines.extend(name + suffix for name in ("ga_pso_set_restart_limits",
+                                                        "ga_pso_get_jump_counts"))
         if key == "layout.txt":
+            if restarts:
+                lines.extend(("GA_PSO_ELITE 2", "GA_PSO_JUMP 3"))
             if local:
                 lines.extend(Path(__file__).with_name("local-layout.txt").read_text().splitlines())
             lines.extend(Path(__file__).with_name("aco-layout.txt").read_text().splitlines())
@@ -85,6 +90,9 @@ def compare_headers(target, reference, candidate, expected, actual, local=False)
             pso = Path(__file__).with_name("pso-declarations.txt").read_text()
             if local:
                 pso += Path(__file__).with_name("local-declarations.txt").read_text()
+            if restarts:
+                pso = pso.replace("GA_PSO_PARTIAL }", "GA_PSO_PARTIAL, GA_PSO_ELITE, GA_PSO_JUMP }")
+                pso += Path(__file__).with_name("restart-declarations.txt").read_text()
             lines.extend((aco + pso).replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
@@ -101,7 +109,11 @@ def main():
                         help="compare 0.1852 headers against this original 0.1851 capture")
     parser.add_argument("--local-search", action="store_true",
                         help="include the 0.1853 local search API in the expected delta")
+    parser.add_argument("--full-restarts", action="store_true",
+                        help="include local search and Elite/Jump in the expected delta")
     args = parser.parse_args()
+    if args.full_restarts:
+        args.local_search = True
     if args.local_search and (not args.reference or args.sort_probe):
         parser.error("--local-search requires a full --reference comparison")
     expected = {}
@@ -122,7 +134,8 @@ def main():
     if args.reference:
         if args.target == "slang":
             parser.error("S-Lang trajectories have no header inventory")
-        compare_headers(args.target, args.reference, args.folder, expected, actual, args.local_search)
+        compare_headers(args.target, args.reference, args.folder, expected, actual,
+                        args.local_search, args.full_restarts)
     failures = 0
     for key in sorted(expected.keys() | actual.keys()):
         if expected.get(key) != actual.get(key):

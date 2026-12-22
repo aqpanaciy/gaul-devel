@@ -82,6 +82,10 @@ must occur once for PSO. Check the initial best and three later scores,
 evaluation counts, first hit and every final coordinate. Timing, memory
 and DE rows are outside this comparison. See docs/pso-api.md.
 
+The installed pso_restart client covers Partial, Elite and Jump, including
+cancellation within a probe series, strict acceptance and exact replay.
+See docs/pso-full-restarts.md for the separate paired 500,000-call runs.
+
 The local_search C++ client compares standalone and hybrid probes, checks
 cancellation and errors, and splits the budget into single evaluations.
 pso_hybrid checks the shared evaluation count from C. The private failure

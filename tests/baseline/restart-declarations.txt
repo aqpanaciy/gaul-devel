@@ -1,0 +1,2 @@
+GAULFUNC ga_pso_status ga_pso_set_restart_limits(ga_pso_context *ctx, uint64_t stagnation, double relative_gain, uint64_t probes);
+GAULFUNC ga_pso_status ga_pso_get_jump_counts(const ga_pso_context *ctx, uint64_t *probes, uint64_t *accepted);

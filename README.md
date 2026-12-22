@@ -16,7 +16,8 @@ comparison to the genetic algorithms.
 Run bounded Simplex or Hill Climbing independently or refine the best
 point between PSO passes. See the [local search API](docs/pso-api.md)
 and [hybrid example](examples/pso_hybrid.c) for evaluation accounting
-and resuming a partial step.
+and resuming a partial step. Optional [Elite and Jump restarts](docs/pso-full-restarts.md)
+refresh the swarm around its best solution, with coordinate probes in Jump.
 
 ## GAUL 0.1852-0
 

@@ -361,9 +361,11 @@ ga_population_write	public	gaul.h	ga_io.c	yes	yes	yes	gaul
 ga_pso_create	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_defaults	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_destroy	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
+ga_pso_get_jump_counts	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_get_result	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_refine	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_run	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
+ga_pso_set_restart_limits	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_step	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_qsort_test	internal	ga_qsort.h	ga_qsort.c	-	-	yes	gaul
 ga_random_ascent_hillclimbing	public	gaul.h	ga_climbing.c	yes	yes	yes	gaul

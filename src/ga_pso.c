@@ -22,6 +22,9 @@ struct ga_pso_context {
   unsigned char *reset;
   double previous;
   ga_local_context *local;
+  uint64_t stagnation, progress_at, probes, remaining, attempted, accepted;
+  double reference, relative_gain;
+  int refreshing;
 };
 
 GAULFUNC ga_pso_status ga_pso_defaults(ga_pso_options *options, ga_pso_profile profile)
@@ -49,7 +52,8 @@ static int valid_options(const ga_pso_options *o)
     (o->generator == GA_PSO_BUILTIN || o->generator == GA_PSO_MT19937) &&
     (o->boundary == GA_PSO_CLAMP || o->boundary == GA_PSO_REFLECT) &&
     (o->restart == GA_PSO_NO_RESTART ||
-     (o->restart == GA_PSO_PARTIAL && o->particles >= 4));
+     (o->restart == GA_PSO_PARTIAL && o->particles >= 4) ||
+     ((o->restart == GA_PSO_ELITE || o->restart == GA_PSO_JUMP) && o->particles >= 2));
 }
 
 static double uniform(ga_pso_context *c)
@@ -110,6 +114,9 @@ GAULFUNC ga_pso_status ga_pso_create(ga_pso_context **out, size_t d,
     return GA_PSO_NO_MEMORY;
   }
   c->opt = opt;
+  c->stagnation = 10000;
+  c->relative_gain = 1e-6;
+  c->probes = opt.restart == GA_PSO_JUMP ? 2000 : 0;
   c->objective = objective;
   c->userdata = userdata;
   c->dim = d;
@@ -202,12 +209,77 @@ static int move_particle(ga_pso_context *c, size_t i)
   return 1;
 }
 
+static int full_restart(const ga_pso_context *c)
+{
+  return c->opt.restart == GA_PSO_ELITE || c->opt.restart == GA_PSO_JUMP;
+}
+
+GAULFUNC ga_pso_status ga_pso_set_restart_limits(ga_pso_context *c,
+                                                 uint64_t stagnation,
+                                                 double relative_gain,
+                                                 uint64_t probes)
+{
+  if (!c || !full_restart(c) || c->result.evaluations || !stagnation ||
+      !isfinite(relative_gain) || relative_gain < 0 || relative_gain >= 1 ||
+      (c->opt.restart == GA_PSO_JUMP ? !probes : probes != 0))
+    return GA_PSO_INVALID;
+  c->stagnation = stagnation;
+  c->relative_gain = relative_gain;
+  c->probes = probes;
+  return GA_PSO_OK;
+}
+
+GAULFUNC ga_pso_status ga_pso_get_jump_counts(const ga_pso_context *c,
+                                              uint64_t *probes, uint64_t *accepted)
+{
+  if (!c || !probes || !accepted || probes == accepted) return GA_PSO_INVALID;
+  *probes = c->attempted;
+  *accepted = c->accepted;
+  return GA_PSO_OK;
+}
+
+/* Check only when starting a pass. A local search may have improved
+ * the record since the last completed sweep. */
+static void check_stagnation(ga_pso_context *c)
+{
+  ga_pso_result *r = &c->result;
+  if (fabs(c->reference-r->best_value) > c->relative_gain*fabs(c->reference)) {
+    c->reference = r->best_value;
+    c->progress_at = r->best_evaluation;
+  }
+  if (r->evaluations-c->progress_at < c->stagnation) return;
+  ga_local_destroy(c->local);
+  c->local = NULL;
+  c->refreshing = 1;
+  c->remaining = c->probes;
+  ++r->restarts;
+}
+
+/* During a full restart the old swarm is disposable. Slot zero doubles
+ * as scratch space until all coordinate trials have been evaluated. */
+static void restart_point(ga_pso_context *c, size_t i, double *x)
+{
+  size_t d = c->dim, j;
+  if (!i) memcpy(x, c->best, d*sizeof(double));
+  if (c->remaining) {
+    j = (size_t)((c->probes-c->remaining)%d);
+    x[j] = position(c->lo[j], c->hi[j], uniform(c));
+    return;
+  }
+  for (j = 0; j < d; ++j) {
+    if (i) x[j] = position(c->lo[j], c->hi[j], uniform(c));
+    c->v[i*d+j] = 0.2*(c->hi[j]-c->lo[j])*(2*uniform(c)-1);
+  }
+}
+
 static void finish_pass(ga_pso_context *c)
 {
   c->cursor = 0;
   c->replacing = 0;
-  if (c->initial) {
-    c->initial = 0;
+  if (c->initial || c->refreshing) {
+    c->initial = c->refreshing = 0;
+    c->progress_at = c->result.evaluations;
+    c->reference = c->result.best_value;
     c->previous = c->result.best_value;
   } else {
     ++c->result.sweeps;
@@ -217,32 +289,43 @@ static void finish_pass(ga_pso_context *c)
   memcpy(c->guide, c->best, c->dim*sizeof(double));
 }
 
-GAULFUNC ga_pso_status ga_pso_run(ga_pso_context *c, uint64_t evaluations)
+static ga_pso_status advance_swarm(ga_pso_context *c, uint64_t evaluations, int step)
 {
   ga_pso_result *r;
   if (!c) return GA_PSO_INVALID;
   if (c->terminal) return c->terminal;
   r = &c->result;
-  while (evaluations) {
+  while (step || evaluations) {
+    int jumping;
     size_t i = c->cursor, d = c->dim;
     double *x = c->x+i*d, value;
     if (r->evaluations == UINT64_MAX) return c->terminal = GA_PSO_OVERFLOW;
-    if (!c->initial && !move_particle(c, i)) return c->terminal = GA_PSO_NUMERIC_ERROR;
+    if (!i && !c->initial && !c->refreshing && full_restart(c)) check_stagnation(c);
+    jumping = c->remaining != 0;
+    if (c->refreshing) restart_point(c, i, x);
+    else if (!c->initial && !move_particle(c, i)) return c->terminal = GA_PSO_NUMERIC_ERROR;
     value = c->objective(x, d, c->userdata);
     ++r->evaluations;
-    --evaluations;
-    if (c->reset[i]) {
+    if (!step) --evaluations;
+    if (jumping) {
+      --c->remaining;
+      ++c->attempted;
+    } else if (c->refreshing) {
+      if (i) ++r->replacements;
+    } else if (c->reset[i]) {
       if (!c->replacing) ++r->restarts;
       c->replacing = 1;
       ++r->replacements;
     }
     if (!isfinite(value)) return c->terminal = GA_PSO_BAD_SCORE;
-    if (c->initial || c->reset[i] || better(c, value, c->scores[i])) {
+    if (!jumping && (c->initial || c->refreshing || c->reset[i] ||
+                     better(c, value, c->scores[i]))) {
       c->scores[i] = value;
       memcpy(c->personal+i*d, x, d*sizeof(double));
     }
     c->reset[i] = 0;
     if (!r->best_evaluation || better(c, value, r->best_value)) {
+      if (jumping) ++c->accepted;
       if (c->local) {
         ga_local_destroy(c->local);
         c->local = NULL;
@@ -251,20 +334,25 @@ GAULFUNC ga_pso_status ga_pso_run(ga_pso_context *c, uint64_t evaluations)
       r->best_evaluation = r->evaluations;
       memcpy(c->best, x, d*sizeof(double));
     }
-    if (++c->cursor == c->opt.particles) finish_pass(c);
+    if (!jumping && ++c->cursor == c->opt.particles) finish_pass(c);
     if (c->opt.use_target && !better(c, c->opt.target, r->best_value)) {
       r->first_hit = r->evaluations;
       return c->terminal = GA_PSO_TARGET;
     }
     if (c->opt.progress && !c->opt.progress(r, c->userdata)) return GA_PSO_CANCELLED;
+    if (step && !jumping && !c->cursor) break;
   }
   return GA_PSO_OK;
 }
 
+GAULFUNC ga_pso_status ga_pso_run(ga_pso_context *c, uint64_t evaluations)
+{
+  return advance_swarm(c, evaluations, 0);
+}
+
 GAULFUNC ga_pso_status ga_pso_step(ga_pso_context *c)
 {
-  if (!c) return GA_PSO_INVALID;
-  return ga_pso_run(c, c->opt.particles-c->cursor);
+  return advance_swarm(c, 0, 1);
 }
 
 GAULFUNC ga_pso_status ga_pso_refine(ga_pso_context *c, ga_local_method method,
@@ -273,7 +361,7 @@ GAULFUNC ga_pso_status ga_pso_refine(ga_pso_context *c, ga_local_method method,
   ga_pso_status status;
   if (!c) return GA_PSO_INVALID;
   if (c->terminal) return c->terminal;
-  if (c->initial || c->cursor || (method != GA_LOCAL_HILL && method != GA_LOCAL_SIMPLEX)
+  if (c->initial || c->refreshing || c->cursor || (method != GA_LOCAL_HILL && method != GA_LOCAL_SIMPLEX)
       || !isfinite(step) || step <= 0) return GA_PSO_INVALID;
   if (!evaluations) return GA_PSO_OK;
   if (!c->local || c->local->method != method || c->local->step != step) {

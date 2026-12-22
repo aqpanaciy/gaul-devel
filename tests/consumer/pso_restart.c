@@ -236,6 +236,146 @@ static void improvement_during_restart(int stop)
   ga_pso_destroy(c);
 }
 
+typedef struct {
+  double points[32][2];
+  unsigned calls, cancel, improve, fail;
+  double sign;
+} trace;
+
+static double scripted(const double *x, size_t d, void *data)
+{
+  trace *t = data;
+  unsigned i = t->calls++;
+  CHECK(i < 32 && d == 2 && x[0] >= 0 && x[0] <= 1 && x[1] >= -9 && x[1] <= -3);
+  t->points[i][0] = x[0];
+  t->points[i][1] = x[1];
+  if (t->calls == t->fail) return NAN;
+  return t->sign*(t->calls == t->improve ? 7 : 10);
+}
+
+static int on_score(const ga_pso_result *r, void *data)
+{
+  trace *t = data;
+  CHECK(r->evaluations == t->calls);
+  return t->calls != t->cancel;
+}
+
+static ga_pso_context *create_full(trace *t, ga_pso_options o)
+{
+  const double lo[] = {0, -9}, hi[] = {1, -3};
+  ga_pso_context *c;
+  uint64_t probes = o.restart == GA_PSO_JUMP ? 5 : 0;
+  t->sign = o.direction == GA_PSO_MINIMIZE ? 1 : -1;
+  o.progress = on_score;
+  CHECK(ga_pso_create(&c, 2, lo, hi, scripted, t, &o) == GA_PSO_OK);
+  CHECK(ga_pso_set_restart_limits(c, 0, 0, probes) == GA_PSO_INVALID);
+  CHECK(ga_pso_set_restart_limits(c, 4, NAN, probes) == GA_PSO_INVALID);
+  CHECK(ga_pso_set_restart_limits(c, 4, 1, probes) == GA_PSO_INVALID);
+  CHECK(ga_pso_set_restart_limits(c, 4, 0, !probes) == GA_PSO_INVALID);
+  CHECK(ga_pso_set_restart_limits(c, 4, 0, probes) == GA_PSO_OK);
+  return c;
+}
+
+static void full_pass(ga_pso_options o, int improve)
+{
+  trace a = {0}, b = {0};
+  ga_pso_context *x, *y;
+  ga_pso_result r;
+  double point[2];
+  unsigned i, j, count = o.restart == GA_PSO_JUMP ? 5 : 0;
+  uint64_t attempted, accepted;
+  a.improve = b.improve = improve && count ? 9 : 0;
+  b.cancel = 10;
+  x = create_full(&a, o);
+  y = create_full(&b, o);
+  CHECK(ga_pso_run(x, 12+count) == GA_PSO_OK);
+  CHECK(ga_pso_run(y, 8) == GA_PSO_OK);
+  CHECK(ga_pso_set_restart_limits(y, 4, 0, count) == GA_PSO_INVALID);
+  CHECK(ga_pso_run(y, 0) == GA_PSO_OK);
+  CHECK(ga_pso_step(y) == GA_PSO_CANCELLED && b.calls == 10);
+  CHECK(ga_pso_refine(y, GA_LOCAL_HILL, 0.1, 1) == GA_PSO_INVALID);
+  CHECK(ga_pso_get_jump_counts(y, &attempted, &accepted) == GA_PSO_OK);
+  CHECK(attempted == (count ? 2 : 0) && accepted == (b.improve != 0));
+  for (i = 2; i < count; ++i) CHECK(ga_pso_run(y, 1) == GA_PSO_OK);
+  CHECK(ga_pso_step(y) == GA_PSO_OK && b.calls == 12+count);
+  CHECK(ga_pso_get_result(y, &r, point, 2) == GA_PSO_OK);
+  CHECK(r.restarts == 1 && r.replacements == 3 && r.sweeps == 1);
+  CHECK(r.best_evaluation == (b.improve ? 9 : 1));
+  CHECK(ga_pso_get_jump_counts(y, &attempted, &accepted) == GA_PSO_OK);
+  CHECK(attempted == count && accepted == (b.improve != 0));
+  for (i = 0; i < count; ++i) {
+    unsigned base = i && b.improve ? 8 : 0;
+    CHECK(b.points[8+i][1-i%2] == b.points[base][1-i%2]);
+    CHECK(b.points[8+i][i%2] != b.points[base][i%2]);
+  }
+  for (j = 0; j < 2; ++j) CHECK(b.points[8+count][j] == point[j]);
+  CHECK(ga_pso_step(x) == GA_PSO_OK && ga_pso_step(y) == GA_PSO_OK);
+  CHECK(a.calls == b.calls && a.calls == 16+count);
+  for (i = 0; i < a.calls; ++i)
+    for (j = 0; j < 2; ++j) CHECK(a.points[i][j] == b.points[i][j]);
+  ga_pso_destroy(x);
+  ga_pso_destroy(y);
+}
+
+static void refine_before_restart(void)
+{
+  ga_pso_options o = preset(4, GA_PSO_MINIMIZE);
+  ga_pso_context *c;
+  ga_pso_result r;
+  double point[2];
+  trace t = {0};
+  o.restart = GA_PSO_JUMP;
+  t.improve = 9;
+  c = create_full(&t, o);
+  CHECK(ga_pso_run(c, 8) == GA_PSO_OK);
+  CHECK(ga_pso_refine(c, GA_LOCAL_HILL, 0.1, 1) == GA_PSO_OK);
+  CHECK(ga_pso_step(c) == GA_PSO_OK && t.calls == 13);
+  CHECK(ga_pso_get_result(c, &r, point, 2) == GA_PSO_OK && !r.restarts);
+  CHECK(ga_pso_run(c, 5) == GA_PSO_OK && t.calls == 18);
+  CHECK(ga_pso_refine(c, GA_LOCAL_HILL, 0.1, 1) == GA_PSO_INVALID);
+  CHECK(ga_pso_step(c) == GA_PSO_OK && t.calls == 22);
+  CHECK(ga_pso_get_result(c, &r, point, 2) == GA_PSO_OK && r.restarts == 1);
+  CHECK(t.points[18][0] == t.points[8][0] && t.points[18][1] == t.points[8][1]);
+  CHECK(ga_pso_refine(c, GA_LOCAL_HILL, 0.1, 1) == GA_PSO_OK);
+  CHECK(t.points[22][0] == point[0] && t.points[22][1] == point[1]+0.1);
+  ga_pso_destroy(c);
+}
+
+static void jump_stops(void)
+{
+  ga_pso_options o = preset(4, GA_PSO_MINIMIZE);
+  ga_pso_context *c;
+  ga_pso_result r;
+  double point[2];
+  int i;
+  o.restart = GA_PSO_JUMP;
+  o.use_target = 1;
+  o.target = 7;
+  for (i = 0; i < 2; ++i) {
+    trace t = {0};
+    ga_pso_status stop = i ? GA_PSO_TARGET : GA_PSO_BAD_SCORE;
+    t.improve = t.cancel = 11;
+    t.fail = i ? 0 : 11;
+    c = create_full(&t, o);
+    CHECK(ga_pso_run(c, 20) == stop && ga_pso_step(c) == stop && t.calls == 11);
+    CHECK(ga_pso_get_result(c, &r, point, 2) == GA_PSO_OK);
+    CHECK(r.evaluations == 11 && r.first_hit == (i ? 11 : 0));
+    CHECK(r.best_evaluation == (i ? 11 : 1) && r.replacements == 0);
+    ga_pso_destroy(c);
+  }
+  for (i = 0; i < 2; ++i) {
+    trace t = {0};
+    o.use_target = 0;
+    t.improve = 8;
+    c = create_full(&t, o);
+    CHECK(ga_pso_set_restart_limits(c, 4, i ? 0.3 : 0.29, 5) == GA_PSO_OK);
+    CHECK(ga_pso_run(c, 9) == GA_PSO_OK);
+    CHECK(ga_pso_get_result(c, &r, point, 2) == GA_PSO_OK);
+    CHECK(r.restarts == (uint64_t)i);
+    ga_pso_destroy(c);
+  }
+}
+
 int main(void)
 {
   int i, j;
@@ -254,6 +394,16 @@ int main(void)
       slots(direction, GA_PSO_BUILTIN, j);
       slots(direction, GA_PSO_MT19937, j);
     }
+  }
+  jump_stops();
+  refine_before_restart();
+  for (i = 0; i < 16; ++i) {
+    ga_pso_options o = preset(4, i & 1 ? GA_PSO_MAXIMIZE : GA_PSO_MINIMIZE);
+    o.restart = i & 2 ? GA_PSO_ELITE : GA_PSO_JUMP;
+    o.generator = i & 4 ? GA_PSO_MT19937 : GA_PSO_BUILTIN;
+    o.boundary = i & 8 ? GA_PSO_REFLECT : GA_PSO_CLAMP;
+    full_pass(o, 0);
+    full_pass(o, 1);
   }
   spread_equal();
   spread_gate(0.1089, 0, 1);
