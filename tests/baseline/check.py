@@ -44,7 +44,7 @@ def fingerprints(folder):
     return result
 
 
-def compare_headers(target, reference, candidate, expected, actual):
+def compare_headers(target, reference, candidate, expected, actual, local=False):
     """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
     windows = target.startswith(("msvc-", "mingw-"))
     exports = "gaul.dll.txt" if windows else "libgaul.so.txt"
@@ -60,7 +60,12 @@ def compare_headers(target, reference, candidate, expected, actual):
             lines.extend(name + suffix for name in ("ga_aco_tsp", "ga_aco_tsp_defaults"))
             lines.extend("ga_pso_" + name + suffix for name in
                          ("defaults", "create", "destroy", "step", "run", "get_result"))
+            if local:
+                lines.extend(name + suffix for name in ("ga_local_create", "ga_local_run",
+                             "ga_local_get_result", "ga_local_destroy", "ga_pso_refine"))
         if key == "layout.txt":
+            if local:
+                lines.extend(Path(__file__).with_name("local-layout.txt").read_text().splitlines())
             lines.extend(Path(__file__).with_name("aco-layout.txt").read_text().splitlines())
             lines.extend(Path(__file__).with_name("pso-layout.txt").read_text().splitlines())
         if key == "declarations.txt":
@@ -78,6 +83,8 @@ def compare_headers(target, reference, candidate, expected, actual):
                 prefix = "__attribute__((dllimport)) "
             aco = Path(__file__).with_name("aco-declarations.txt").read_text()
             pso = Path(__file__).with_name("pso-declarations.txt").read_text()
+            if local:
+                pso += Path(__file__).with_name("local-declarations.txt").read_text()
             lines.extend((aco + pso).replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
@@ -92,7 +99,11 @@ def main():
     parser.add_argument("--sort-probe", action="store_true", help="run only the rank array client")
     parser.add_argument("--reference", type=Path,
                         help="compare 0.1852 headers against this original 0.1851 capture")
+    parser.add_argument("--local-search", action="store_true",
+                        help="include the 0.1853 local search API in the expected delta")
     args = parser.parse_args()
+    if args.local_search and (not args.reference or args.sort_probe):
+        parser.error("--local-search requires a full --reference comparison")
     expected = {}
     for line in Path(__file__).with_name("expected.tsv").read_text().splitlines():
         targets, key, value = line.split("\t")
@@ -111,7 +122,7 @@ def main():
     if args.reference:
         if args.target == "slang":
             parser.error("S-Lang trajectories have no header inventory")
-        compare_headers(args.target, args.reference, args.folder, expected, actual)
+        compare_headers(args.target, args.reference, args.folder, expected, actual, args.local_search)
     failures = 0
     for key in sorted(expected.keys() | actual.keys()):
         if expected.get(key) != actual.get(key):

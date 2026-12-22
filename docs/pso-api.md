@@ -1,4 +1,4 @@
-# Sequential particle swarm optimisation for GAUL 0.1852
+# Sequential particle swarm optimisation for GAUL
 
 ## Scope and status
 
@@ -18,10 +18,11 @@ use Ninja and a single configuration.
 
 ```sh
 cmake -S . -B build/swarm-demo -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/swarm-demo --target pso_sphere pso_fit
-ctest --test-dir build/swarm-demo -R '^pso_(sphere|fit)$' --output-on-failure
+cmake --build build/swarm-demo --target pso_sphere pso_fit pso_hybrid
+ctest --test-dir build/swarm-demo -R '^pso_(sphere|fit|hybrid)$' --output-on-failure
 build/swarm-demo/pso_sphere
 build/swarm-demo/pso_fit
+build/swarm-demo/pso_hybrid
 ```
 
 From an extracted development package, run the following commands
@@ -34,6 +35,7 @@ cmake -S share/doc/GAUL/examples -B demo -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build demo
 demo/pso_sphere
 demo/pso_fit
+demo/pso_hybrid
 ```
 
 ### Minimise with the defaults
@@ -70,7 +72,102 @@ with that remainder instead of `ga_pso_step`. For a deterministic
 objective compare repeated runs on the same build. The last digits and
 the first hit can differ across floating-point implementations.
 
-## Public declarations
+## Local search and PSO hybrids (0.1853 development)
+
+The [C example](../examples/pso_hybrid.c) evaluates the swarm once, then
+splits 1,000 Hill Climbing evaluations into blocks of 37 and 963. The
+standalone search spends one extra call to score the same starting point.
+
+```c
+/* Resumable local search. See docs/pso-api.md. A positive step is in
+ * coordinate units. NULL options select minimisation and built-in seed 0. */
+typedef struct ga_local_context ga_local_context;
+typedef enum { GA_LOCAL_SIMPLEX, GA_LOCAL_HILL } ga_local_method;
+typedef struct {
+    double target;
+    int use_target;
+    uint32_t seed;
+    ga_pso_direction direction;
+    ga_pso_generator generator;
+    ga_pso_progress progress;
+} ga_local_options;
+
+ga_pso_status ga_local_create(ga_local_context **out, size_t dimensions,
+                                       const double *lower, const double *upper,
+                                       const double *start, ga_local_method method,
+                                       double step, ga_pso_objective objective,
+                                       void *userdata, const ga_local_options *options);
+ga_pso_status ga_local_run(ga_local_context *ctx, uint64_t evaluations);
+ga_pso_status ga_local_get_result(const ga_local_context *ctx,
+                                           ga_pso_result *result,
+                                           double *position, size_t capacity);
+void ga_local_destroy(ga_local_context *ctx);
+
+/* Between complete passes only. Reuse the evaluated leader and charge
+ * each new objective call to the swarm's cumulative evaluation count. */
+ga_pso_status ga_pso_refine(ga_pso_context *ctx, ga_local_method method,
+                                     double step, uint64_t evaluations);
+```
+
+### Standalone search
+
+Create one context per search. Supply nonzero dimensions, finite ordered
+bounds with finite widths, an in-bounds start, a finite positive step in
+coordinate units and an objective. Creation copies the arrays and options,
+borrows userdata and performs no evaluations. On failure a valid output
+slot receives NULL. NULL options or zero initialisation select minimisation,
+the built-in stream with seed zero, no target and no progress callback.
+Set use_target to 1 for a finite inclusive target. Use the same callback
+signatures, lifetime and non-reentrancy rules as for a swarm.
+
+Each run grants additional calls. The first call scores the start. Every
+probe counts, including duplicate points. A zero budget leaves a live
+context unchanged. Get the best score and counters plus a copy of the
+best point in a buffer of at least dimensions doubles. Before a valid
+score the getter returns GA_PSO_EMPTY. Swarm passes and restart counts
+stay zero. Destroy the context when finished. Destroying NULL is safe.
+
+* GA_LOCAL_HILL cycles through axes starting at 1 modulo the dimension.
+  Each signed step starts positive. Strict improvement grows its magnitude
+  by 1.2 up to max(1, step). A miss reverses direction. Two consecutive
+  misses on that axis halve the magnitude down to min(1e-10, step).
+  This method consumes no random numbers and uses linear storage.
+* GA_LOCAL_SIMPLEX uses bounded Nelder-Mead with quadratic storage. For
+  each of the other d vertices, sample each coordinate uniformly within
+  one step of the start, intersected with its bounds. Reflection, expansion,
+  contraction and shrink use factors 1, 2, 0.5 and 0.5. The private built-in
+  or MT19937 stream leaves global random_* state untouched. These resumable
+  methods leave the legacy search functions intact. In particular, results
+  of ga_simplex_double from study 8.1 do not predict this method's trajectory.
+
+Both methods clip trial points even if the swarm uses reflection. Clipping
+can produce coincident vertices. There is no implicit convergence stop or
+restart. A run can pause inside initialisation, expansion or shrink. All
+pending work is retained in memory. A finite score updates the strict
+record before the target test, which takes precedence over progress.
+GA_PSO_CANCELLED resumes at the next probe. Target, bad score, numerical
+error and counter overflow are terminal as in PSO. An invalid score counts
+as a call and leaves the last valid record available.
+
+### Refining a swarm
+
+Call ga_pso_refine after the initial pass or between complete passes.
+A partial pass returns GA_PSO_INVALID. The swarm owns one local context,
+inherits the objective and options and seeds a separate local stream with
+the swarm's seed and generator. The leader is already scored. Each new
+call consumes the shared evaluation budget and uses the swarm's cumulative
+indices for progress, best evaluation and first hit. Refinement leaves
+pass counts, particles, velocities, personal records and swarm RNG intact.
+A strict improvement updates the global record and the next pass's guide.
+
+The same method and step resume pending work, including after a swarm
+pass without a new record. A better swarm record, a method switch or a
+different step starts a fresh search from the current leader. A zero
+budget validates the request without switching. Allocation failure leaves
+the previous search usable. Read the result and destroy the swarm through
+the ordinary PSO functions. Neither context supports disk snapshots.
+
+## Swarm declarations
 
 ```c
 typedef struct ga_pso_context ga_pso_context;
@@ -327,7 +424,7 @@ The GCC Release job compiles the archived replay client against the
 installed library. It checks all 240 Classic MT19937 trajectories for
 Sphere and Rosenbrock. This exact comparison applies to the reference
 build. On other platforms the installed clients compare deterministic
-runs within a build. The two examples also run against the legacy Win32
+runs within a build. The three examples also run against the legacy Win32
 DLL and the Autotools libraries.
 
 Local checks against the 0.1851 compatibility baseline covered Linux

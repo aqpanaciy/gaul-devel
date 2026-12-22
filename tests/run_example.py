@@ -12,6 +12,9 @@ NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"
 
 
 def check(name, output, folder):
+    if name == "pso_hybrid":
+        row = re.fullmatch(rf"initial=({NUMBER}) refined=({NUMBER}) evaluations=1040 sweeps=0", output.strip())
+        return row and 0 <= float(row[2]) < float(row[1]) and float(row[2]) < 1e-10
     if name == "pso_sphere":
         row = re.fullmatch(rf"x=({NUMBER}) y=({NUMBER}) loss=({NUMBER}) evaluations=10000", output.strip())
         if not row:
@@ -89,7 +92,7 @@ def main(exe):
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
         previous = None
-        repeat = name in ("onemax_mt19937", "pso_sphere", "pso_fit")
+        repeat = name in ("onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
         if repeat:
             commands = [[], []]
         for args in commands:

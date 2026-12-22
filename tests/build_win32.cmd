@@ -22,7 +22,7 @@ for %%F in (tests\test_*.c) do (
     cl /nologo %crt% /DWIN32 /Isrc /Iutil "%%F" "%out%\gaul-windows.lib" /Fo"%out%\%%~nF.obj" /Fe"%out%\%%~nF.exe" >> "%out%\build.log" 2>&1
     if errorlevel 1 goto failed
 )
-for %%E in (onemax_mt19937 pso_sphere pso_fit) do (
+for %%E in (onemax_mt19937 pso_sphere pso_fit pso_hybrid) do (
     cl /nologo %crt% /DWIN32 /Isrc /Iutil examples\%%E.c "%out%\gaul-windows.lib" /Fo"%out%\%%E.obj" /Fe"%out%\%%E.exe" >> "%out%\build.log" 2>&1
     if errorlevel 1 goto failed
 )

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Synchronous global-best particle swarm. See docs/pso-api.md. */
 #include "gaul.h"
+#include "ga_local_internal.h"
 #include "random_stream.h"
 #include <math.h>
 #include <stdlib.h>
@@ -20,6 +21,7 @@ struct ga_pso_context {
   double *x, *v, *personal, *scores;
   unsigned char *reset;
   double previous;
+  ga_local_context *local;
 };
 
 GAULFUNC ga_pso_status ga_pso_defaults(ga_pso_options *options, ga_pso_profile profile)
@@ -68,6 +70,7 @@ static double position(double lo, double hi, double u)
 GAULFUNC void ga_pso_destroy(ga_pso_context *c)
 {
   if (!c) return;
+  ga_local_destroy(c->local);
   ga_mt19937_destroy(c->mt);
   free(c->reset);
   free(c->lo);
@@ -240,6 +243,10 @@ GAULFUNC ga_pso_status ga_pso_run(ga_pso_context *c, uint64_t evaluations)
     }
     c->reset[i] = 0;
     if (!r->best_evaluation || better(c, value, r->best_value)) {
+      if (c->local) {
+        ga_local_destroy(c->local);
+        c->local = NULL;
+      }
       r->best_value = value;
       r->best_evaluation = r->evaluations;
       memcpy(c->best, x, d*sizeof(double));
@@ -258,6 +265,39 @@ GAULFUNC ga_pso_status ga_pso_step(ga_pso_context *c)
 {
   if (!c) return GA_PSO_INVALID;
   return ga_pso_run(c, c->opt.particles-c->cursor);
+}
+
+GAULFUNC ga_pso_status ga_pso_refine(ga_pso_context *c, ga_local_method method,
+                                     double step, uint64_t evaluations)
+{
+  ga_pso_status status;
+  if (!c) return GA_PSO_INVALID;
+  if (c->terminal) return c->terminal;
+  if (c->initial || c->cursor || (method != GA_LOCAL_HILL && method != GA_LOCAL_SIMPLEX)
+      || !isfinite(step) || step <= 0) return GA_PSO_INVALID;
+  if (!evaluations) return GA_PSO_OK;
+  if (!c->local || c->local->method != method || c->local->step != step) {
+    ga_local_context *next;
+    ga_local_options o = {0};
+    o.direction = c->opt.direction;
+    o.generator = c->opt.generator;
+    o.seed = c->opt.seed;
+    o.progress = c->opt.progress;
+    o.use_target = c->opt.use_target;
+    o.target = c->opt.target;
+    status = ga_local_create(&next, c->dim, c->lo, c->hi, c->best, method, step,
+                             c->objective, c->userdata, &o);
+    if (status != GA_PSO_OK) return status;
+    /* Share the record, never the particle arrays or the swarm RNG. */
+    next->result = &c->result;
+    next->best = c->best;
+    ga_local_destroy(c->local);
+    c->local = next;
+  }
+  status = ga_local_run(c->local, evaluations);
+  memcpy(c->guide, c->best, c->dim*sizeof(double));
+  if (status != GA_PSO_OK && status != GA_PSO_CANCELLED) c->terminal = status;
+  return status;
 }
 
 GAULFUNC ga_pso_status ga_pso_get_result(const ga_pso_context *c,

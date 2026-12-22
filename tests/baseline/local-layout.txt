@@ -1,0 +1,10 @@
+GA_LOCAL_SIMPLEX 0
+GA_LOCAL_HILL 1
+ga_local_options.target 0
+ga_local_options.use_target 8
+ga_local_options.seed 12
+ga_local_options.direction 16
+ga_local_options.generator 20
+ga_local_options.progress 24
+ga_local_method 4
+ga_local_options 32

@@ -43,6 +43,7 @@ bin_PROGRAMS = \
 	onemax_mt19937 \
 	pso_sphere \
 	pso_fit \
+	pso_hybrid \
 	all5s all5s_allele_ranges \
 	struggle struggle_cpp \
 	struggle_forked struggle_threaded \
@@ -85,6 +86,7 @@ onemax_SOURCES = onemax.c
 onemax_mt19937_SOURCES = onemax_mt19937.c
 pso_sphere_SOURCES = pso_sphere.c
 pso_fit_SOURCES = pso_fit.c
+pso_hybrid_SOURCES = pso_hybrid.c
 all5s_SOURCES = all5s.c
 all5s_allele_ranges_SOURCES = all5s_allele_ranges.c
 struggle_SOURCES = struggle.c
@@ -145,6 +147,7 @@ onemax_DEPENDENCIES = ${DEPENDENCIES}
 onemax_mt19937_DEPENDENCIES = ${DEPENDENCIES}
 pso_sphere_DEPENDENCIES = ${DEPENDENCIES}
 pso_fit_DEPENDENCIES = ${DEPENDENCIES}
+pso_hybrid_DEPENDENCIES = ${DEPENDENCIES}
 all5s_DEPENDENCIES = ${DEPENDENCIES}
 all5s_allele_ranges_DEPENDENCIES = ${DEPENDENCIES}
 struggle_DEPENDENCIES = ${DEPENDENCIES}
@@ -197,6 +200,7 @@ onemax_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 onemax_mt19937_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 pso_sphere_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 pso_fit_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
+pso_hybrid_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 all5s_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 all5s_allele_ranges_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 struggle_LDADD = -lgaul -lgaul_util -lm @MPILIBS@

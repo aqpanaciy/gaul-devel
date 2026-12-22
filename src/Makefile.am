@@ -34,11 +34,12 @@ AM_CPPFLAGS = -I$(top_srcdir)/util -I$(top_builddir)/util
 lib_LTLIBRARIES = libgaul.la
 
 libgaul_la_DEPENDENCIES = gaul.h
-noinst_HEADERS = ga_select_sus.h
+noinst_HEADERS = ga_select_sus.h ga_local_internal.h
 
 libgaul_la_SOURCES = \
     ga_aco.c \
     ga_pso.c \
+    ga_local.c \
     ga_bitstring.c \
     ga_chromo.c \
     ga_climbing.c \

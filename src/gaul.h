@@ -1245,6 +1245,35 @@ GAULFUNC ga_pso_status ga_pso_get_result(const ga_pso_context *ctx,
                                          double *position, size_t capacity);
 GAULFUNC void ga_pso_destroy(ga_pso_context *ctx);
 
+/* Resumable local search. See docs/pso-api.md. A positive step is in
+ * coordinate units. NULL options select minimisation and built-in seed 0. */
+typedef struct ga_local_context ga_local_context;
+typedef enum { GA_LOCAL_SIMPLEX, GA_LOCAL_HILL } ga_local_method;
+typedef struct {
+    double target;
+    int use_target;
+    uint32_t seed;
+    ga_pso_direction direction;
+    ga_pso_generator generator;
+    ga_pso_progress progress;
+} ga_local_options;
+
+GAULFUNC ga_pso_status ga_local_create(ga_local_context **out, size_t dimensions,
+                                       const double *lower, const double *upper,
+                                       const double *start, ga_local_method method,
+                                       double step, ga_pso_objective objective,
+                                       void *userdata, const ga_local_options *options);
+GAULFUNC ga_pso_status ga_local_run(ga_local_context *ctx, uint64_t evaluations);
+GAULFUNC ga_pso_status ga_local_get_result(const ga_local_context *ctx,
+                                           ga_pso_result *result,
+                                           double *position, size_t capacity);
+GAULFUNC void ga_local_destroy(ga_local_context *ctx);
+
+/* Between complete passes only. Reuse the evaluated leader and charge
+ * each new objective call to the swarm's cumulative evaluation count. */
+GAULFUNC ga_pso_status ga_pso_refine(ga_pso_context *ctx, ga_local_method method,
+                                     double step, uint64_t evaluations);
+
 /* ga_randomsearch.c */
 GAULFUNC int ga_random_search(population *pop, entity *initial, const int max_iterations);
 

@@ -125,6 +125,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\ga_pso.c" />
+    <ClCompile Include="..\src\ga_local.c" />
     <ClCompile Include="..\src\ga_aco.c" />
     <ClCompile Include="..\src\ga_bitstring.c" />
     <ClCompile Include="..\src\ga_chromo.c" />

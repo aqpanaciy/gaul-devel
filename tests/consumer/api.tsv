@@ -265,6 +265,10 @@ ga_get_population_from_id	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_get_population_id	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_init_openmp	openmp-backend	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_intrinsic_sladd	slang-backend	gaul.h	ga_intrinsics.c	yes	yes	yes	gaul
+ga_local_create	public	gaul.h	ga_local.c	yes	yes	yes	gaul
+ga_local_destroy	public	gaul.h	ga_local.c	yes	yes	yes	gaul
+ga_local_get_result	public	gaul.h	ga_local.c	yes	yes	yes	gaul
+ga_local_run	public	gaul.h	ga_local.c	yes	yes	yes	gaul
 ga_mt19937_bounded	public	mt19937.h	mt19937.c	yes	yes	yes	gaul_util
 ga_mt19937_create	public	mt19937.h	mt19937.c	yes	yes	yes	gaul_util
 ga_mt19937_destroy	public	mt19937.h	mt19937.c	yes	yes	yes	gaul_util
@@ -358,6 +362,7 @@ ga_pso_create	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_defaults	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_destroy	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_get_result	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
+ga_pso_refine	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_run	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_pso_step	public	gaul.h	ga_pso.c	yes	yes	yes	gaul
 ga_qsort_test	internal	ga_qsort.h	ga_qsort.c	-	-	yes	gaul

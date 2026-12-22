@@ -36,6 +36,7 @@ jobs:
           python tests/run_example.py examples/onemax_mt19937
           python tests/run_example.py examples/pso_sphere
           python tests/run_example.py examples/pso_fit
+          python tests/run_example.py examples/pso_hybrid
       - uses: actions/upload-artifact@v6
         if: always()
         with:

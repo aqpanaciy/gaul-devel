@@ -11,6 +11,13 @@ and functions for handling and manipulation of the data required for a
 genetic algorithm. Additional stochastic algorithms are provided for
 comparison to the genetic algorithms.
 
+## In development for 0.1853
+
+Run bounded Simplex or Hill Climbing independently or refine the best
+point between PSO passes. See the [local search API](docs/pso-api.md)
+and [hybrid example](examples/pso_hybrid.c) for evaluation accounting
+and resuming a partial step.
+
 ## GAUL 0.1852-0
 
 Include `<gaul.h>` from C or C++ for the public evolutionary API. See
@@ -71,10 +78,10 @@ GitHub Actions runs on branch pushes and pull requests.
 | --- | --- | --- |
 | Windows MSVC x86 and x64 | Debug and Release | CMake, CTest, installed C and C++ clients, save and resume |
 | Windows MinGW-w64 x64 | Debug and Release | Pinned w64devkit, CMake, CTest, installed clients, save and resume |
-| Windows MSVC Win32 | Debug and Release | Legacy solution, regressions, OneMax, both PSO and both all5s examples |
+| Windows MSVC Win32 | Debug and Release | Legacy solution, regressions, OneMax, all three PSO and both all5s examples |
 | Linux x86_64 GCC and Clang | Debug and Release | CMake, CTest, installed clients, save and resume, 240 PSO trajectories on GCC Release |
 | Linux x86_64 Clang | Debug | AddressSanitizer and UndefinedBehaviorSanitizer |
-| Linux x86_64 GCC | Autotools | Regeneration, build, regressions, OneMax and both PSO examples |
+| Linux x86_64 GCC | Autotools | Regeneration, build, regressions, OneMax and all three PSO examples |
 
 The [Benchmark Suite](https://github.com/aqpanaciy/gaul-devel/actions/workflows/benchmarks.yml)
 runs Smoke in the CMake Release and sanitizer jobs. Release candidates
