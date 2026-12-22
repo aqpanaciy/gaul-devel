@@ -21,7 +21,7 @@ runs one worker and writes [suite](../docs/benchmark-suite.md) artifacts.
 
 ```sh
 cmake -S . -B build/bench -DGAUL_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness benchmark_survival benchmark_front_cost
+cmake --build build/bench --target gaul_benchmark benchmark_audit benchmark_binary benchmark_real benchmark_cost benchmark_adaptive benchmark_basis benchmark_robustness benchmark_survival benchmark_front_cost benchmark_local
 ctest --test-dir build/bench -R benchmark_ --output-on-failure
 python3 -B benchmarks/run.py --worker build/bench/benchmarks/gaul_benchmark \
   --task onemax --algorithm ga --dimension 64 --budget 100000 \
@@ -206,6 +206,10 @@ Use the [corrected DE pilot](../docs/de-binomial-0.1853.md) for current
 comparisons. The [original pilot](../docs/benchmark-real-0.1853.md)
 documents the legacy crossover and local solver costs. Rebuild the worker
 and library together when changing revisions.
+
+The [standalone comparison](../docs/benchmark-local-0.1853.md) adds
+Simplex and next-ascent Hill Climbing at 100000 calls, with one or ten
+starts. It uses separate evidence and leaves the v1 matrix unchanged.
 
 ## Two-objective trials
 

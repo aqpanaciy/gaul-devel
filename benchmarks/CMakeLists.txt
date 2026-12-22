@@ -24,6 +24,13 @@ $<TARGET_FILE:gaul>
 endfunction()
 
 benchmark_worker(gaul_benchmark)
+gaul_program(benchmark_local continuous/local.c)
+target_sources(benchmark_local PRIVATE continuous/tasks.c)
+if(WIN32)
+  set_target_properties(benchmark_local PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+else()
+  target_link_libraries(benchmark_local PRIVATE m)
+endif()
 add_executable(benchmark_front_cost multi/front_cost.c multi/survival.c
   continuous/rotation.c continuous/tasks.c)
 if(NOT WIN32)
@@ -41,6 +48,9 @@ foreach(worker adaptive robustness)
 endforeach()
 target_compile_definitions(benchmark_robustness PRIVATE BENCHMARK_WIDE)
 if(BUILD_TESTING)
+  add_test(NAME benchmark_local COMMAND Python3::Interpreter -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/continuous/test_local.py" "$<TARGET_FILE:benchmark_local>")
+  set_tests_properties(benchmark_local PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
   add_test(NAME benchmark_robustness COMMAND Python3::Interpreter -B
     "${CMAKE_CURRENT_SOURCE_DIR}/continuous/test_robustness.py"
     "$<TARGET_FILE:benchmark_robustness>")

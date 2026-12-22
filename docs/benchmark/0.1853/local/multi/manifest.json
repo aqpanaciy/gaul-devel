@@ -1,0 +1,16 @@
+{
+  "schema": "gaul-local-v1",
+  "budget": 100000,
+  "block": 10000,
+  "seeds": [
+    185400,
+    185499
+  ],
+  "jobs": 8,
+  "threads": 1,
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "worker": "87715bee4296a63fada3e7d260358362e1381c37ddfe5d17c1bafb1ca9adc656",
+  "inputs": "8f2a9b749b5586de56fac8852211aedb00245d594aa46f7eef78d4a2fb31dfd9",
+  "blocks": "e275c911e1e49ca5aaa18f8a304c74e6d9defcad0f0d73bece84235b11303f3d"
+}
