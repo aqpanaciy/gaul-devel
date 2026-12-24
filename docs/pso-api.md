@@ -471,7 +471,9 @@ CC=clang CXX=clang++ ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 p
 The sanitizer job writes the isolated test results to `reports/pso.xml`
 under the output directory. It includes the fault tests and comparisons
 against the local [boundary](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-boundaries.md) and
-[restart](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-diversity.md) studies. For the separate 240-run replay
+[restart](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/pso-diversity.md) studies.
+The required `pso_coupled` test validates the archived matrices and results
+and repeats nine configurations on the current build. For the separate 240-run replay
 against archived GCC results, see [tests/README](../tests/README).
 
 ## Integration and compatibility

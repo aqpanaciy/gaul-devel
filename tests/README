@@ -96,8 +96,9 @@ harness covers allocation failures and overflow in both entry points.
 
 For all CMake configurations ci/verify.py requires all six installed
 PSO clients to pass in reports/consumer.xml. The sanitizer configuration
-also requires all three isolated checks in reports/pso.xml. A missing
-or skipped PSO test fails verification. The legacy Win32 solution and
+also requires all four isolated checks in reports/pso.xml, including
+pso_coupled. A missing or skipped PSO test fails verification.
+The legacy Win32 solution and
 Autotools run all three PSO examples through the same output checks as CMake.
 For the installed ACO solver, the aco_client checks and deterministic
 replay against the standalone study, see docs/aco-api.md.
