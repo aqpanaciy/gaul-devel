@@ -21,6 +21,9 @@ refresh the swarm around its best solution, with coordinate probes in Jump.
 The [coupled-variable study](docs/pso-coupled.md) compares these choices
 on rotated problems at a fixed evaluation budget.
 
+The [Mitchell and De Jong examples](docs/classic-examples.md) demonstrate
+Boolean chromosomes, real-valued search and a separate noise stream.
+
 ## GAUL 0.1852-0
 
 Include `<gaul.h>` from C or C++ for the public evolutionary API. See

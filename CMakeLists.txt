@@ -129,7 +129,7 @@ if(GAUL_BUILD_EXAMPLES)
     polynomial_sa fitting fitting_simplex fitting_sd pingpong pingpong9 pingpong_tabu
     pingpong_tabu2 pingpong_sa wildfire wildfire_forked wildfire_loadbalancing goldberg1
     goldberg2 royalroad royalroad_bitstring royalroad_ss royalroad_mutation_prob_demo
-    onemax onemax_mt19937 pso_sphere pso_fit pso_hybrid all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
+    mitchell dejong onemax onemax_mt19937 pso_sphere pso_fit pso_hybrid all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
     struggle_randomsearch struggle_systematicsearch struggle_forked struggle_threaded
     struggle2 struggle3 struggle4 struggle5 struggle5_forked struggle5_threaded
     struggle5_mp struggle5_mpi struggle_ss saveload nnevolve mixed)
@@ -222,9 +222,10 @@ endif()
 install(FILES COPYING DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/GAUL)
 install(FILES README.md INSTALL LatestChanges AUTHORS COPYING DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(FILES docs/mt19937.md docs/prng-pilot.md docs/aco-api.md docs/pso-api.md
-  docs/public-api.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/docs)
+  docs/classic-examples.md docs/public-api.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/docs)
 install(FILES tests/README DESTINATION ${CMAKE_INSTALL_DOCDIR}/tests)
-install(FILES examples/onemax.c examples/onemax_mt19937.c examples/pso_sphere.c examples/pso_fit.c examples/pso_hybrid.c
+install(FILES examples/mitchell.c examples/dejong.c
+  examples/onemax.c examples/onemax_mt19937.c examples/pso_sphere.c examples/pso_fit.c examples/pso_hybrid.c
   DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
 install(FILES cmake/Examples.cmake DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples RENAME CMakeLists.txt)
 install(FILES src/gaul.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

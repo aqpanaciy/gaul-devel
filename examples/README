@@ -19,7 +19,9 @@ wildfire*	Solves the fire-fighting problem presented in:
 
 goldberg{1,2}	Ports of the examples from Goldberg's book.
 
-dejong		Port of DeJong's GA test suite.
+mitchell        Mitchell's eight-allele Boolean GA (section 1.6).
+dejong          Real-valued GA on F1-F5 with separate F4 noise.
+                See docs/classic-examples.md for the exact conventions.
 
 polynomial_ga, polynomial_moga, polynomial_sa
                 Each of the four coefficients lies in [0,2]. Set both

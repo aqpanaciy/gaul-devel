@@ -469,6 +469,11 @@ all5s, all5s_allele_ranges                Final score exactly 1.000000.
                                           and 212 generations respectively
                                           in the Linux GCC Release build.
 goldberg1, goldberg2                      One trial, numeric final score.
+mitchell                                  Check the four initial scores, every
+                                          best genome and the stopping rule.
+dejong                                    Check F1-F5, bounds, F4 noise and
+                                          recompute losses from final vectors.
+                                          Both examples must replay exactly.
 mixed, onemax                             Final genome score.
 onemax_mt19937                            Compare all 101 generations across two
                                           runs and verify the best bit counts.

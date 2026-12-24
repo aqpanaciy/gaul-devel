@@ -11,7 +11,65 @@ PAIRS = b"0 0.1\n0.1 0.2\n0.2 0.3\n0.3 0.4\n0.4 0.5\n0.5 0.6\n"
 NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"
 
 
+def check_mitchell(rows):
+    if (rows[:4] != ["A 00000110 2", "B 11101110 6", "C 00100000 1", "D 00110100 3"]
+            or not 6 <= len(rows) <= 105 or rows[4] != "generation=0 best=11101110 fitness=6"):
+        return False
+    for generation, row in enumerate(rows[4:]):
+        match = re.fullmatch(rf"generation={generation} best=([01]{{8}}) fitness=([0-8])", row)
+        if not match or match[1].count("1") != int(match[2]):
+            return False
+        if int(match[2]) == 8 or generation == 100:
+            return generation == len(rows)-5
+    return False
+
+
+def dejong_loss(i, x):
+    if i == 1:
+        return sum(v*v for v in x)
+    if i == 2:
+        return (1-x[0])**2 + 100*(x[1]-x[0]**2)**2
+    if i == 3:
+        return sum(math.floor(v) for v in x)
+    if i == 4:
+        return sum(k*v**4 for k, v in enumerate(x, 1))
+    grid = range(-32, 33, 16)
+    holes = ((a, b) for b in grid for a in grid)
+    return 1/(0.002 + sum(1/(j+(x[0]-a)**6+(x[1]-b)**6)
+                         for j, (a, b) in enumerate(holes, 1)))
+
+
+def check_dejong(rows):
+    if len(rows) != 11:
+        return False
+    for i, expected in enumerate((14, 104, -2, 1.125, 0.9980038388186492), 1):
+        m = re.fullmatch(rf"F{i} check=({NUMBER})", rows[i-1])
+        if not m or not math.isclose(float(m[1]), expected, rel_tol=1e-13):
+            return False
+    # Box-Muller on the first three uniform pairs from MT19937 seed 5489.
+    noise = (1.5238436000629154, 0.44585498271732377, 1.1572072939140188)
+    m = re.fullmatch("F4 noise" + rf" ({NUMBER})"*3, rows[5])
+    if not m or not all(math.isclose(float(a), b, rel_tol=1e-13) for a, b in zip(m.groups(), noise)):
+        return False
+    for i, (n, bound) in enumerate(((3, 5.12), (2, 2.048), (5, 5.12), (30, 1.28), (2, 65.536)), 1):
+        m = re.fullmatch(rf"F{i} observed=({NUMBER}) loss=({NUMBER}) x=({NUMBER}(?:,{NUMBER})*)",
+                         rows[5+i])
+        if not m:
+            return False
+        observed, loss = float(m[1]), float(m[2])
+        x = list(map(float, m[3].split(",")))
+        if (len(x) != n or not all(abs(v) <= bound for v in x)
+                or not math.isfinite(observed) or (observed == loss) != (i != 4)
+                or not math.isclose(loss, dejong_loss(i, x), rel_tol=1e-12, abs_tol=1e-14)):
+            return False
+    return True
+
+
 def check(name, output, folder):
+    if name == "mitchell":
+        return check_mitchell(output.splitlines())
+    if name == "dejong":
+        return check_dejong(output.splitlines())
     if name == "pso_hybrid":
         row = re.fullmatch(rf"initial=({NUMBER}) refined=({NUMBER}) evaluations=1040 sweeps=0", output.strip())
         return row and 0 <= float(row[2]) < float(row[1]) and float(row[2]) < 1e-10
@@ -92,7 +150,7 @@ def main(exe):
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
         previous = None
-        repeat = name in ("onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
+        repeat = name in ("mitchell", "dejong", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
         if repeat:
             commands = [[], []]
         for args in commands:

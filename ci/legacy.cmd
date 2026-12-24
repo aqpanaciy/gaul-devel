@@ -6,7 +6,7 @@ call "%vs%\VC\Auxiliary\Build\vcvarsall.bat" x86
 if errorlevel 1 exit /b 1
 call tests\build_win32.cmd %1
 if errorlevel 1 exit /b 1
-for %%E in (onemax_mt19937 pso_sphere pso_fit pso_hybrid) do (
+for %%E in (onemax_mt19937 pso_sphere pso_fit pso_hybrid mitchell dejong) do (
     python tests\run_example.py windows\%1\%%E.exe
     if errorlevel 1 exit /b 1
 )
