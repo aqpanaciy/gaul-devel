@@ -1128,8 +1128,7 @@ GAULFUNC void ga_chromosome_list_deallocate(population *pop, entity *corpse)
 
 /**********************************************************************
   ga_chromosome_list_replicate()
-  synopsis:	Duplicate a chromosome exactly.
-		Currently unimplemented at present.
+  synopsis:	Copy list nodes. Payloads remain borrowed.
   parameters:
   return:
   last updated: 05 Oct 2004
@@ -1144,8 +1143,11 @@ GAULFUNC void ga_chromosome_list_replicate( const population *pop,
   if (!parent || !child) die("Null pointer to entity structure passed.");
   if (!parent->chromosome || !child->chromosome) die("Entity has no chromsomes.");
 
-  child->chromosome[chromosomeid] = dlink_clone(
-                parent->chromosome[chromosomeid] );
+  if (chromosomeid < 0 || chromosomeid >= pop->num_chromosomes)
+    die("Invalid chromosome number.");
+  if (parent == child) return;
+  dlink_free_all(child->chromosome[chromosomeid]);
+  child->chromosome[chromosomeid] = dlink_clone(parent->chromosome[chromosomeid]);
 
   return;
   }

@@ -42,6 +42,7 @@ libgaul_la_SOURCES = \
     ga_local.c \
     ga_bitstring.c \
     ga_chromo.c \
+    ga_list.c \
     ga_climbing.c \
     ga_compare.c \
     ga_core.c \

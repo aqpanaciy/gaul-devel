@@ -29,6 +29,8 @@ Measure [population convergence](docs/public-api.md#population-convergence)
 at genotype, chromosome and allele level from a generation hook.
 Choose a [steady-state replacement operator](docs/public-api.md#steady-state-replacement)
 to admit children by fitness or replace the last or a random resident.
+Evolve [variable-length lists](docs/public-api.md#owned-list-chromosomes)
+with application-defined values and codecs in [list_sequence](examples/list_sequence.c).
 
 ## GAUL 0.1852-0
 

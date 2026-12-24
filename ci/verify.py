@@ -55,9 +55,9 @@ def check_tests():
             parallel.update({"pthreads_1", "pthreads_2"})
     print(len(cases), "checks, skipped:", sorted(skipped), flush=True)
     names = {case.get("name") for case in cases}
-    if (len(names) != 59 + len(parallel) or not parallel <= names or skipped != expected
+    if (len(names) != 60 + len(parallel) or not parallel <= names or skipped != expected
             or not {"struggle_mpi", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid",
-                    "mitchell", "dejong", "rank_arrays", "polynomial_bounds"} <= names):
+                    "mitchell", "dejong", "list_sequence", "rank_arrays", "polynomial_bounds"} <= names):
         raise SystemExit("Unexpected CTest coverage or skips")
     (results,) = (build / "reports").rglob("results.json")
     rows = json.loads(results.read_text())
@@ -108,7 +108,7 @@ def package(prefix):
     for path in ("README.md", "INSTALL", "LatestChanges", "AUTHORS", "COPYING",
                  "docs/mt19937.md", "docs/prng-pilot.md", "tests/README",
                  "docs/aco-api.md", "docs/public-api.md", "docs/pso-api.md",
-                 "docs/classic-examples.md", "examples/mitchell.c", "examples/dejong.c",
+                 "docs/classic-examples.md", "examples/mitchell.c", "examples/dejong.c", "examples/list_sequence.c",
                  "examples/onemax.c", "examples/onemax_mt19937.c",
                  "examples/pso_sphere.c", "examples/pso_fit.c", "examples/pso_hybrid.c"):
         if (docs / path).read_bytes() != (src / path).read_bytes():
@@ -128,7 +128,7 @@ def package(prefix):
     run("cmake", "-S", docs / "examples", "-B", demo, *options,
         "-DGAUL_EXPECTED_VERSION=" + version.replace("-", "."))
     run("cmake", "--build", demo, "--parallel", "2")
-    for example in ("mitchell", "dejong", "onemax", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid"):
+    for example in ("mitchell", "dejong", "list_sequence", "onemax", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid"):
         run(sys.executable, src / "tests/run_example.py", demo / (example + suffix), env=runtime)
     return restored
 
@@ -149,7 +149,7 @@ def consumer(prefix):
         raise SystemExit("Client DLL differs from installed GAUL")
     run(shutil.which("ctest"), "--test-dir", client, "--output-on-failure", "--no-tests=error",
         "--output-junit", reports / "consumer.xml", env=runtime)
-    require_tests(reports / "consumer.xml", {"replacement", "convergence", "fitness_history", "pso_client",
+    require_tests(reports / "consumer.xml", {"list_chromosome", "replacement", "convergence", "fitness_history", "pso_client",
                                              "pso_profiles", "pso_regression", "pso_restart", "pso_context", "local_search"})
     exe = client / ("saveload.exe" if os.name == "nt" else "saveload")
     original = reports / "original.dat"

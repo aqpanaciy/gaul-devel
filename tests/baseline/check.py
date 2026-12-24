@@ -45,7 +45,7 @@ def fingerprints(folder):
 
 
 def compare_headers(target, reference, candidate, expected, actual, local=False, restarts=False, history=False,
-                    convergence=False, replacement=False):
+                    convergence=False, replacement=False, lists=False):
     """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
     windows = target.startswith(("msvc-", "mingw-"))
     exports = "gaul.dll.txt" if windows else "libgaul.so.txt"
@@ -73,7 +73,18 @@ def compare_headers(target, reference, candidate, expected, actual, local=False,
                 lines.append("ga_population_convergence" + suffix)
             if replacement:
                 lines.extend(name + suffix for name in ("ga_replace_worst", "ga_replace_random"))
+            if lists:
+                lines.extend(name + suffix for name in (
+                    "ga_list_population_new", "ga_list_insert", "ga_list_remove", "ga_list_swap",
+                    "ga_list_crossover", "ga_mutate_list_swap", "ga_crossover_list_singlepoints",
+                    "ga_list_entity_write", "ga_list_entity_read", "ga_list_population_write",
+                    "ga_list_population_read"))
         if key == "layout.txt":
+            if lists:
+                width = 4 if target == "msvc-x86" else 8
+                for i, field in enumerate(("copy", "release", "encode", "decode", "userdata", "schema")):
+                    lines.append(f"ga_list_config.{field} {i * width}")
+                lines.extend((f"ga_list_config.max_bytes {5 * width + 4}", f"ga_list_config {5 * width + 8}"))
             if convergence:
                 lines.extend(Path(__file__).with_name("convergence-layout.txt").read_text().splitlines())
                 lines.extend(("ga_convergence_rule.userdata 28", "ga_convergence_rule 32")
@@ -113,6 +124,8 @@ def compare_headers(target, reference, candidate, expected, actual, local=False,
                 pso += Path(__file__).with_name("convergence-declarations.txt").read_text()
             if replacement:
                 pso += Path(__file__).with_name("replacement-declarations.txt").read_text()
+            if lists:
+                pso += Path(__file__).with_name("list-declarations.txt").read_text()
             lines.extend((aco + pso).replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
@@ -137,7 +150,11 @@ def main():
                         help="include fitness history and population convergence in the expected delta")
     parser.add_argument("--replacement", action="store_true",
                         help="include convergence and the steady-state replacement operators")
+    parser.add_argument("--list-chromosome", action="store_true",
+                        help="include replacement and owned list chromosomes")
     args = parser.parse_args()
+    if args.list_chromosome:
+        args.replacement = True
     if args.replacement:
         args.convergence = True
     if args.convergence:
@@ -168,7 +185,7 @@ def main():
             parser.error("S-Lang trajectories have no header inventory")
         compare_headers(args.target, args.reference, args.folder, expected, actual,
                         args.local_search, args.full_restarts, args.fitness_history, args.convergence,
-                        args.replacement)
+                        args.replacement, args.list_chromosome)
     failures = 0
     for key in sorted(expected.keys() | actual.keys()):
         if expected.get(key) != actual.get(key):

@@ -39,7 +39,7 @@ bin_PROGRAMS = \
 	goldberg1 goldberg2 \
 	royalroad royalroad_ss royalroad_bitstring \
 	royalroad_mutation_prob_demo \
-	mitchell dejong \
+	mitchell dejong list_sequence \
 	onemax \
 	onemax_mt19937 \
 	pso_sphere \
@@ -85,6 +85,7 @@ royalroad_ss_SOURCES = royalroad_ss.c
 royalroad_mutation_prob_demo_SOURCES = royalroad_mutation_prob_demo.c
 mitchell_SOURCES = mitchell.c
 dejong_SOURCES = dejong.c
+list_sequence_SOURCES = list_sequence.c
 onemax_SOURCES = onemax.c
 onemax_mt19937_SOURCES = onemax_mt19937.c
 pso_sphere_SOURCES = pso_sphere.c
@@ -148,6 +149,7 @@ royalroad_ss_DEPENDENCIES = ${DEPENDENCIES}
 royalroad_mutation_prob_demo_DEPENDENCIES = ${DEPENDENCIES}
 mitchell_DEPENDENCIES = ${DEPENDENCIES}
 dejong_DEPENDENCIES = ${DEPENDENCIES}
+list_sequence_DEPENDENCIES = ${DEPENDENCIES}
 onemax_DEPENDENCIES = ${DEPENDENCIES}
 onemax_mt19937_DEPENDENCIES = ${DEPENDENCIES}
 pso_sphere_DEPENDENCIES = ${DEPENDENCIES}
@@ -203,6 +205,7 @@ royalroad_ss_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 royalroad_mutation_prob_demo_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 mitchell_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 dejong_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
+list_sequence_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 onemax_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 onemax_mt19937_LDADD = -lgaul -lgaul_util -lm @MPILIBS@
 pso_sphere_LDADD = -lgaul -lgaul_util -lm @MPILIBS@

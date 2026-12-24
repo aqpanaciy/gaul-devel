@@ -39,6 +39,7 @@ jobs:
           python tests/run_example.py examples/pso_hybrid
           python tests/run_example.py examples/mitchell
           python tests/run_example.py examples/dejong
+          python tests/run_example.py examples/list_sequence
       - uses: actions/upload-artifact@v6
         if: always()
         with:

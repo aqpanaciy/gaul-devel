@@ -195,6 +195,7 @@ ga_crossover_integer_doublepoints	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
 ga_crossover_integer_mean	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
 ga_crossover_integer_mixing	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
 ga_crossover_integer_singlepoints	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
+ga_crossover_list_singlepoints	public	gaul.h	ga_list.c	yes	yes	yes	gaul
 ga_detach_mpi_slaves	mpi-backend	gaul.h	ga_optim.c	yes	yes	yes	gaul
 ga_deterministiccrowding	public	gaul.h	ga_deterministiccrowding.c	yes	yes	yes	gaul
 ga_diagnostics	public	gaul.h	ga_utility.c	yes	yes	yes	gaul
@@ -267,6 +268,15 @@ ga_get_population_from_id	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_get_population_id	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_init_openmp	openmp-backend	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_intrinsic_sladd	slang-backend	gaul.h	ga_intrinsics.c	yes	yes	yes	gaul
+ga_list_crossover	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_entity_read	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_entity_write	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_insert	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_population_new	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_population_read	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_population_write	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_remove	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_list_swap	public	gaul.h	ga_list.c	yes	yes	yes	gaul
 ga_local_create	public	gaul.h	ga_local.c	yes	yes	yes	gaul
 ga_local_destroy	public	gaul.h	ga_local.c	yes	yes	yes	gaul
 ga_local_get_result	public	gaul.h	ga_local.c	yes	yes	yes	gaul
@@ -296,6 +306,7 @@ ga_mutate_integer_allpoint	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_integer_multipoint	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_integer_singlepoint_drift	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_integer_singlepoint_randomize	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
+ga_mutate_list_swap	public	gaul.h	ga_list.c	yes	yes	yes	gaul
 ga_mutate_printable_allpoint	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_printable_multipoint	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_printable_singlepoint_drift	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul

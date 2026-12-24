@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 617 rows cover functions declared by GAUL's installed headers, including
+The 628 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 535 | Common API available in all five reference installations |
+| public | 546 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,11 +53,11 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 566 names and MinGW-w64 exports 563. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 567
+MSVC exports 577 names and MinGW-w64 exports 574. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 578
 names by default, with seven additional MPI and thirteen additional S-Lang
 functions when enabled. The three default Autotools libraries export
-327, 191 and 49 names respectively.
+338, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
@@ -301,6 +301,115 @@ change the trajectory. Reinstall application callbacks such as
 `lower_cost` and the evaluator after reading a file.
 Save and restore the global random stream separately for replay.
 
+## Owned list chromosomes
+
+Use `ga_list_population_new(size, chromosomes, limit, &config)` for a
+variable-length sequence of application values. A new population starts
+empty with the requested stable size. Every new entity has one empty
+doubly linked list per chromosome. The allowed length of each list is
+0 through `limit`, inclusive. The constructor installs deep replication,
+destruction, swap mutation and single-point crossover. Set evaluation,
+selection and, if required, seeding before calling an evolution driver.
+
+The [list_sequence example](../examples/list_sequence.c) evolves the word
+`GAULGAUL` from 48 sequences of length 0 through 12. It scores matching
+positions minus the absolute difference in length. The mutation callback
+chooses insertion, deletion or a swap. The generation hook stops on an
+exact match. Run `list_sequence` without arguments. The seed is 185388.
+
+### Ownership
+
+The application owns the `ga_list_config` and its `userdata`. Keep both
+alive for every population and clone that uses them. GAUL stores the
+configuration pointer in `pop->data`. Access application state through
+`config->userdata`. Leave the population data hooks unset and keep the
+configuration unchanged during use. Define the following functions using
+the same allocator and value representation throughout.
+
+* `copy(value, userdata)` returns a new independent non-null value. Copy
+  nested allocations too. The caller retains the original input.
+* `release(value, userdata)` disposes of one owned value exactly once.
+  GAUL owns and frees the list nodes. An empty list has a null head.
+* The optional codec functions below transfer values between memory
+  and a file. They never receive ownership of the supplied buffer.
+
+Read a chromosome through `DLList *head = item->chromosome[c];` in C.
+Treat links and values as read-only views. Keep entities within populations
+using the same configuration. Use the edit functions to invalidate cached
+fitness and phenome data. Do not retain node pointers across edits.
+In contrast, the historical `ga_chromosome_list_*` hooks own the nodes
+and borrow the payloads. Their replicate hook replaces previous nodes
+and retains payload pointers. Never mix the two ownership models.
+
+### Editing and reproduction
+
+Indices and cuts start at zero. The checked functions return 1 for
+success and 0 for invalid indices, incompatible output aliases, length
+violations or a failed copy. Failed edits leave the target lists unchanged.
+
+| Function | Operation |
+| --- | --- |
+| `ga_list_insert` | Copy one value before the given position. Position length appends. |
+| `ga_list_remove` | Delete a position and release its value. |
+| `ga_list_swap` | Exchange two payloads. Equal valid indices are a no-op. |
+| `ga_list_crossover` | Copy a maternal prefix and paternal suffix to the daughter, and the complementary parts to the son, for one chromosome. |
+
+A cut counts values retained in the prefix. For example, cuts 2 and 1
+on ABC and XY produce ABY and XC. Either cut may lie at an endpoint.
+Parents may coincide. The two output entities must be distinct from
+each other and the parents. Both results are built before either is
+installed. Copying, crossover and destruction use iterative traversals.
+Indexed edits take linear time. Repeated appends can take quadratic time.
+
+The `ga_mutate_list_swap` callback copies the parent and selects one
+chromosome. If it has at least two positions it swaps two distinct ones.
+`ga_crossover_list_singlepoints` selects one cut per parent per chromosome
+using the global generator. The second cut is restricted so both offspring
+fit the limit. The legacy void replication, mutation and crossover hooks
+cannot return an error. A copy failure in these hooks invokes GAUL's fatal
+error handler. Use checked edits for recoverable application failures.
+For parallel use, application callbacks and their state must be thread-safe.
+
+### List files, version 1
+
+Use a nonzero application-specific `schema`, a positive `max_bytes` per
+value and both codec callbacks. Change the schema when the encoding changes.
+`encode(value, NULL, 0, userdata)` returns the required byte count, then
+`encode` fills a buffer of exactly that capacity and returns the same
+count. Zero means failure. `decode(buffer, length, userdata)` must check
+the input and return an independently owned value or NULL on failure.
+Do not write pointers or compiler-dependent object layouts.
+
+```c
+/* source and restored use the same schema, chromosome count and limit. */
+if (!ga_list_population_write(source, "sequences.dat")) return 0;
+if (!ga_list_population_read(restored, "sequences.dat")) return 0;
+```
+
+Population reads require an empty, already configured destination.
+`ga_list_entity_write` and `ga_list_entity_read` transfer a single
+entity. A successful entity read appends it and returns its pointer.
+Other file operations return 1 on success. A failed read returns NULL
+or 0 and removes any partially loaded entities. Encoding completes before
+the destination is opened. Use a fresh file for a checkpoint since disk
+write failure can leave an incomplete file. Files are buffered in memory
+and limited to LONG_MAX bytes.
+
+All integers are unsigned 32-bit little endian. The header consists of
+the four ASCII bytes LIST followed by version 1, kind (1 for an entity,
+2 for a population), schema, chromosome count, length limit and entity
+count. Each entity in rank order starts with its scalar fitness as an
+eight-byte little-endian IEEE 754 binary64 value. Each chromosome has a
+node count and then a byte count and encoded bytes per node. Extra or
+incomplete records, zero-length values and incompatible headers fail.
+
+The file preserves sequences and scalar fitness. The caller supplies
+callbacks, settings and stable size. IDs, cached application data, PRNG
+state and generation counters are outside the format. Vector fitness
+is unsupported. Use the dedicated list functions. The fixed-size formats
+POPULATION 004 and ENTITY 001 and MPI chromosome transport do not support
+these variable-length records.
+
 ## Reproducing the checks
 
 The installed consumer project compiles each of 30 API and compatibility
@@ -311,11 +420,12 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the 0.1853 development headers, add `--replacement` to the
-`check.py --reference` comparison below. It requires twelve additional exports
+For the 0.1853 development headers, add `--list-chromosome` to the
+`check.py --reference` comparison below. It requires 23 additional exports
 and checks declarations and layouts against `local-*.txt`,
 `restart-declarations.txt`, `history-*.txt`, `convergence-*.txt` and
-`replacement-declarations.txt` in `tests/baseline`. Use `--convergence`
+`replacement-declarations.txt` and `list-declarations.txt` in `tests/baseline`.
+Use `--replacement` for step 8.7, `--convergence`
 for step 8.6.2, `--fitness-history` for step 8.6.1,
 `--full-restarts` for steps 8.3 through 8.5 or `--local-search` for 8.2.
 The commands as printed check the historical 0.1852 candidate.

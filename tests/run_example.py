@@ -66,6 +66,19 @@ def check_dejong(rows):
 
 
 def check(name, output, folder):
+    if name == "list_sequence":
+        target = "GAULGAUL"
+        last = -100
+        for g, line in enumerate(output.splitlines()):
+            row = re.fullmatch(r"generation=(\d+) best=([GAUL]{0,12}) fitness=(-?\d+)", line)
+            if not row or int(row[1]) != g or g > 200 or last == len(target):
+                return False
+            word = row[2]
+            score = sum(a == b for a, b in zip(word, target)) - abs(len(word) - len(target))
+            if int(row[3]) != score or score < last:
+                return False
+            last = score
+        return last == len(target)
     if name == "mitchell":
         return check_mitchell(output.splitlines())
     if name == "dejong":
@@ -150,7 +163,7 @@ def main(exe):
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
         previous = None
-        repeat = name in ("mitchell", "dejong", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
+        repeat = name in ("list_sequence", "mitchell", "dejong", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
         if repeat:
             commands = [[], []]
         for args in commands:

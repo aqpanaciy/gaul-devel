@@ -44,6 +44,10 @@ and on. Run convergence --timing separately to measure full pair scans.
 The installed replacement test checks the resident prefix, pending children,
 IDs, data ownership, ties, custom ranking, random draws and POPULATION 004
 round trips. It exercises all three children in one steady-state iteration.
+The installed list_chromosome test covers borrowed and owned lists, edits,
+deep copies, crossover, empty and 4096-node sequences, partial copy and
+decode failures, file boundaries and malformed records. consumer_cpp
+checks binary-safe strings of different lengths through the list codec.
 The 0.1852-0 acceptance results and exact-version guard are documented
 in docs/compatibility-0.1852.md in the source tree.
 The rank_arrays CTest checks all 14 original ID permutations, including
@@ -486,6 +490,8 @@ mitchell                                  Check the four initial scores, every
 dejong                                    Check F1-F5, bounds, F4 noise and
                                           recompute losses from final vectors.
                                           Both examples must replay exactly.
+list_sequence                             Replay twice and check each word, score,
+                                          length and final exact match.
 mixed, onemax                             Final genome score.
 onemax_mt19937                            Compare all 101 generations across two
                                           runs and verify the best bit counts.

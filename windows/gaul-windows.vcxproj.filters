@@ -125,6 +125,9 @@
     <ClCompile Include="..\src\ga_bitstring.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\ga_list.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\ga_chromo.c">
       <Filter>Source Files</Filter>
     </ClCompile>

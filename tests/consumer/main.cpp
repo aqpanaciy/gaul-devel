@@ -1,8 +1,61 @@
 #include <gaul.h>
 #include <iostream>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+static void *copy_text(const void *src, void *)
+{
+  return new std::string(*static_cast<const std::string *>(src));
+}
+
+static void release_text(void *value, void *)
+{
+  delete static_cast<std::string *>(value);
+}
+
+static uint32_t encode_text(const void *value, gaulbyte *dst, uint32_t capacity, void *)
+{
+  const std::string &text = *static_cast<const std::string *>(value);
+  if (text.empty() || text.size() > 64) return 0;
+  if (dst) {
+    if (text.size() > capacity) return 0;
+    std::memcpy(dst, text.data(), text.size());
+  }
+  return static_cast<uint32_t>(text.size());
+}
+
+static void *decode_text(const gaulbyte *src, uint32_t size, void *)
+{
+  return new std::string(reinterpret_cast<const char *>(src), size);
+}
+
+static bool check_lists()
+{
+  ga_list_config cfg = {copy_text, release_text, encode_text, decode_text, NULL, 42, 64};
+  population *pop = ga_list_population_new(2, 1, 2, &cfg);
+  if (!pop) return false;
+  const char *path = "list-strings.dat";
+  entity *item = ga_get_free_entity(pop);
+  std::string first("a\0b", 3), second("longer value");
+  bool ok = ga_list_insert(pop, item, 0, 0, &first) &&
+            ga_list_insert(pop, item, 0, 1, &second) && ga_list_entity_write(pop, item, path);
+  entity *copy = ok ? ga_list_entity_read(pop, path) : NULL;
+  if (ok) std::remove(path);
+  if (copy) {
+    DLList *head = static_cast<DLList *>(copy->chromosome[0]);
+    ok = head && head->next && !head->next->next &&
+         *static_cast<std::string *>(head->data) == first &&
+         *static_cast<std::string *>(head->next->data) == second;
+  } else ok = false;
+  ga_extinction(pop);
+  return ok;
+}
 
 int main()
 {
+  ga_list_config missing = {};
+  if (ga_list_population_new(2, 1, 4, &missing) || !check_lists()) return 1;
   GAreplace replacements[] = {ga_replace_worst, ga_replace_random};
   if (replacements[0] == replacements[1]) return 1;
   population empty = {};

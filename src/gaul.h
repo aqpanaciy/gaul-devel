@@ -1119,6 +1119,37 @@ GAULFUNC unsigned int ga_chromosome_bitstring_to_bytes(const population *pop, en
 GAULFUNC void ga_chromosome_bitstring_from_bytes(const population *pop, entity *joe, gaulbyte *bytes);
 GAULFUNC char *ga_chromosome_bitstring_to_string(const population *pop, const entity *joe, char *text, size_t *textlen);
 
+/* Owned variable-length lists. The application keeps the configuration and
+ * userdata alive for the population and its clones. See docs/public-api.md. */
+typedef void *(*GAlist_copy)(const void *value, void *userdata);
+typedef void (*GAlist_release)(void *value, void *userdata);
+typedef uint32_t (*GAlist_encode)(const void *value, gaulbyte *buffer, uint32_t capacity, void *userdata);
+typedef void *(*GAlist_decode)(const gaulbyte *buffer, uint32_t length, void *userdata);
+typedef struct {
+  GAlist_copy copy;
+  GAlist_release release;
+  GAlist_encode encode;
+  GAlist_decode decode;
+  void *userdata;
+  uint32_t schema;
+  uint32_t max_bytes;
+} ga_list_config;
+
+GAULFUNC population *ga_list_population_new(int size, int chromosomes, int limit, ga_list_config *config);
+GAULFUNC int ga_list_insert(population *pop, entity *item, int chromosome, int index, const void *value);
+GAULFUNC int ga_list_remove(population *pop, entity *item, int chromosome, int index);
+GAULFUNC int ga_list_swap(population *pop, entity *item, int chromosome, int first, int second);
+GAULFUNC int ga_list_crossover(population *pop, entity *mother, entity *father, entity *daughter,
+                               entity *son, int chromosome, int maternal_cut, int paternal_cut);
+GAULFUNC void ga_mutate_list_swap(population *pop, entity *parent, entity *child);
+GAULFUNC void ga_crossover_list_singlepoints(population *pop, entity *mother, entity *father,
+                                             entity *daughter, entity *son);
+GAULFUNC int ga_list_entity_write(const population *pop, const entity *item, const char *path);
+GAULFUNC entity *ga_list_entity_read(population *pop, const char *path);
+GAULFUNC int ga_list_population_write(const population *pop, const char *path);
+GAULFUNC int ga_list_population_read(population *pop, const char *path);
+
+/* Historical list hooks own nodes only. */
 GAULFUNC boolean ga_chromosome_list_allocate(population *pop, entity *embryo);
 GAULFUNC void ga_chromosome_list_deallocate(population *pop, entity *corpse);
 GAULFUNC void ga_chromosome_list_replicate( const population *pop, entity *parent, entity *child, const int chromosomeid );
