@@ -16,9 +16,19 @@ else()
 endif()
 add_test(NAME pso_failures COMMAND pso_failures)
 
+add_executable(pso_coupled coupled.c)
+target_link_libraries(pso_coupled PRIVATE GAUL::gaul)
+if(WIN32)
+  add_custom_command(TARGET pso_coupled POST_BUILD COMMAND ${CMAKE_COMMAND} -E
+    copy_if_different "$<TARGET_FILE:gaul>" "$<TARGET_FILE_DIR:pso_coupled>")
+endif()
 add_executable(pso_study study.c)
 # The documented study target builds everything needed by ctest -R ^pso_.
-add_dependencies(pso_study pso_failures)
+add_dependencies(pso_study pso_failures pso_coupled)
+add_test(NAME pso_coupled COMMAND "${Python3_EXECUTABLE}" -B
+  "${CMAKE_CURRENT_SOURCE_DIR}/coupled_report.py"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../docs/pso/coupled" --smoke "$<TARGET_FILE:pso_coupled>")
+set_tests_properties(pso_coupled PROPERTIES TIMEOUT 180)
 target_link_libraries(pso_study PRIVATE GAUL::gaul)
 if(WIN32)
   add_custom_command(TARGET pso_study POST_BUILD COMMAND ${CMAKE_COMMAND} -E

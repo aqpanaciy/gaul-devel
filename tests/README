@@ -85,6 +85,9 @@ and DE rows are outside this comparison. See docs/pso-api.md.
 The installed pso_restart client covers Partial, Elite and Jump, including
 cancellation within a probe series, strict acceptance and exact replay.
 See docs/pso-full-restarts.md for the separate paired 500,000-call runs.
+The pso_coupled study checks the archived matrices and paired run records,
+then repeats nine configurations on the current build. See docs/pso-coupled.md
+for the separate 20D and 40D experiment outside Benchmark Suite v1.
 
 The local_search C++ client compares standalone and hybrid probes, checks
 cancellation and errors, and splits the budget into single evaluations.
