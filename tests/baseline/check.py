@@ -45,7 +45,7 @@ def fingerprints(folder):
 
 
 def compare_headers(target, reference, candidate, expected, actual, local=False, restarts=False, history=False,
-                    convergence=False):
+                    convergence=False, replacement=False):
     """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
     windows = target.startswith(("msvc-", "mingw-"))
     exports = "gaul.dll.txt" if windows else "libgaul.so.txt"
@@ -71,6 +71,8 @@ def compare_headers(target, reference, candidate, expected, actual, local=False,
                 lines.extend(name + suffix for name in ("ga_fitness_history_record", "ga_fitness_history_reset"))
             if convergence:
                 lines.append("ga_population_convergence" + suffix)
+            if replacement:
+                lines.extend(name + suffix for name in ("ga_replace_worst", "ga_replace_random"))
         if key == "layout.txt":
             if convergence:
                 lines.extend(Path(__file__).with_name("convergence-layout.txt").read_text().splitlines())
@@ -109,6 +111,8 @@ def compare_headers(target, reference, candidate, expected, actual, local=False,
                 pso += Path(__file__).with_name("history-declarations.txt").read_text()
             if convergence:
                 pso += Path(__file__).with_name("convergence-declarations.txt").read_text()
+            if replacement:
+                pso += Path(__file__).with_name("replacement-declarations.txt").read_text()
             lines.extend((aco + pso).replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
@@ -131,7 +135,11 @@ def main():
                         help="include full restarts and online/offline history in the expected delta")
     parser.add_argument("--convergence", action="store_true",
                         help="include fitness history and population convergence in the expected delta")
+    parser.add_argument("--replacement", action="store_true",
+                        help="include convergence and the steady-state replacement operators")
     args = parser.parse_args()
+    if args.replacement:
+        args.convergence = True
     if args.convergence:
         args.fitness_history = True
     if args.fitness_history:
@@ -159,7 +167,8 @@ def main():
         if args.target == "slang":
             parser.error("S-Lang trajectories have no header inventory")
         compare_headers(args.target, args.reference, args.folder, expected, actual,
-                        args.local_search, args.full_restarts, args.fitness_history, args.convergence)
+                        args.local_search, args.full_restarts, args.fitness_history, args.convergence,
+                        args.replacement)
     failures = 0
     for key in sorted(expected.keys() | actual.keys()):
         if expected.get(key) != actual.get(key):

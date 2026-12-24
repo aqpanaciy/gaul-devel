@@ -149,8 +149,8 @@ def consumer(prefix):
         raise SystemExit("Client DLL differs from installed GAUL")
     run(shutil.which("ctest"), "--test-dir", client, "--output-on-failure", "--no-tests=error",
         "--output-junit", reports / "consumer.xml", env=runtime)
-    require_tests(reports / "consumer.xml", {"convergence", "fitness_history", "pso_client", "pso_profiles",
-                                             "pso_regression", "pso_restart", "pso_context", "local_search"})
+    require_tests(reports / "consumer.xml", {"replacement", "convergence", "fitness_history", "pso_client",
+                                             "pso_profiles", "pso_regression", "pso_restart", "pso_context", "local_search"})
     exe = client / ("saveload.exe" if os.name == "nt" else "saveload")
     original = reports / "original.dat"
     run(exe, "-n", "2", "-o", original, cwd=reports, env=runtime)

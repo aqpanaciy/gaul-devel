@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 615 rows cover functions declared by GAUL's installed headers, including
+The 617 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 533 | Common API available in all five reference installations |
+| public | 535 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,11 +53,11 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 564 names and MinGW-w64 exports 561. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 565
+MSVC exports 566 names and MinGW-w64 exports 563. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 567
 names by default, with seven additional MPI and thirteen additional S-Lang
 functions when enabled. The three default Autotools libraries export
-325, 191 and 49 names respectively.
+327, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
@@ -200,6 +200,107 @@ still covers all pairs. Run the installed consumer test executable
 `convergence --timing` for five CPU time measurements per size using
 one 32-locus integer chromosome. Timing is excluded from CI assertions.
 
+## Steady-state replacement
+
+Use `ga_evolution_steady_state` to update a ranked population one child
+at a time. Pass a `GAreplace` callback to a `ga_genesis_*` constructor
+or assign `pop->replace` before the run. The driver requires a callback.
+The examples below use `GA_SCHEME_DARWIN` and assume finite scores for
+all residents. They do not depend on adaptation callbacks.
+
+| Operator | When to use it | Victim and acceptance | Ordering | Random draws |
+| --- | --- | --- | --- | ---: |
+| `ga_replace_by_fitness` | Preserve the best scalar scores | Accept a child at least as fit as the last resident and displace that resident | Descending numeric fitness, independent of the rank callback | 0 |
+| `ga_replace_worst` | Admit weaker children while retaining the other residents | Always displace the last resident for an eligible child | `pop->rank` | 0 |
+| `ga_replace_random` | Allow turnover at every rank, including the leader | Displace a randomly selected resident for an eligible child | `pop->rank` | 1 |
+
+The new operators require finite fitness strictly above `GA_MIN_FITNESS`.
+They discard NaNs and both infinities. The historical operator retains
+its numeric tests (above the sentinel and at least the last score).
+Return FALSE from the evaluator for invalid results, including nonfinite
+values. The driver removes failures and scores at or below the sentinel
+before replacement. With no resident, all three discard the pending child.
+A discarded child consumes no replacement draw.
+
+### Choosing an operator
+
+For example, given ranked scores 9, 7, 3 and a child scoring 2,
+fitness replacement leaves 9, 7, 3. Worst replacement yields 9, 7, 2.
+Random replacement yields 7, 3, 2 if it selects rank zero. With a child
+scoring 7, worst replacement keeps the original 7 ahead of the new one.
+A single resident can be displaced even if it is the best ever seen.
+Keep a separate copy of the best solution if that record must survive.
+
+```c
+/* Given a configured population with evaluation and variation callbacks. */
+pop->replace = ga_replace_worst;
+ga_evolution_steady_state(pop, 1000);
+```
+
+For minimisation, use a consistent custom ranker with the new operators.
+A positive return means the first entity ranks higher. The following
+example also makes the global stream reproducible for a fresh run.
+
+```c
+static int lower_cost(population *p, entity *a, population *q, entity *b)
+{
+    (void)p;
+    (void)q;
+    return (a->fitness < b->fitness) - (a->fitness > b->fitness);
+}
+
+static void search(population *pop)
+{
+    random_seed(87);
+    pop->rank = lower_cost;
+    pop->replace = ga_replace_random;
+    ga_evolution_steady_state(pop, 1000);
+}
+```
+
+The driver ranks the initial population. Each new operator inserts the
+child just after the remaining ties and preserves resident order. Use a
+consistent, side-effect-free ranker. The random operator calls the global
+`random_int(pop->orig_size)` exactly once per accepted child, even for one
+resident. This uses the existing modulo mapping. Other callbacks can draw
+from the same stream and affect the selected rank.
+
+### Callback and ownership contract
+
+At the start of an iteration, `orig_size` records the resident count.
+In `entity_iarray`, ranks below that boundary are residents. The suffix
+contains pending children. The driver evaluates the crossover daughter,
+then the son, then the mutation child. It offers surviving children to
+replacement in **son, daughter, mutation child** order. Each call sees
+the results of earlier calls. A newly admitted child can be displaced
+in the same iteration. Pending siblings are never selected as victims.
+
+A callback must consume exactly one pending child. On acceptance it
+moves the child into the ranked prefix and releases the victim. On
+rejection it releases the child. In both cases size decreases by one,
+`orig_size` stays fixed and the other pending children retain their order.
+Surviving entities keep their IDs. GAUL releases the removed entity's
+data and chromosomes through the usual destructors. Do not retain a
+pointer to a removed entity or release it again. A direct call requires
+a ranked prefix and a child from that population's pending suffix.
+
+In contrast, `ga_evolution` makes survival decisions for an entire
+generation using the configured elitism policy. It never uses this
+callback for that decision. Setting `GA_ELITISM_PARENTS_SURVIVE` does
+not protect the best resident from random steady-state replacement.
+
+### Saving a population
+
+The POPULATION 004 format retains all earlier callback IDs, including
+79 for fitness replacement. Worst and random replacement use IDs 117
+and 118. Older readers cannot load these new IDs. The previous MSVC
+build returns NULL and may log a null-pointer cleanup warning in this
+case. For export to an older version, write a separate copy with a
+supported replacement policy. Continuing under a different policy can
+change the trajectory. Reinstall application callbacks such as
+`lower_cost` and the evaluator after reading a file.
+Save and restore the global random stream separately for replay.
+
 ## Reproducing the checks
 
 The installed consumer project compiles each of 30 API and compatibility
@@ -210,11 +311,12 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the 0.1853 development headers, add `--convergence` to the
-`check.py --reference` comparison below. It requires ten additional exports
+For the 0.1853 development headers, add `--replacement` to the
+`check.py --reference` comparison below. It requires twelve additional exports
 and checks declarations and layouts against `local-*.txt`,
-`restart-declarations.txt`, `history-*.txt` and `convergence-*.txt` in
-`tests/baseline`. Use `--fitness-history` for step 8.6.1,
+`restart-declarations.txt`, `history-*.txt`, `convergence-*.txt` and
+`replacement-declarations.txt` in `tests/baseline`. Use `--convergence`
+for step 8.6.2, `--fitness-history` for step 8.6.1,
 `--full-restarts` for steps 8.3 through 8.5 or `--local-search` for 8.2.
 The commands as printed check the historical 0.1852 candidate.
 

@@ -192,6 +192,9 @@ static struct func_lookup lookup[]={
 	{ "ga_chromosome_list_to_bytes",               (void *) ga_chromosome_list_to_bytes },
 	{ "ga_chromosome_list_from_bytes",             (void *) ga_chromosome_list_from_bytes },
 	{ "ga_chromosome_list_to_string",              (void *) ga_chromosome_list_to_string },
+        /* Append only. Population files store indices into this table. */
+	{ "ga_replace_worst",                          (void *) ga_replace_worst },
+	{ "ga_replace_random",                         (void *) ga_replace_random },
 	{ NULL, NULL } };
 
 

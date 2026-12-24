@@ -27,6 +27,8 @@ Track [online and offline performance](docs/public-api.md#online-and-offline-fit
 by recording objective values in evaluation order.
 Measure [population convergence](docs/public-api.md#population-convergence)
 at genotype, chromosome and allele level from a generation hook.
+Choose a [steady-state replacement operator](docs/public-api.md#steady-state-replacement)
+to admit children by fitness or replace the last or a random resident.
 
 ## GAUL 0.1852-0
 

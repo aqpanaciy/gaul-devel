@@ -203,6 +203,9 @@ The separate forked island entry point remains an unimplemented stub.
 
 ### Steady-state replacement
 
+For the 0.1853 operators, see the [selection table and examples](public-api.md#steady-state-replacement).
+The following describes the 0.1852 fitness policy.
+
 `ga_evolution_steady_state` calls `GAreplace` separately for evaluated
 children. It mutates the population and returns no survivor list.
 [ga_replace_by_fitness](../src/ga_replace.c) accepts a child whose fitness

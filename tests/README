@@ -41,6 +41,9 @@ The installed convergence test covers all six allele rules, mixed layouts,
 pair counts, floating-point tolerances, invalid input and a stopping hook.
 It compares the evolution trace and next random draw with observation off
 and on. Run convergence --timing separately to measure full pair scans.
+The installed replacement test checks the resident prefix, pending children,
+IDs, data ownership, ties, custom ranking, random draws and POPULATION 004
+round trips. It exercises all three children in one steady-state iteration.
 The 0.1852-0 acceptance results and exact-version guard are documented
 in docs/compatibility-0.1852.md in the source tree.
 The rank_arrays CTest checks all 14 original ID permutations, including

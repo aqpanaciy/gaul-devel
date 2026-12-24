@@ -375,6 +375,8 @@ ga_random_ascent_hillclimbing	public	gaul.h	ga_climbing.c	yes	yes	yes	gaul
 ga_random_search	public	gaul.h	ga_randomsearch.c	yes	yes	yes	gaul
 ga_rank_fitness	public	gaul.h	ga_rank.c	yes	yes	yes	gaul
 ga_replace_by_fitness	public	gaul.h	ga_replace.c	yes	yes	yes	gaul
+ga_replace_random	public	gaul.h	ga_replace.c	yes	yes	yes	gaul
+ga_replace_worst	public	gaul.h	ga_replace.c	yes	yes	yes	gaul
 ga_resurect	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_sa	public	gaul.h	ga_sa.c	yes	yes	yes	gaul
 ga_sa_boltzmann_acceptance	public	gaul.h	ga_sa.c	yes	yes	yes	gaul

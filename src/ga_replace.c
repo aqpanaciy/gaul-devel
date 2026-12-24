@@ -37,6 +37,17 @@
  **********************************************************************/
 
 #include "gaul/ga_core.h"
+#include <math.h>
+
+/* Earlier replacements may have shifted the unprocessed children. */
+static int pending_rank(population *pop, entity *child)
+  {
+  int i;
+  for (i=pop->size-1; i>=pop->orig_size; --i)
+    if (pop->entity_iarray[i] == child) return i;
+  die("Dodgy replacement requested.");
+  return -1;
+  }
 
 /**********************************************************************
   ga_replace_by_fitness()
@@ -53,14 +64,7 @@ GAULFUNC void ga_replace_by_fitness(population *pop, entity *child)
   int		i, j;		/* Loop over entities. */
   entity	*tmp;		/* For swapping. */
 
-  /* Find child's current rank, which will be somewhere near the bottom. */
-  i=pop->size;
-  do
-    {
-    i--;
-    } while (i>=pop->orig_size && !(child == pop->entity_iarray[i]));
-
-  if (i<pop->orig_size) die("Dodgy replacement requested.");
+  i = pending_rank(pop, child);
 
   if (pop->orig_size > 0 && child->fitness > GA_MIN_FITNESS &&
       child->fitness >= pop->entity_iarray[pop->orig_size-1]->fitness)
@@ -85,6 +89,41 @@ GAULFUNC void ga_replace_by_fitness(population *pop, entity *child)
   ga_entity_dereference_by_rank(pop, i);
 
   return;
+  }
+
+/* Keep the resident prefix ranked and the pending suffix in arrival order.
+ * The vacated child slot owns the victim until normal GAUL teardown. */
+static void replace_resident(population *pop, entity *child, boolean choose_random)
+  {
+  int slot = pending_rank(pop, child);
+  int last = pop->orig_size - 1;
+  entity **order = pop->entity_iarray;
+
+  if (last >= 0 && isfinite(child->fitness) && child->fitness > GA_MIN_FITNESS)
+    {
+    int i = choose_random ? (int)random_int(pop->orig_size) : last;
+    order[slot] = order[i];
+    for (; i < last; ++i) order[i] = order[i+1];
+    order[last] = child;
+
+    /* Only a strict preference moves the child ahead of a survivor. */
+    while (i > 0 && pop->rank(pop, child, pop, order[i-1]) > 0)
+      {
+      order[i] = order[i-1];
+      order[--i] = child;
+      }
+    }
+  ga_entity_dereference_by_rank(pop, slot);
+  }
+
+GAULFUNC void ga_replace_worst(population *pop, entity *child)
+  {
+  replace_resident(pop, child, FALSE);
+  }
+
+GAULFUNC void ga_replace_random(population *pop, entity *child)
+  {
+  replace_resident(pop, child, TRUE);
   }
 
 

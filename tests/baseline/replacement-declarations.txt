@@ -1,0 +1,2 @@
+GAULFUNC void ga_replace_worst(population *pop, entity *child);
+GAULFUNC void ga_replace_random(population *pop, entity *child);

@@ -198,7 +198,7 @@ typedef boolean (*GAselect_two)(population *pop, entity **mother, entity **fathe
 typedef void    (*GAmutate)(population *pop, entity *mother, entity *daughter);
 /* GAcrossover produces two new sets of chromosomes from two parent sets. */
 typedef void    (*GAcrossover)(population *pop, entity *mother, entity *father, entity *daughter, entity *son);
-/* GAreplace inserts a new entity into the population. */
+/* GAreplace consumes one pending child, discarding it or a resident. */
 typedef void    (*GAreplace)(population *pop, entity *child);
 /* GArank Compare two entities and return 1, 0, or -1, if alpha should rank higher,
  * they should have equal rank, or beta should rank higher. Population
@@ -820,6 +820,10 @@ GAULFUNC boolean	ga_seed_bitstring_zero(population *pop, entity *adam);
  * (Replacement operators)
  */
 GAULFUNC void	ga_replace_by_fitness(population *pop, entity *child);
+/* Accept any finite score above GA_MIN_FITNESS and insert by pop->rank.
+ * Random replacement draws once from the entire current resident prefix. */
+GAULFUNC void ga_replace_worst(population *pop, entity *child);
+GAULFUNC void ga_replace_random(population *pop, entity *child);
 
 /*
  * Functions located in ga_utility.c:

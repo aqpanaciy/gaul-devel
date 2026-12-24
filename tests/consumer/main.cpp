@@ -3,6 +3,8 @@
 
 int main()
 {
+  GAreplace replacements[] = {ga_replace_worst, ga_replace_random};
+  if (replacements[0] == replacements[1]) return 1;
   population empty = {};
   empty.num_chromosomes = empty.len_chromosomes = 1;
   ga_convergence_rule rule = {GA_ALLELE_INTEGER, 1, 0, 0, NULL, NULL};
