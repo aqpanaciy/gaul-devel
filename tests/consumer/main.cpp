@@ -3,6 +3,11 @@
 
 int main()
 {
+  ga_fitness_history history;
+  if (!ga_fitness_history_reset(&history, GA_STATS_MAXIMIZE) ||
+      !ga_fitness_history_record(&history, 1, 4) ||
+      !ga_fitness_history_record(&history, 1, 2) ||
+      history.samples != 2 || history.online != 3 || history.offline != 4) return 1;
   ga_pso_options swarm;
   if (ga_pso_defaults(&swarm, GA_PSO_SELECTED) != GA_PSO_OK ||
       swarm.particles != 20 || swarm.direction != GA_PSO_MINIMIZE) return 1;

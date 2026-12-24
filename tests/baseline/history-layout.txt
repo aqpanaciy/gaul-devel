@@ -1,0 +1,10 @@
+GA_STATS_MINIMIZE 1
+GA_STATS_MAXIMIZE 2
+ga_stats_direction 4
+ga_fitness_history.samples 0
+ga_fitness_history.failures 8
+ga_fitness_history.best 16
+ga_fitness_history.online 24
+ga_fitness_history.offline 32
+ga_fitness_history.direction 40
+ga_fitness_history 48

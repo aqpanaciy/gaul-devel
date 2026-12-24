@@ -229,6 +229,8 @@ ga_evolution_mpi	mpi-backend	gaul.h	ga_optim.c	yes	yes	yes	gaul
 ga_evolution_steady_state	public	gaul.h	ga_optim.c	yes	yes	yes	gaul
 ga_evolution_threaded	threads-backend	gaul.h	ga_optim.c	yes	yes	yes	gaul
 ga_extinction	public	gaul.h	ga_core.c	yes	yes	yes	gaul
+ga_fitness_history_record	public	gaul.h	ga_stats.c	yes	yes	yes	gaul
+ga_fitness_history_reset	public	gaul.h	ga_stats.c	yes	yes	yes	gaul
 ga_fitness_mean	public	gaul.h	ga_stats.c	yes	yes	yes	gaul
 ga_fitness_mean_stddev	public	gaul.h	ga_stats.c	yes	yes	yes	gaul
 ga_fitness_stats	public	gaul.h	ga_stats.c	yes	yes	yes	gaul

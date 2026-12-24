@@ -956,6 +956,23 @@ GAULFUNC void ga_entity_dump(population *pop, entity *john);
  * Functions located in ga_stats.c:
  * (Statistics functions)
  */
+/* Application-owned stream of objective evaluations. Reset before use.
+ * The means and best are defined when samples > 0. See docs/public-api.md. */
+typedef enum { GA_STATS_MINIMIZE = 1, GA_STATS_MAXIMIZE = 2 } ga_stats_direction;
+typedef struct {
+  uint64_t samples;
+  uint64_t failures;
+  double best;
+  double online;
+  double offline;
+  ga_stats_direction direction;
+} ga_fitness_history;
+
+GAULFUNC int ga_fitness_history_reset(ga_fitness_history *history, ga_stats_direction direction);
+/* A failed or nonfinite evaluation increments only failures. Return 1
+ * for a recorded event, 0 for invalid arguments or counter overflow. */
+GAULFUNC int ga_fitness_history_record(ga_fitness_history *history, int success, double value);
+
 GAULFUNC boolean ga_fitness_mean( population *pop, double *average );
 GAULFUNC boolean ga_fitness_mean_stddev( population *pop,
                              double *average, double *stddev );

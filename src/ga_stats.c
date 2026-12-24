@@ -27,11 +27,56 @@
 
   Synopsis:     Convenience statistics functions.
 
-  To do:	On-line and off-line performance summaries.
+  Includes cumulative on-line and off-line performance summaries.
 
  **********************************************************************/
 
 #include "gaul.h"
+#include <math.h>
+
+static int valid_direction(ga_stats_direction direction)
+{
+  return direction == GA_STATS_MINIMIZE || direction == GA_STATS_MAXIMIZE;
+}
+
+GAULFUNC int ga_fitness_history_reset(ga_fitness_history *history, ga_stats_direction direction)
+{
+  ga_fitness_history empty = {0};
+  if (!history || !valid_direction(direction)) return 0;
+  empty.direction = direction;
+  *history = empty;
+  return 1;
+}
+
+static double update_mean(double mean, double value, uint64_t count)
+{
+  double n = (double)count;
+  /* Opposite signs can overflow value - mean, even for finite inputs. */
+  if ((mean < 0) != (value < 0)) return (mean - mean/n) + value/n;
+  return mean + (value-mean)/n;
+}
+
+GAULFUNC int ga_fitness_history_record(ga_fitness_history *history, int success, double value)
+{
+  if (!history || !valid_direction(history->direction) || (success != 0 && success != 1))
+    return 0;
+  if (!success || !isfinite(value)) {
+    if (history->failures == UINT64_MAX) return 0;
+    ++history->failures;
+    return 1;
+  }
+  if (history->samples == UINT64_MAX) return 0;
+  if (!history->samples) {
+    history->best = history->online = history->offline = value;
+  } else {
+    if (history->direction == GA_STATS_MINIMIZE ? value < history->best : value > history->best)
+      history->best = value;
+    history->online = update_mean(history->online, value, history->samples+1);
+    history->offline = update_mean(history->offline, history->best, history->samples+1);
+  }
+  ++history->samples;
+  return 1;
+}
 
 /**********************************************************************
   ga_fitness_mean()

@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 612 rows cover functions declared by GAUL's installed headers, including
+The 614 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 530 | Common API available in all five reference installations |
+| public | 532 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,14 +53,73 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 561 names and MinGW-w64 exports 558. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 562
+MSVC exports 563 names and MinGW-w64 exports 560. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 564
 names by default, with seven additional MPI and thirteen additional S-Lang
 functions when enabled. The three default Autotools libraries export
-322, 191 and 49 names respectively.
+324, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
+
+## Online and offline fitness history
+
+Use one application-owned `ga_fitness_history` per ordered stream of objective
+evaluations. Call `ga_fitness_history_reset` before the first evaluation and
+whenever the environment or optimisation direction changes. This clears both
+counts, both means and the best value. Read the fields only after reset.
+The zero values of the three statistics have no meaning until `samples > 0`.
+
+Record the raw objective value before converting a loss to GAUL fitness.
+Each successful finite evaluation counts once, including ties and repeated
+evaluations of the same entity. Reading a cached score adds no observation.
+For valid values x[1] through x[n], online is their arithmetic mean.
+Offline is the arithmetic mean of the n running records, including the
+current observation in each prefix. Use the prefix minimum for
+`GA_STATS_MINIMIZE` and the prefix maximum for `GA_STATS_MAXIMIZE`.
+
+| Values in evaluation order | Online | Running minima | Offline (min) | Running maxima | Offline (max) |
+| --- | ---: | --- | ---: | --- | ---: |
+| 4, 2, 2, 6 | 3.5 | 4, 2, 2, 2 | 2.5 | 4, 4, 4, 6 | 4.5 |
+| 6, 2, 2, 4 | 3.5 | 6, 2, 2, 2 | 3 | 6, 6, 6, 6 | 6 |
+
+For example, initialise the following application data with
+`run_data run = {0};`, check that
+`ga_fitness_history_reset(&run.history, GA_STATS_MINIMIZE)` succeeds and
+pass `&run` as population data. Here `loss` returns 1 for a valid result
+and 0 for failure. Check `run.record_error` separately after the run.
+
+```c
+typedef struct {
+    ga_fitness_history history;
+    int record_error;
+} run_data;
+
+static boolean evaluate(population *pop, entity *item)
+{
+    run_data *run = ga_population_get_data(pop);
+    double value = 0;
+    int ok = loss(item, &value);
+    if (!ga_fitness_history_record(&run->history, ok, value))
+        run->record_error = 1;
+    if (ok) item->fitness = -value;
+    return ok;
+}
+```
+
+Pass success 0 for failure, even if the caller stores a finite penalty
+such as GA_MIN_FITNESS. Success 1 accepts any finite double. A failed
+evaluation, NaN or infinity increments only `failures`, once per call.
+Both functions return 1 on success, including recording a failure.
+A null pointer, invalid direction, invalid success flag or overflow of
+the affected counter returns 0 and leaves the history unchanged.
+
+Updates use constant space and incremental double arithmetic subject to
+rounding. GAUL never records automatically or saves this state with a
+population. The functions neither call the evaluator nor draw random
+numbers. For parallel runs, collect results and replay them in a defined
+order such as submission order. Do not update the same history concurrently.
+Separate offline averages cannot in general be merged.
 
 ## Reproducing the checks
 
@@ -72,10 +131,11 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the 0.1853 development headers, add `--full-restarts` to the
-`check.py --reference` comparison below. It requires the seven additional
-exports and the exact declarations and offsets in `tests/baseline/local-*.txt` and `restart-declarations.txt`, including
-the two new restart enum values. Use `--local-search` alone for step 8.2.
+For the 0.1853 development headers, add `--fitness-history` to the
+`check.py --reference` comparison below. It requires nine additional exports
+and checks declarations and layouts against `local-*.txt`,
+`restart-declarations.txt` and `history-*.txt` in `tests/baseline`.
+Use `--full-restarts` for steps 8.3 through 8.5 or `--local-search` for 8.2.
 The commands as printed check the historical 0.1852 candidate.
 
 For the binary comparison, follow the [baseline setup](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/baseline-0.1851.md).

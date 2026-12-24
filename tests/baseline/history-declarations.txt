@@ -1,0 +1,10 @@
+typedef enum { GA_STATS_MINIMIZE = 1, GA_STATS_MAXIMIZE = 2 } ga_stats_direction;
+typedef struct { uint64_t samples;
+uint64_t failures;
+double best;
+double online;
+double offline;
+ga_stats_direction direction;
+} ga_fitness_history;
+GAULFUNC int ga_fitness_history_reset(ga_fitness_history *history, ga_stats_direction direction);
+GAULFUNC int ga_fitness_history_record(ga_fitness_history *history, int success, double value);

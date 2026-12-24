@@ -23,6 +23,8 @@ on rotated problems at a fixed evaluation budget.
 
 The [Mitchell and De Jong examples](docs/classic-examples.md) demonstrate
 Boolean chromosomes, real-valued search and a separate noise stream.
+Track [online and offline performance](docs/public-api.md#online-and-offline-fitness-history)
+by recording objective values in evaluation order.
 
 ## GAUL 0.1852-0
 
