@@ -196,6 +196,7 @@ ga_crossover_integer_mean	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
 ga_crossover_integer_mixing	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
 ga_crossover_integer_singlepoints	public	gaul.h	ga_crossover.c	yes	yes	yes	gaul
 ga_crossover_list_singlepoints	public	gaul.h	ga_list.c	yes	yes	yes	gaul
+ga_crossover_tree_subtrees	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
 ga_detach_mpi_slaves	mpi-backend	gaul.h	ga_optim.c	yes	yes	yes	gaul
 ga_deterministiccrowding	public	gaul.h	ga_deterministiccrowding.c	yes	yes	yes	gaul
 ga_diagnostics	public	gaul.h	ga_utility.c	yes	yes	yes	gaul
@@ -311,6 +312,7 @@ ga_mutate_printable_allpoint	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_printable_multipoint	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_printable_singlepoint_drift	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
 ga_mutate_printable_singlepoint_randomize	public	gaul.h	ga_mutate.c	yes	yes	yes	gaul
+ga_mutate_tree_subtree	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
 ga_next_ascent_hillclimbing	public	gaul.h	ga_climbing.c	yes	yes	yes	gaul
 ga_optimise_entity	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_population_append_receive	mpi	gaul.h	ga_core.c	-	-	-	-
@@ -404,6 +406,7 @@ ga_seed_double_zero	public	gaul.h	ga_seed.c	yes	yes	yes	gaul
 ga_seed_integer_random	public	gaul.h	ga_seed.c	yes	yes	yes	gaul
 ga_seed_integer_zero	public	gaul.h	ga_seed.c	yes	yes	yes	gaul
 ga_seed_printable_random	public	gaul.h	ga_seed.c	yes	yes	yes	gaul
+ga_seed_tree	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
 ga_select_one_aggressive	public	gaul.h	ga_select.c	yes	yes	yes	gaul
 ga_select_one_best	public	gaul.h	ga_select.c	yes	yes	yes	gaul
 ga_select_one_bestof2	public	gaul.h	ga_select.c	yes	yes	yes	gaul
@@ -453,6 +456,14 @@ ga_tabu_check_char	public	gaul.h	ga_tabu.c	yes	yes	yes	gaul
 ga_tabu_check_double	public	gaul.h	ga_tabu.c	yes	yes	yes	gaul
 ga_tabu_check_integer	public	gaul.h	ga_tabu.c	yes	yes	yes	gaul
 ga_transcend	public	gaul.h	ga_core.c	yes	yes	yes	gaul
+ga_tree_crossover	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_entity_read	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_entity_write	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_nodes	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_population_new	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_population_read	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_population_write	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
+ga_tree_set	public	gaul.h	ga_tree.c	yes	yes	yes	gaul
 gaul_population_fill	internal	ga_core.h	ga_core.c	-	-	yes	gaul
 gethostname	platform	compatibility.h	compatibility.c	yes	yes	-	-
 ipow	platform	compatibility.h	compatibility.c	yes	yes	yes	gaul_util

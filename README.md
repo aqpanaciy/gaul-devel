@@ -31,6 +31,8 @@ Choose a [steady-state replacement operator](docs/public-api.md#steady-state-rep
 to admit children by fitness or replace the last or a random resident.
 Evolve [variable-length lists](docs/public-api.md#owned-list-chromosomes)
 with application-defined values and codecs in [list_sequence](examples/list_sequence.c).
+Fit an arithmetic expression with [ordered binary trees](docs/public-api.md#ordered-binary-tree-chromosomes)
+in [tree_expression](examples/tree_expression.c).
 
 ## GAUL 0.1852-0
 

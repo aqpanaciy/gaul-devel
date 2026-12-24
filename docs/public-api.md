@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 628 rows cover functions declared by GAUL's installed headers, including
+The 639 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 546 | Common API available in all five reference installations |
+| public | 557 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,11 +53,11 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 577 names and MinGW-w64 exports 574. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 578
+MSVC exports 588 names and MinGW-w64 exports 585. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 589
 names by default, with seven additional MPI and thirteen additional S-Lang
 functions when enabled. The three default Autotools libraries export
-338, 191 and 49 names respectively.
+349, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
@@ -410,6 +410,96 @@ is unsupported. Use the dedicated list functions. The fixed-size formats
 POPULATION 004 and ENTITY 001 and MPI chromosome transport do not support
 these variable-length records.
 
+## Ordered binary tree chromosomes
+
+Use `ga_tree_population_new(size, chromosomes, &cfg)`. Supply one
+`ga_tree_limit` per chromosome in `cfg.limits`. Each maximum node count
+must be positive. Depth starts at zero at the root, so a depth limit of
+zero allows a single leaf. Both limits are inclusive. The population's
+`len_chromosomes` holds the largest node limit. The actual size of each
+tree comes from `ga_tree_nodes`.
+
+The application owns the configuration, limits and user data. Keep them
+alive and the configuration and limits unchanged for all clones. GAUL
+borrows `&cfg` in `pop->data`. Leave population data hooks unset.
+`cfg.values` reuses the list value callbacks described above. Copy and
+decode must each return a fresh, independently owned non-null value on
+success. Release must accept either kind of result. Two input nodes may
+borrow the same value. GAUL copies each separately. A failure during
+mandatory entity replication is fatal.
+
+### Building and inspecting a tree
+
+An entity starts with uninitialized slots. Initialize every chromosome
+before evaluation, mutation, crossover or saving. For example, given a
+population whose value callbacks handle strings, this builds a subtraction
+with its right child listed before its left child in the input array.
+
+```c
+ga_tree_node input[] = {{"-", 2, 1}, {"1", -1, -1}, {"x", -1, -1}};
+if (!ga_tree_set(pop, item, 0, input, 3)) return 0;
+```
+
+Index 0 is the root. A missing child has index -1. Left and right are
+distinct even for a unary node. GAUL rejects null values, empty arrays,
+invalid indices, cycles, shared nodes, unreachable nodes and limit
+violations. Validation, copying and destruction use no recursion.
+`ga_tree_nodes(pop, item, c, &count)` lends a read-only array in root,
+left, right preorder. Here the order is `- x 1`. Null with count zero
+indicates an invalid request or an uninitialized slot. Pass NULL for an
+unneeded count. Discard views and indices when the chromosome changes
+or the entity is released. Use only entities belonging to the population.
+
+### Variation and initialization
+
+* `cfg.generate(c, max_nodes, max_depth, &count, cfg.values.userdata)`
+  lends a subtree with root at index zero until GAUL copies it. Use
+  persistent scratch space, private to each concurrent call. The depth
+  budget is relative to that subtree's root.
+* `ga_seed_tree` stages all chromosomes and returns FALSE on failure.
+  Call it directly to handle generator failures. Automatic population
+  filling requires a generator that always succeeds. The installed seed
+  hook stops on failure because the fill loop ignores return values.
+  Without a generator, initialize manually and supply your own mutation
+  or disable it.
+* `ga_mutate_tree_subtree` selects one chromosome and one node uniformly,
+  then requests a replacement within the remaining budgets. A missing
+  or rejected proposal leaves a deep copy of the parent.
+* `ga_tree_crossover` exchanges two specified preorder subtrees in one
+  chromosome. Both outputs must be distinct from each other and the
+  parents. Other chromosomes are untouched. The installed callback
+  `ga_crossover_tree_subtrees` tries one random pair per chromosome
+  and copies both parental chromosomes if that exchange fails.
+
+Checked edits leave their destinations unchanged on failure. Successful
+edits invalidate cached evaluation data. Applications enforce any
+value-specific arity or type rules. The [tree_expression example](../examples/tree_expression.c)
+uses binary arithmetic and leaves `x` and `1`. Run it without arguments
+to fit `x*x+x` on integers from -3 to 3 with 48 individuals and seed
+185389. Output uses prefix notation. A zero error describes the samples.
+
+### TREE 1
+
+Use `ga_tree_entity_write` and `ga_tree_entity_read` to append a saved
+individual to a configured population. Use `ga_tree_population_write`
+and `ga_tree_population_read` to restore rank order into an empty
+population. Reading requires the same schema and limits. A failed read
+removes all newly appended individuals. Encoding finishes before opening
+the destination. Use a separate file to protect against write errors.
+As with LIST 1, use scalar fitness and a nonzero schema and byte limit.
+Callbacks, runtime state and random streams are external to this format.
+Use the dedicated readers and writers. POPULATION 004, ENTITY 001 and
+LIST 1 cannot represent these chromosomes.
+
+All words are unsigned 32-bit little endian. The header starts with
+ASCII `TREE`, version 1, kind (1 entity, 2 population), schema,
+chromosome count, largest node limit and entity count. Each chromosome
+then contributes its node and depth limits. Each entity begins with
+little-endian binary64 fitness. For each chromosome write its node count
+and preorder nodes. Each node stores left and right indices (0xffffffff
+for absent), encoded byte count and that many bytes. Trailing bytes are
+invalid. Files are buffered in memory and limited to LONG_MAX bytes.
+
 ## Reproducing the checks
 
 The installed consumer project compiles each of 30 API and compatibility
@@ -420,12 +510,13 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the 0.1853 development headers, add `--list-chromosome` to the
-`check.py --reference` comparison below. It requires 23 additional exports
+For the 0.1853 development headers, add `--tree-chromosome` to the
+`check.py --reference` comparison below. It requires 34 additional exports
 and checks declarations and layouts against `local-*.txt`,
-`restart-declarations.txt`, `history-*.txt`, `convergence-*.txt` and
-`replacement-declarations.txt` and `list-declarations.txt` in `tests/baseline`.
-Use `--replacement` for step 8.7, `--convergence`
+`restart-declarations.txt`, `history-*.txt`, `convergence-*.txt`,
+`replacement-declarations.txt`, `list-declarations.txt` and
+`tree-declarations.txt` in `tests/baseline`.
+Use `--list-chromosome` for step 8.8, `--replacement` for step 8.7, `--convergence`
 for step 8.6.2, `--fitness-history` for step 8.6.1,
 `--full-restarts` for steps 8.3 through 8.5 or `--local-search` for 8.2.
 The commands as printed check the historical 0.1852 candidate.

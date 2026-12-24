@@ -45,7 +45,7 @@ def fingerprints(folder):
 
 
 def compare_headers(target, reference, candidate, expected, actual, local=False, restarts=False, history=False,
-                    convergence=False, replacement=False, lists=False):
+                    convergence=False, replacement=False, lists=False, trees=False):
     """Apply the reviewed 0.1852 header changes to a verified 0.1851 capture."""
     windows = target.startswith(("msvc-", "mingw-"))
     exports = "gaul.dll.txt" if windows else "libgaul.so.txt"
@@ -79,7 +79,20 @@ def compare_headers(target, reference, candidate, expected, actual, local=False,
                     "ga_list_crossover", "ga_mutate_list_swap", "ga_crossover_list_singlepoints",
                     "ga_list_entity_write", "ga_list_entity_read", "ga_list_population_write",
                     "ga_list_population_read"))
+            if trees:
+                lines.extend(name + suffix for name in (
+                    "ga_tree_population_new", "ga_tree_set", "ga_tree_nodes", "ga_seed_tree",
+                    "ga_mutate_tree_subtree", "ga_tree_crossover", "ga_crossover_tree_subtrees",
+                    "ga_tree_entity_write", "ga_tree_entity_read", "ga_tree_population_write",
+                    "ga_tree_population_read"))
         if key == "layout.txt":
+            if trees:
+                width = 4 if target == "msvc-x86" else 8
+                lines.extend(("ga_tree_node.value 0", f"ga_tree_node.left {width}",
+                              f"ga_tree_node.right {width+4}", f"ga_tree_node {width+8}",
+                              "ga_tree_limit.max_nodes 0", "ga_tree_limit.max_depth 4", "ga_tree_limit 8",
+                              "ga_tree_config.values 0", f"ga_tree_config.limits {5*width+8}",
+                              f"ga_tree_config.generate {6*width+8}", f"ga_tree_config {7*width+8}"))
             if lists:
                 width = 4 if target == "msvc-x86" else 8
                 for i, field in enumerate(("copy", "release", "encode", "decode", "userdata", "schema")):
@@ -126,6 +139,8 @@ def compare_headers(target, reference, candidate, expected, actual, local=False,
                 pso += Path(__file__).with_name("replacement-declarations.txt").read_text()
             if lists:
                 pso += Path(__file__).with_name("list-declarations.txt").read_text()
+            if trees:
+                pso += Path(__file__).with_name("tree-declarations.txt").read_text()
             lines.extend((aco + pso).replace("GAULFUNC ", prefix).splitlines())
         # Moving prototypes and types changes their order. Keep multiplicity,
         # complete signatures, and every named field offset and enum value.
@@ -152,7 +167,11 @@ def main():
                         help="include convergence and the steady-state replacement operators")
     parser.add_argument("--list-chromosome", action="store_true",
                         help="include replacement and owned list chromosomes")
+    parser.add_argument("--tree-chromosome", action="store_true",
+                        help="include lists and ordered binary tree chromosomes")
     args = parser.parse_args()
+    if args.tree_chromosome:
+        args.list_chromosome = True
     if args.list_chromosome:
         args.replacement = True
     if args.replacement:
@@ -185,7 +204,7 @@ def main():
             parser.error("S-Lang trajectories have no header inventory")
         compare_headers(args.target, args.reference, args.folder, expected, actual,
                         args.local_search, args.full_restarts, args.fitness_history, args.convergence,
-                        args.replacement, args.list_chromosome)
+                        args.replacement, args.list_chromosome, args.tree_chromosome)
     failures = 0
     for key in sorted(expected.keys() | actual.keys()):
         if expected.get(key) != actual.get(key):

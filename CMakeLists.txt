@@ -52,7 +52,7 @@ configure_file(cmake/gaul_config.h.in "${generated}/gaul/gaul_config.h" @ONLY)
 
 # One shared library, matching the layout of the Visual Studio solution.
 add_library(gaul SHARED
-  src/ga_aco.c src/ga_pso.c src/ga_local.c src/ga_bitstring.c src/ga_chromo.c src/ga_list.c src/ga_climbing.c src/ga_compare.c
+  src/ga_aco.c src/ga_pso.c src/ga_local.c src/ga_bitstring.c src/ga_chromo.c src/ga_list.c src/ga_tree.c src/ga_climbing.c src/ga_compare.c
   src/ga_core.c src/ga_crossover.c src/ga_de.c src/ga_deterministiccrowding.c
   src/ga_gradient.c src/ga_intrinsics.c src/ga_io.c src/ga_mutate.c
   src/ga_optim.c src/ga_qsort.c src/ga_randomsearch.c src/ga_rank.c
@@ -129,7 +129,7 @@ if(GAUL_BUILD_EXAMPLES)
     polynomial_sa fitting fitting_simplex fitting_sd pingpong pingpong9 pingpong_tabu
     pingpong_tabu2 pingpong_sa wildfire wildfire_forked wildfire_loadbalancing goldberg1
     goldberg2 royalroad royalroad_bitstring royalroad_ss royalroad_mutation_prob_demo
-    mitchell dejong list_sequence onemax onemax_mt19937 pso_sphere pso_fit pso_hybrid all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
+    mitchell dejong list_sequence tree_expression onemax onemax_mt19937 pso_sphere pso_fit pso_hybrid all5s all5s_allele_ranges struggle struggle_mp struggle_mpi struggle_dc
     struggle_randomsearch struggle_systematicsearch struggle_forked struggle_threaded
     struggle2 struggle3 struggle4 struggle5 struggle5_forked struggle5_threaded
     struggle5_mp struggle5_mpi struggle_ss saveload nnevolve mixed)
@@ -224,7 +224,7 @@ install(FILES README.md INSTALL LatestChanges AUTHORS COPYING DESTINATION ${CMAK
 install(FILES docs/mt19937.md docs/prng-pilot.md docs/aco-api.md docs/pso-api.md
   docs/classic-examples.md docs/public-api.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/docs)
 install(FILES tests/README DESTINATION ${CMAKE_INSTALL_DOCDIR}/tests)
-install(FILES examples/mitchell.c examples/dejong.c examples/list_sequence.c
+install(FILES examples/mitchell.c examples/dejong.c examples/list_sequence.c examples/tree_expression.c
   examples/onemax.c examples/onemax_mt19937.c examples/pso_sphere.c examples/pso_fit.c examples/pso_hybrid.c
   DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
 install(FILES cmake/Examples.cmake DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples RENAME CMakeLists.txt)

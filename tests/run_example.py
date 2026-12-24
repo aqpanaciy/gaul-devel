@@ -66,6 +66,35 @@ def check_dejong(rows):
 
 
 def check(name, output, folder):
+    if name == "tree_expression":
+        def evaluate(tokens, x, depth=0):
+            if depth > 4:
+                raise ValueError
+            op = next(tokens)
+            if op in "x1":
+                return x if op == "x" else 1
+            a = evaluate(tokens, x, depth + 1)
+            b = evaluate(tokens, x, depth + 1)
+            return {"+": a+b, "-": a-b, "*": a*b}[op]
+
+        last = math.inf
+        for g, line in enumerate(output.splitlines()):
+            row = re.fullmatch(r"generation=(\d+) expression=([x1+*-]{1,15}) error=(\d+)", line)
+            if not row or int(row[1]) != g or g > 200 or last == 0:
+                return False
+            error = 0
+            for x in range(-3, 4):
+                tokens = iter(row[2])
+                try:
+                    error += abs(evaluate(tokens, x) - (x*x+x))
+                except (StopIteration, ValueError):
+                    return False
+                if next(tokens, None) is not None:
+                    return False
+            if int(row[3]) != error or error > last or (g == 0 and not error):
+                return False
+            last = error
+        return last == 0
     if name == "list_sequence":
         target = "GAULGAUL"
         last = -100
@@ -163,7 +192,7 @@ def main(exe):
         commands = [["-n", "2", "-o", "first.dat"],
                     ["-n", "1", "-i", "first.dat", "-o", "next.dat"]] if name == "saveload" else [[]]
         previous = None
-        repeat = name in ("list_sequence", "mitchell", "dejong", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
+        repeat = name in ("tree_expression", "list_sequence", "mitchell", "dejong", "onemax_mt19937", "pso_sphere", "pso_fit", "pso_hybrid")
         if repeat:
             commands = [[], []]
         for args in commands:

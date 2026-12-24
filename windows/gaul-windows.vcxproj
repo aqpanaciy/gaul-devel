@@ -130,6 +130,7 @@
     <ClCompile Include="..\src\ga_bitstring.c" />
     <ClCompile Include="..\src\ga_chromo.c" />
     <ClCompile Include="..\src\ga_list.c" />
+    <ClCompile Include="..\src\ga_tree.c" />
     <ClCompile Include="..\src\ga_climbing.c" />
     <ClCompile Include="..\src\ga_compare.c" />
     <ClCompile Include="..\src\ga_core.c" />

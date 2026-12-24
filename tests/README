@@ -47,7 +47,10 @@ round trips. It exercises all three children in one steady-state iteration.
 The installed list_chromosome test covers borrowed and owned lists, edits,
 deep copies, crossover, empty and 4096-node sequences, partial copy and
 decode failures, file boundaries and malformed records. consumer_cpp
-checks binary-safe strings of different lengths through the list codec.
+checks binary-safe strings of different lengths through the list and tree codecs.
+The installed tree_chromosome test covers ordered unary and binary nodes,
+cycles, shared references, per-chromosome limits, copying a 20000-node
+chain, mutation, crossover, failed edits and TREE 1 read/write rollback.
 The 0.1852-0 acceptance results and exact-version guard are documented
 in docs/compatibility-0.1852.md in the source tree.
 The rank_arrays CTest checks all 14 original ID permutations, including
@@ -490,6 +493,8 @@ mitchell                                  Check the four initial scores, every
 dejong                                    Check F1-F5, bounds, F4 noise and
                                           recompute losses from final vectors.
                                           Both examples must replay exactly.
+tree_expression                           Replay twice, parse prefix trees and verify
+                                          depth, size and all seven sample errors.
 list_sequence                             Replay twice and check each word, score,
                                           length and final exact match.
 mixed, onemax                             Final genome score.

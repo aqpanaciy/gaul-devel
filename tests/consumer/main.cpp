@@ -30,6 +30,28 @@ static void *decode_text(const gaulbyte *src, uint32_t size, void *)
   return new std::string(reinterpret_cast<const char *>(src), size);
 }
 
+static bool check_trees()
+{
+  ga_tree_limit limit = {2, 1};
+  ga_tree_config cfg = {{copy_text, release_text, encode_text, decode_text, NULL, 42, 64}, &limit, NULL};
+  population *pop = ga_tree_population_new(2, 1, &cfg);
+  if (!pop) return false;
+  std::string first("a\0b", 3), second("right child");
+  ga_tree_node nodes[] = {{&first, -1, 1}, {&second, -1, -1}};
+  entity *item = ga_get_free_entity(pop);
+  const char *path = "tree-strings.dat";
+  bool ok = ga_tree_set(pop, item, 0, nodes, 2) && ga_tree_entity_write(pop, item, path);
+  entity *copy = ok ? ga_tree_entity_read(pop, path) : NULL;
+  if (ok) std::remove(path);
+  int n;
+  const ga_tree_node *out = ga_tree_nodes(pop, copy, 0, &n);
+  ok = out && n == 2 && out[0].left == -1 && out[0].right == 1 &&
+       *static_cast<const std::string *>(out[0].value) == first &&
+       *static_cast<const std::string *>(out[1].value) == second;
+  ga_extinction(pop);
+  return ok;
+}
+
 static bool check_lists()
 {
   ga_list_config cfg = {copy_text, release_text, encode_text, decode_text, NULL, 42, 64};
@@ -55,7 +77,7 @@ static bool check_lists()
 int main()
 {
   ga_list_config missing = {};
-  if (ga_list_population_new(2, 1, 4, &missing) || !check_lists()) return 1;
+  if (ga_list_population_new(2, 1, 4, &missing) || !check_lists() || !check_trees()) return 1;
   GAreplace replacements[] = {ga_replace_worst, ga_replace_random};
   if (replacements[0] == replacements[1]) return 1;
   population empty = {};

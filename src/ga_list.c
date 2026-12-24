@@ -212,50 +212,24 @@ GAULFUNC void ga_crossover_list_singlepoints(population *pop, entity *mother, en
   }
 }
 
-/* LIST 1 stores values, never process pointers or callback addresses.
- * Stage encoding before opening the destination. All words are little endian. */
-typedef struct {
-  gaulbyte *bytes;
-  size_t used, capacity;
-} list_buffer;
+#define RECORD_MAGIC 0x5453494c
+#define value_config configuration
+#include "ga_records.h"
 
-static gaulbyte *reserve_bytes(list_buffer *b, size_t n)
+/* LIST 1 has no additional limits after the fixed header. */
+static int write_limits(const population *pop, record_buffer *b)
 {
-  size_t need;
-  gaulbyte *p;
-  if (n > LONG_MAX - b->used) return NULL;
-  need = b->used + n;
-  if (need > b->capacity) {
-    size_t cap = need > LONG_MAX/2 ? need : need*2;
-    p = realloc(b->bytes, cap);
-    if (!p) return NULL;
-    b->bytes = p;
-    b->capacity = cap;
-  }
-  p = b->bytes + b->used;
-  b->used = need;
-  return p;
-}
-
-static int put_word(list_buffer *b, uint32_t value)
-{
-  int i;
-  gaulbyte *p = reserve_bytes(b, 4);
-  if (!p) return 0;
-  for (i = 0; i < 4; ++i) p[i] = (gaulbyte)(value >> (8*i));
+  (void)pop;
+  (void)b;
   return 1;
 }
 
-static int get_word(list_buffer *b, uint32_t *value)
+static int read_limits(const population *pop, record_buffer *b)
 {
-  int i;
-  if (b->capacity-b->used < 4) return 0;
-  *value = 0;
-  for (i = 0; i < 4; ++i) *value |= (uint32_t)b->bytes[b->used++] << (8*i);
-  return 1;
+  return write_limits(pop, b);
 }
 
-static int encode_item(const population *pop, const entity *item, list_buffer *b)
+static int encode_item(const population *pop, const entity *item, record_buffer *b)
 {
   const ga_list_config *cfg = pop->data;
   uint64_t bits;
@@ -277,7 +251,7 @@ static int encode_item(const population *pop, const entity *item, list_buffer *b
   return 1;
 }
 
-static int decode_item(population *pop, entity *item, list_buffer *b)
+static int decode_item(population *pop, entity *item, record_buffer *b)
 {
   const ga_list_config *cfg = pop->data;
   uint32_t lo, hi;
@@ -305,88 +279,22 @@ static int decode_item(population *pop, entity *item, list_buffer *b)
   return 1;
 }
 
-static int codec_ready(const population *pop)
-{
-  const ga_list_config *cfg = configuration(pop);
-  return cfg && cfg->encode && cfg->decode && cfg->schema && cfg->max_bytes &&
-         !pop->fitness_dimensions && sizeof(double) == 8 && CHAR_BIT == 8;
-}
-
-static int write_lists(const population *pop, const entity *item, const char *path)
-{
-  list_buffer b = {0};
-  const ga_list_config *cfg = configuration(pop);
-  int i, count, ok = 0;
-  FILE *fp;
-  if (!path || !codec_ready(pop)) return 0;
-  count = item ? 1 : pop->size;
-  if (!put_word(&b, 0x5453494c) || !put_word(&b, 1) || !put_word(&b, item ? 1 : 2) ||
-      !put_word(&b, cfg->schema) || !put_word(&b, pop->num_chromosomes) ||
-      !put_word(&b, pop->len_chromosomes) || !put_word(&b, count)) goto done;
-  for (i = 0; i < count; ++i)
-    if (!encode_item(pop, item ? item : pop->entity_iarray[i], &b)) goto done;
-  fp = fopen(path, "wb");
-  if (fp) {
-    ok = fwrite(b.bytes, 1, b.used, fp) == b.used;
-    if (fclose(fp)) ok = 0;
-  }
-done:
-  free(b.bytes);
-  return ok;
-}
-
-static int read_lists(population *pop, const char *path, int single)
-{
-  const ga_list_config *cfg = configuration(pop);
-  list_buffer b = {0};
-  uint32_t word, count, i;
-  int initial, ok = 0;
-  long length;
-  FILE *fp;
-  if (!path || !codec_ready(pop) || (!single && pop->size)) return 0;
-  initial = pop->size;
-  fp = fopen(path, "rb");
-  if (!fp) return 0;
-  if (fseek(fp, 0, SEEK_END) || (length = ftell(fp)) < 28 || fseek(fp, 0, SEEK_SET))
-    goto done;
-  b.capacity = (size_t)length;
-  b.bytes = malloc(b.capacity);
-  if (!b.bytes || fread(b.bytes, 1, b.capacity, fp) != b.capacity) goto done;
-  if (!get_word(&b, &word) || word != 0x5453494c ||
-      !get_word(&b, &word) || word != 1 ||
-      !get_word(&b, &word) || word != (single ? 1u : 2u) ||
-      !get_word(&b, &word) || word != cfg->schema ||
-      !get_word(&b, &word) || word != (uint32_t)pop->num_chromosomes ||
-      !get_word(&b, &word) || word != (uint32_t)pop->len_chromosomes ||
-      !get_word(&b, &count) || (single && count != 1) ||
-      count > (b.capacity-b.used)/12 || count > INT_MAX/4) goto done;
-  for (i = 0; i < count; ++i)
-    if (!decode_item(pop, ga_get_free_entity(pop), &b)) goto done;
-  ok = b.used == b.capacity;
-done:
-  if (fclose(fp)) ok = 0;
-  free(b.bytes);
-  if (!ok)
-    while (pop->size > initial) ga_entity_dereference_by_rank(pop, pop->size-1);
-  return ok;
-}
-
 GAULFUNC int ga_list_entity_write(const population *pop, const entity *item, const char *path)
 {
-  return valid(pop, item, 0) && write_lists(pop, item, path);
+  return valid(pop, item, 0) && write_records(pop, item, path);
 }
 
 GAULFUNC entity *ga_list_entity_read(population *pop, const char *path)
 {
-  return read_lists(pop, path, 1) ? pop->entity_iarray[pop->size-1] : NULL;
+  return read_records(pop, path, 1) ? pop->entity_iarray[pop->size-1] : NULL;
 }
 
 GAULFUNC int ga_list_population_write(const population *pop, const char *path)
 {
-  return write_lists(pop, NULL, path);
+  return write_records(pop, NULL, path);
 }
 
 GAULFUNC int ga_list_population_read(population *pop, const char *path)
 {
-  return read_lists(pop, path, 0);
+  return read_records(pop, path, 0);
 }

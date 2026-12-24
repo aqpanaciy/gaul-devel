@@ -40,6 +40,7 @@ jobs:
           python tests/run_example.py examples/mitchell
           python tests/run_example.py examples/dejong
           python tests/run_example.py examples/list_sequence
+          python tests/run_example.py examples/tree_expression
       - uses: actions/upload-artifact@v6
         if: always()
         with:
