@@ -29,7 +29,7 @@ libnn_util, utilities use libgaul_util and evolutionary algorithms use libgaul.
 
 ## Reading the inventory
 
-The 614 rows cover functions declared by GAUL's installed headers, including
+The 615 rows cover functions declared by GAUL's installed headers, including
 platform substitutes. The header column is relative to include/gaul except
 for gaul.h itself. Source names refer to src/ or util/. The last four
 columns record **default** dynamic exports. A dash means no export in that
@@ -38,7 +38,7 @@ The inventory excludes macros, callback typedefs and private static functions.
 
 | Status | Count | Contract |
 |---|---:|---|
-| public | 532 | Common API available in all five reference installations |
+| public | 533 | Common API available in all five reference installations |
 | mpi, slang | 7, 13 | Only declared and exported with the corresponding feature |
 | mpi-backend, threads-backend, fork-backend | 6, 2, 2 | Symbols exist in default builds. Enable the matching backend before calling them |
 | openmp-backend, slang-backend | 5, 1 | Initialization and registration symbols exist even with the feature disabled |
@@ -53,11 +53,11 @@ The seven MPI population transport routines require HAVE_MPI without W32_CRIPPLE
 The S-Lang wrappers cover logging, timers and random numbers.
 `ga_intrinsic_sladd` has a stub when S-Lang is disabled.
 
-MSVC exports 563 names and MinGW-w64 exports 560. The latter uses compiler
-or system alternatives for dief, plog and usleep. Linux CMake exports 564
+MSVC exports 564 names and MinGW-w64 exports 561. The latter uses compiler
+or system alternatives for dief, plog and usleep. Linux CMake exports 565
 names by default, with seven additional MPI and thirteen additional S-Lang
 functions when enabled. The three default Autotools libraries export
-324, 191 and 49 names respectively.
+325, 191 and 49 names respectively.
 Use the same MPI compiler wrapper and launcher for both library and client,
 as shown in [INSTALL](../INSTALL). On a system with multiple MPI installations,
 automatic discovery can load both implementations into one process.
@@ -121,6 +121,85 @@ numbers. For parallel runs, collect results and replay them in a defined
 order such as submission order. Do not update the same history concurrently.
 Separate offline averages cannot in general be merged.
 
+## Population convergence
+
+`ga_population_convergence(pop, rules, rule_count, &result)` measures
+agreement at corresponding loci in the current population. It reads
+`entity_iarray` in its existing order. It does not evaluate fitness,
+sort, draw random numbers, stop evolution or keep state between calls.
+Equal fitness alone says nothing about a genotype match.
+
+Supply exactly one `ga_convergence_rule` per chromosome index. Zero unused
+fields. A rule describes the same positions in every entity. Its length
+must be positive and at most `pop->len_chromosomes`. Different chromosomes
+may have different lengths and types. Only the declared positions count.
+For custom storage, the caller must ensure that each pointer has the
+specified representation and length. GAUL cannot infer buffer sizes from
+`void *`. For variable lengths within a single index, first provide a
+common representation with explicit missing-value semantics.
+
+| Rule kind | Equality at locus k |
+| --- | --- |
+| GA_ALLELE_INTEGER, GA_ALLELE_BOOLEAN, GA_ALLELE_CHAR | Exact equality of the corresponding int, boolean or char values |
+| GA_ALLELE_BIT | Equality of packed bits as read by ga_bit_get, ignoring padding |
+| GA_ALLELE_DOUBLE | Exact equality or the tolerance rule below |
+| GA_ALLELE_CUSTOM | Call equal(left, right, k, userdata) with the two chromosome bases |
+
+For finite doubles, accept a difference up to and including
+`max(abs_tol, rel_tol * max(abs(a), abs(b)))`. Both tolerances must be
+finite, with `abs_tol >= 0` and `0 <= rel_tol <= 1`. Both default to zero
+in a zero-initialised rule. Signed zeros match, equal infinities match,
+and NaNs never match. Tolerance describes pairs and need not be transitive.
+
+A custom comparator must be symmetric and deterministic. Return 1 for
+equal, 0 for different, or -1 on error. Keep the population and random
+streams unchanged. GAUL calls the comparator once per corresponding
+locus in each pair, in increasing order of higher rank, lower rank,
+chromosome and locus. The lower rank is the left argument. Measure
+between updates to the population, with no concurrent writers.
+
+Each of `result.genotypes`, `result.chromosomes` and `result.alleles`
+contains 64-bit `matches` and `comparisons`, plus their ratio `fraction`.
+For N entities, C chromosomes, L total loci per entity and P = N(N-1)/2
+unordered pairs, the denominators are P, P*C and P*L respectively.
+A chromosome matches if every locus matches. A genotype matches if
+every chromosome matches. For example, comparing (00, A), (00, A)
+and (01, A) gives 1/3 matching genotypes, 4/6 matching chromosomes
+and 7/9 matching alleles.
+
+The function returns 1 on success. With fewer than two entities the
+counts are zero and fractions are NaN. Invalid rules, missing storage,
+counter overflow and comparator errors return 0 without modifying the
+output. Side effects in a user comparator cannot be rolled back.
+
+### Optional stopping hook
+
+For a single 32-bit chromosome, pass this function as the generation
+hook to `ga_genesis_bitstring`. This example continues on measurement
+error and stops only when all pairs match. Compare counts directly
+to avoid rounding a nearly complete fraction to one.
+
+```c
+static boolean continue_search(int generation, population *pop)
+{
+    const ga_convergence_rule rule = {GA_ALLELE_BIT, 32, 0, 0, NULL, NULL};
+    ga_convergence result;
+    (void)generation;
+    if (!ga_population_convergence(pop, &rule, 1, &result))
+        return TRUE;
+    return result.genotypes.comparisons == 0 ||
+           result.genotypes.matches != result.genotypes.comparisons;
+}
+```
+
+A complete scan costs P*L allele comparisons and constant auxiliary
+space. With 32 loci, increasing N from 1,000 to 10,000 increases the
+count from 15,984,000 to 1,599,840,000. For large populations consider
+sampling the **generations** at which the hook runs. Every measurement
+still covers all pairs. Run the installed consumer test executable
+`convergence --timing` for five CPU time measurements per size using
+one 32-locus integer chromosome. Timing is excluded from CI assertions.
+
 ## Reproducing the checks
 
 The installed consumer project compiles each of 30 API and compatibility
@@ -131,11 +210,12 @@ calls all nine MT19937 functions. C and C++ clients also run the
 [ACO solver](aco-api.md) and use the [PSO API](pso-api.md).
 Run `ci/verify.py` as described in INSTALL.
 
-For the 0.1853 development headers, add `--fitness-history` to the
-`check.py --reference` comparison below. It requires nine additional exports
+For the 0.1853 development headers, add `--convergence` to the
+`check.py --reference` comparison below. It requires ten additional exports
 and checks declarations and layouts against `local-*.txt`,
-`restart-declarations.txt` and `history-*.txt` in `tests/baseline`.
-Use `--full-restarts` for steps 8.3 through 8.5 or `--local-search` for 8.2.
+`restart-declarations.txt`, `history-*.txt` and `convergence-*.txt` in
+`tests/baseline`. Use `--fitness-history` for step 8.6.1,
+`--full-restarts` for steps 8.3 through 8.5 or `--local-search` for 8.2.
 The commands as printed check the historical 0.1852 candidate.
 
 For the binary comparison, follow the [baseline setup](https://github.com/aqpanaciy/gaul-devel/blob/master/docs/baseline-0.1851.md).

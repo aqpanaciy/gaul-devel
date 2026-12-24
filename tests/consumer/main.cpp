@@ -3,6 +3,12 @@
 
 int main()
 {
+  population empty = {};
+  empty.num_chromosomes = empty.len_chromosomes = 1;
+  ga_convergence_rule rule = {GA_ALLELE_INTEGER, 1, 0, 0, NULL, NULL};
+  ga_convergence stats;
+  if (!ga_population_convergence(&empty, &rule, 1, &stats) ||
+      stats.genotypes.comparisons != 0) return 1;
   ga_fitness_history history;
   if (!ga_fitness_history_reset(&history, GA_STATS_MAXIMIZE) ||
       !ga_fitness_history_record(&history, 1, 4) ||

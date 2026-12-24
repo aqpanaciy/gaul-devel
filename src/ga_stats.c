@@ -34,6 +34,107 @@
 #include "gaul.h"
 #include <math.h>
 
+/* Built-in constructors have a known storage type. For user-defined
+ * storage the caller supplies the layout of each chromosome. */
+static int valid_rule(const population *pop, const ga_convergence_rule *rule)
+{
+  GAchromosome_constructor make = pop->chromosome_constructor;
+  if (rule->length <= 0 || rule->length > pop->len_chromosomes) return 0;
+  if (rule->kind == GA_ALLELE_DOUBLE) {
+    if (!isfinite(rule->abs_tol) || rule->abs_tol < 0 ||
+        !isfinite(rule->rel_tol) || rule->rel_tol < 0 || rule->rel_tol > 1) return 0;
+  } else if (rule->abs_tol != 0 || rule->rel_tol != 0) return 0;
+  if (rule->kind == GA_ALLELE_CUSTOM) return rule->equal != NULL;
+  if (rule->equal || rule->kind < GA_ALLELE_INTEGER || rule->kind > GA_ALLELE_DOUBLE)
+    return 0;
+  if (make == ga_chromosome_integer_allocate) return rule->kind == GA_ALLELE_INTEGER;
+  if (make == ga_chromosome_boolean_allocate) return rule->kind == GA_ALLELE_BOOLEAN;
+  if (make == ga_chromosome_char_allocate) return rule->kind == GA_ALLELE_CHAR;
+  if (make == ga_chromosome_bitstring_allocate) return rule->kind == GA_ALLELE_BIT;
+  if (make == ga_chromosome_double_allocate) return rule->kind == GA_ALLELE_DOUBLE;
+  return make != ga_chromosome_list_allocate;
+}
+
+static int close_alleles(double a, double b, const ga_convergence_rule *r)
+{
+  double x, y, limit;
+  if (a == b) return 1;
+  if (!isfinite(a) || !isfinite(b)) return 0;
+  x = fabs(a);
+  y = fabs(b);
+  limit = r->rel_tol * (x > y ? x : y);
+  if (limit < r->abs_tol) limit = r->abs_tol;
+  /* Avoid overflow in a-b when the signs differ. */
+  if ((a < 0) != (b < 0))
+    return x > y ? y <= limit-x : x <= limit-y;
+  return fabs(a-b) <= limit;
+}
+
+static int allele_equal(const ga_convergence_rule *r, const void *a, const void *b, int k)
+{
+  switch (r->kind) {
+    case GA_ALLELE_INTEGER: return ((const int *)a)[k] == ((const int *)b)[k];
+    case GA_ALLELE_BOOLEAN: return ((const boolean *)a)[k] == ((const boolean *)b)[k];
+    case GA_ALLELE_CHAR: return ((const char *)a)[k] == ((const char *)b)[k];
+    case GA_ALLELE_BIT: return ga_bit_get((gaulbyte *)a, k) == ga_bit_get((gaulbyte *)b, k);
+    case GA_ALLELE_DOUBLE: return close_alleles(((const double *)a)[k], ((const double *)b)[k], r);
+    case GA_ALLELE_CUSTOM: return r->equal(a, b, k, r->userdata);
+    default: return -1;
+  }
+}
+
+GAULFUNC int ga_population_convergence(const population *pop, const ga_convergence_rule *rules,
+                                       int rule_count, ga_convergence *result)
+{
+  ga_convergence stats = {0};
+  uint64_t pairs, loci = 0;
+  int i, j, c, k;
+
+  if (!pop || !rules || !result || rule_count <= 0 || rule_count != pop->num_chromosomes ||
+      pop->size < 0 || pop->size > pop->max_size || (pop->size && !pop->entity_iarray))
+    return 0;
+  for (c = 0; c < rule_count; ++c) {
+    if (!valid_rule(pop, &rules[c])) return 0;
+    loci += rules[c].length;
+  }
+  pairs = pop->size < 2 ? 0 : (uint64_t)pop->size * (pop->size-1) / 2;
+  /* Every chromosome has at least one locus, so this covers both products. */
+  if (pairs > UINT64_MAX / loci) return 0;
+  for (i = 0; i < pop->size; ++i) {
+    const entity *item = pop->entity_iarray[i];
+    if (!item || !item->chromosome) return 0;
+    for (c = 0; c < rule_count; ++c)
+      if (!item->chromosome[c]) return 0;
+  }
+  stats.genotypes.comparisons = pairs;
+  stats.chromosomes.comparisons = pairs * rule_count;
+  stats.alleles.comparisons = pairs * loci;
+  for (i = 1; i < pop->size; ++i) {
+    for (j = 0; j < i; ++j) {
+      int same_genotype = 1;
+      for (c = 0; c < rule_count; ++c) {
+        const void *a = pop->entity_iarray[j]->chromosome[c];
+        const void *b = pop->entity_iarray[i]->chromosome[c];
+        int same_chromosome = 1;
+        for (k = 0; k < rules[c].length; ++k) {
+          int match = allele_equal(&rules[c], a, b, k);
+          if (match == 1) ++stats.alleles.matches;
+          else if (match == 0) same_chromosome = 0;
+          else return 0;
+        }
+        if (same_chromosome) ++stats.chromosomes.matches;
+        else same_genotype = 0;
+      }
+      if (same_genotype) ++stats.genotypes.matches;
+    }
+  }
+  stats.genotypes.fraction = pairs ? (double)stats.genotypes.matches / pairs : NAN;
+  stats.chromosomes.fraction = pairs ? (double)stats.chromosomes.matches / stats.chromosomes.comparisons : NAN;
+  stats.alleles.fraction = pairs ? (double)stats.alleles.matches / stats.alleles.comparisons : NAN;
+  *result = stats;
+  return 1;
+}
+
 static int valid_direction(ga_stats_direction direction)
 {
   return direction == GA_STATS_MINIMIZE || direction == GA_STATS_MAXIMIZE;

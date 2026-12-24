@@ -1,0 +1,18 @@
+typedef enum { GA_ALLELE_INTEGER = 1, GA_ALLELE_BOOLEAN, GA_ALLELE_CHAR, GA_ALLELE_BIT, GA_ALLELE_DOUBLE, GA_ALLELE_CUSTOM } ga_allele_kind;
+typedef int (*GAallele_equal)(const void *left, const void *right, int locus, void *userdata);
+typedef struct { ga_allele_kind kind;
+int length;
+double abs_tol;
+double rel_tol;
+GAallele_equal equal;
+void *userdata;
+} ga_convergence_rule;
+typedef struct { uint64_t matches;
+uint64_t comparisons;
+double fraction;
+} ga_match_stats;
+typedef struct { ga_match_stats genotypes;
+ga_match_stats chromosomes;
+ga_match_stats alleles;
+} ga_convergence;
+GAULFUNC int ga_population_convergence(const population *pop, const ga_convergence_rule *rules, int rule_count, ga_convergence *result);

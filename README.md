@@ -25,6 +25,8 @@ The [Mitchell and De Jong examples](docs/classic-examples.md) demonstrate
 Boolean chromosomes, real-valued search and a separate noise stream.
 Track [online and offline performance](docs/public-api.md#online-and-offline-fitness-history)
 by recording objective values in evaluation order.
+Measure [population convergence](docs/public-api.md#population-convergence)
+at genotype, chromosome and allele level from a generation hook.
 
 ## GAUL 0.1852-0
 

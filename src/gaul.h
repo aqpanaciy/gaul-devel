@@ -956,6 +956,38 @@ GAULFUNC void ga_entity_dump(population *pop, entity *john);
  * Functions located in ga_stats.c:
  * (Statistics functions)
  */
+/* Supply one rule per chromosome, in index order. Zero unused fields.
+ * A custom comparator receives two chromosome bases and a zero-based locus.
+ * Return 1 for equal, 0 for different, or -1 to abort the measurement. */
+typedef enum {
+  GA_ALLELE_INTEGER = 1, GA_ALLELE_BOOLEAN, GA_ALLELE_CHAR,
+  GA_ALLELE_BIT, GA_ALLELE_DOUBLE, GA_ALLELE_CUSTOM
+} ga_allele_kind;
+typedef int (*GAallele_equal)(const void *left, const void *right, int locus, void *userdata);
+typedef struct {
+  ga_allele_kind kind;
+  int length;
+  double abs_tol;
+  double rel_tol;
+  GAallele_equal equal;
+  void *userdata;
+} ga_convergence_rule;
+typedef struct {
+  uint64_t matches;
+  uint64_t comparisons;
+  double fraction;
+} ga_match_stats;
+typedef struct {
+  ga_match_stats genotypes;
+  ga_match_stats chromosomes;
+  ga_match_stats alleles;
+} ga_convergence;
+
+/* Return 1 on success (fractions are NaN for fewer than two entities).
+ * On error return 0 and leave result unchanged. See docs/public-api.md. */
+GAULFUNC int ga_population_convergence(const population *pop, const ga_convergence_rule *rules,
+                                       int rule_count, ga_convergence *result);
+
 /* Application-owned stream of objective evaluations. Reset before use.
  * The means and best are defined when samples > 0. See docs/public-api.md. */
 typedef enum { GA_STATS_MINIMIZE = 1, GA_STATS_MAXIMIZE = 2 } ga_stats_direction;

@@ -305,6 +305,7 @@ ga_optimise_entity	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_population_append_receive	mpi	gaul.h	ga_core.c	-	-	-	-
 ga_population_clone	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_population_clone_empty	public	gaul.h	ga_core.c	yes	yes	yes	gaul
+ga_population_convergence	public	gaul.h	ga_stats.c	yes	yes	yes	gaul
 ga_population_dump	public	gaul.h	ga_utility.c	yes	yes	yes	gaul
 ga_population_get_allele_max_double	public	gaul.h	ga_core.c	yes	yes	yes	gaul
 ga_population_get_allele_max_integer	public	gaul.h	ga_core.c	yes	yes	yes	gaul

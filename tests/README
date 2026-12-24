@@ -37,6 +37,10 @@ directions, order, resets, failures, finite extremes and counter limits.
 It repeats an evaluation sequence with and without recording and checks
 the callback count, entity and next random draw. consumer_cpp also exercises
 both history functions.
+The installed convergence test covers all six allele rules, mixed layouts,
+pair counts, floating-point tolerances, invalid input and a stopping hook.
+It compares the evolution trace and next random draw with observation off
+and on. Run convergence --timing separately to measure full pair scans.
 The 0.1852-0 acceptance results and exact-version guard are documented
 in docs/compatibility-0.1852.md in the source tree.
 The rank_arrays CTest checks all 14 original ID permutations, including
